@@ -209,7 +209,7 @@ img { -webkit-user-drag: none; }
 .btn.on { background: var(--accent-soft); border-color: var(--accent-ring); color: var(--accent); }
 .btn.lg { height: 40px; padding: 0 20px; font-size: 14px; border-radius: 10px; }
 
-.seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--well); border: 1px solid var(--border); border-radius: 9px; }
+.seg { display: inline-flex; flex: none; padding: 3px; gap: 2px; background: var(--well); border: 1px solid var(--border); border-radius: 9px; }
 .seg button {
   height: 24px;
   display: inline-flex;
