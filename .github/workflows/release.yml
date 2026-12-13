@@ -16,8 +16,8 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -25,6 +25,6 @@ jobs:
       - run: npm test
       - run: npm version "0.1.${{ github.run_number }}" --no-git-tag-version
       - run: npm run build
-      - run: npx electron-builder --win --publish always -c.publish.provider=github -c.publish.releaseType=release
+      - run: npx electron-builder --win --publish always --config electron-builder.config.cjs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
