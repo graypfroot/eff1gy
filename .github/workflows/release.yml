@@ -15,6 +15,11 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: 0.1.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -23,8 +28,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm version "0.1.${{ github.run_number }}" --no-git-tag-version
+      - run: npm version "$VERSION" --no-git-tag-version
       - run: npm run build
-      - run: npx electron-builder --win --publish always --config electron-builder.config.cjs
+      - run: npx electron-builder --win --publish never --config electron-builder.config.cjs 2>&1 | tee build.log
+      - run: gh release create "v$VERSION" release/Eff1gy-Setup-$VERSION.exe release/Eff1gy-Setup-$VERSION.exe.blockmap release/latest.yml --title "v$VERSION" --notes "" 2>&1 | tee -a build.log
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+      - if: failure()
+        run: echo "::error::$(tail -n 25 build.log 2>/dev/null | tr '\n' '~')"

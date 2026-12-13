@@ -19,6 +19,7 @@ const config = {
   },
   "nsis": {
     "oneClick": true,
+    "artifactName": "Eff1gy-Setup-${version}.${ext}",
     "perMachine": false,
     "deleteAppDataOnUninstall": false
   }
