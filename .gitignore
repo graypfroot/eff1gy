@@ -5,3 +5,4 @@ scripts/.cache
 release
 smoke.png
 tests/.demo
+scripts/pages
