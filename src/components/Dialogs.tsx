@@ -1,0 +1,144 @@
+import { useMemo, useState, type ReactNode } from "react";
+import { PARTY, type Loc, type Mon, type SaveFile } from "../lib";
+import { applyBatch, type BatchOps } from "../lib/batch";
+import { check, type Issue, type Learnsets } from "../lib/check";
+import { Icon } from "./Icon";
+import { Sprite } from "./Sprite";
+import { formName, matches } from "./Storage";
+import { Check, Num, Seg } from "./controls";
+
+export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  return (
+    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === "Escape" && onClose()}>
+      <div className={"sheet" + (wide ? " wide" : "")} role="dialog" aria-label={title}>
+        <header>
+          <h2>{title}</h2>
+          <button className="btn ghost icon sm" onClick={onClose}><Icon name="x" size={15} /></button>
+        </header>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+type Scope = "box" | "boxes" | "party" | "all";
+
+interface BatchProps {
+  save: SaveFile;
+  box: number;
+  filter: string;
+  onApply: (count: number) => void;
+  onClose: () => void;
+}
+
+export function BatchDialog({ save, box, filter, onApply, onClose }: BatchProps) {
+  const [scope, setScope] = useState<Scope>("box");
+  const [onlyMatches, setOnlyMatches] = useState(!!filter);
+  const [on, setOn] = useState<Record<string, boolean>>({});
+  const [level, setLevel] = useState(100);
+  const [friendship, setFriendship] = useState(255);
+  const [shiny, setShiny] = useState<"on" | "off">("on");
+  const flip = (k: string) => (v: boolean) => setOn((o) => ({ ...o, [k]: v }));
+
+  const mons = useMemo(() => {
+    const list: Mon[] = [];
+    if (scope === "party" || scope === "all") list.push(...save.party);
+    const boxes = scope === "box" ? [save.boxes[box]] : scope === "party" ? [] : save.boxes;
+    for (const b of boxes) for (const m of b.slots) if (m) list.push(m);
+    return list.filter((m) => !m.bad && !m.isEgg && (!onlyMatches || matches(save, m, filter)));
+  }, [save, scope, box, onlyMatches, filter]);
+
+  const ops: BatchOps = {
+    maxIvs: on.maxIvs, clearEvs: on.clearEvs, maxPP: on.maxPP, removeItems: on.removeItems, claim: on.claim,
+    level: on.level ? level : undefined,
+    friendship: on.friendship ? friendship : undefined,
+    shiny: on.shiny ? shiny === "on" : undefined,
+  };
+  const any = Object.values(on).some(Boolean);
+  const gb = save.has("gbStats");
+
+  return (
+    <Dialog title="Batch Edit" onClose={onClose}>
+      <div className="sheet-body">
+        <Seg<Scope> value={scope} onChange={setScope} options={[
+          { id: "box", label: "This box" }, { id: "boxes", label: "All boxes" }, { id: "party", label: "Party" }, { id: "all", label: "Everything" },
+        ]} />
+        {filter && <Check value={onlyMatches} onChange={setOnlyMatches}>Only Pokémon matching “{filter}”</Check>}
+        <div className="options">
+          <Check value={!!on.maxIvs} onChange={flip("maxIvs")}>Max {gb ? "DVs" : "IVs"}</Check>
+          <Check value={!!on.clearEvs} onChange={flip("clearEvs")}>Clear {gb ? "stat experience" : "EVs"}</Check>
+          <div className="row">
+            <Check value={!!on.level} onChange={flip("level")}>Set level</Check>
+            <span style={{ flex: 1 }} />
+            <Num className="narrow" value={level} min={1} max={100} disabled={!on.level} onChange={setLevel} />
+          </div>
+          {save.has("friendship") && (
+            <div className="row">
+              <Check value={!!on.friendship} onChange={flip("friendship")}>Set friendship</Check>
+              <span style={{ flex: 1 }} />
+              <Num className="narrow" value={friendship} max={255} disabled={!on.friendship} onChange={setFriendship} />
+            </div>
+          )}
+          {save.gen >= 2 && (
+            <div className="row">
+              <Check value={!!on.shiny} onChange={flip("shiny")}>Shiny</Check>
+              <span style={{ flex: 1 }} />
+              <Seg value={shiny} onChange={setShiny} options={[{ id: "on", label: "Make" }, { id: "off", label: "Remove" }]} />
+            </div>
+          )}
+          <Check value={!!on.maxPP} onChange={flip("maxPP")}>Max PP Ups</Check>
+          {save.has("item") && <Check value={!!on.removeItems} onChange={flip("removeItems")}>Remove held items</Check>}
+          <Check value={!!on.claim} onChange={flip("claim")}>Make {save.trainer.name || "me"} the original trainer</Check>
+        </div>
+      </div>
+      <footer>
+        <span className="count">{mons.length} Pokémon</span>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn primary" disabled={!any || !mons.length} onClick={() => onApply(applyBatch(save, mons, ops))}>Apply</button>
+      </footer>
+    </Dialog>
+  );
+}
+
+interface CheckProps {
+  save: SaveFile;
+  learn: Learnsets | null;
+  onJump: (loc: Loc) => void;
+  onClose: () => void;
+}
+
+export function CheckDialog({ save, learn, onJump, onClose }: CheckProps) {
+  const { total, rows } = useMemo(() => {
+    const found: { m: Mon; loc: Loc; issues: Issue[] }[] = [];
+    let n = 0;
+    for (const [m, loc] of save.all()) {
+      n++;
+      const issues = check(save, m, learn);
+      if (issues.length) found.push({ m, loc, issues });
+    }
+    return { total: n, rows: found };
+  }, [save, learn]);
+
+  return (
+    <Dialog title="Legality Check" onClose={onClose} wide>
+      <div className={"verdict-line " + (rows.length ? "bad" : "ok")}>
+        <Icon name={rows.length ? "alert" : "check"} size={16} />
+        {rows.length ? `${rows.length} of ${total} Pokémon have problems` : `No problems found in ${total} Pokémon`}
+      </div>
+      <div className="report">
+        {rows.map(({ m, loc, issues }) => (
+          <button key={`${loc.box}-${loc.index}`} className="report-row" onClick={() => onJump(loc)}>
+            <Sprite species={m.species} form={formName(save, m)} shiny={!m.bad && save.isShiny(m)} egg={m.isEgg} bad={m.bad} />
+            <span className="who">
+              <b>{m.bad ? "Unreadable" : m.nickname || save.data.species[m.species]?.n}</b>
+              <small>{loc.box === PARTY ? "Party" : save.boxes[loc.box].name.trim() || `Box ${loc.box + 1}`} · slot {loc.index + 1}</small>
+            </span>
+            <span className="why">
+              {issues.map((i) => <span key={i.text} className={i.severe ? "sev" : ""}>{i.text}</span>)}
+            </span>
+          </button>
+        ))}
+      </div>
+    </Dialog>
+  );
+}

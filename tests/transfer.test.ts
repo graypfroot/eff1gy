@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { openSave, PARTY, type SaveFile } from "../src/lib";
+import { adopt } from "../src/lib/transfer";
+import { BUILDERS } from "./all-fixtures";
+
+const open = (kind: string) => openSave(BUILDERS[kind](), `${kind}.sav`);
+
+function sample(s: SaveFile, species: number) {
+  const m = s.blank();
+  s.setSpecies(m, species);
+  s.setLevel(m, 64);
+  m.nickname = s.cleanText("Buddy", s.nickLen);
+  m.isNicknamed = true;
+  s.setMove(m, 0, 33);
+  s.setMove(m, 1, 45);
+  s.setPPUps(m, 1, 2);
+  m.otName = s.cleanText("ASH", s.otLen);
+  m.tid = 4242;
+  s.fixup(m);
+  if (s.nature(m) >= 0) s.setNature(m, 13);
+  if (s.gen >= 2) s.setShiny(m, true);
+  m.dirty = true;
+  s.fixup(m);
+  return m;
+}
+
+const PAIRS: [string, string][] = [
+  ["r", "c"], ["c", "r"], ["r", "e"], ["c", "usum"], ["e", "hgss"], ["frlg", "b2w2"], ["hgss", "bw"], ["b2w2", "oras"],
+  ["oras", "usum"], ["usum", "swsh"], ["swsh", "sv"], ["sv", "swsh"], ["e", "sv"], ["hgss", "bdsp"], ["usum", "lgpe"],
+  ["sv", "za"], ["swsh", "pla"], ["sv", "e"], ["usum", "r"],
+];
+
+describe("moving Pokémon between games", () => {
+  it.each(PAIRS)("%s to %s", async (a, b) => {
+    const from = await open(a);
+    const to = await open(b);
+    const src = sample(from, 25);
+    const { mon, reason } = adopt(from, to, src);
+    expect(reason).toBeUndefined();
+    const m = mon!;
+    expect(m.species).toBe(25);
+    expect(m.level).toBe(64);
+    expect(m.nickname.toLowerCase()).toBe("buddy");
+    expect(m.otName).toBe("ASH");
+    expect(m.tid).toBe(4242);
+    expect(m.moves.slice(0, 2)).toEqual([33, 45]);
+    expect(m.ppUps[1]).toBe(2);
+    if (from.nature(src) >= 0 && to.nature(m) >= 0) expect(to.nature(m)).toBe(13);
+    if (from.gen >= 2 && to.gen >= 2) expect(to.isShiny(m)).toBe(true);
+    if (to.gen >= 2 && to.canSetGender(m) && from.gender(src) !== "-") expect(to.gender(m)).toBe(from.gender(src));
+
+    to.set({ box: PARTY, index: 0 }, m);
+    to.set({ box: 0, index: 0 }, adopt(from, to, src).mon!);
+    const again = await openSave(to.export(), "x.sav");
+    expect(again.checksOk).toBe(true);
+    for (const got of [again.party[0], again.boxes[0].slots[0]!]) {
+      expect(got.bad).toBe(false);
+      expect([got.species, got.level, got.tid]).toEqual([25, 64, 4242]);
+      if (from.gen >= 2 && to.gen >= 2) expect(again.isShiny(got)).toBe(true);
+    }
+  });
+
+  it("copies directly within the same format and refuses species the game lacks", async () => {
+    const e = await open("e");
+    const frlg = await open("frlg");
+    const src = sample(e, 384);
+    const same = adopt(e, frlg, src).mon!;
+    expect(same).not.toBe(src);
+    expect(same.pid).toBe(src.pid);
+    const sv = await open("sv");
+    const r = await open("r");
+    const modern = sample(sv, 906);
+    expect(adopt(sv, r, modern)).toMatchObject({ mon: null });
+    expect(adopt(sv, r, modern).reason).toContain("Red");
+  });
+});
