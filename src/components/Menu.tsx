@@ -13,6 +13,13 @@ export interface MenuItem {
 
 export type MenuEntry = MenuItem | null;
 
+const MAC_KEYS: Record<string, string> = { Ctrl: "⌘", Shift: "⇧", Alt: "⌥", ArrowLeft: "←", ArrowRight: "→", Delete: "⌫" };
+
+function keys(shortcut: string) {
+  if (desktop?.platform !== "darwin") return shortcut;
+  return shortcut.split("+").map((k) => MAC_KEYS[k] ?? k).join("");
+}
+
 export interface MenuDef {
   label: string;
   items: MenuEntry[];
@@ -85,7 +92,7 @@ export function MenuPanel({ items, x, y, onClose, onSide }: PanelProps) {
             onClick={() => { onClose(); item.run?.(); }}>
             <span className="grow">{item.label}</span>
             {item.checked && <Icon name="check" size={14} />}
-            {item.shortcut && <kbd>{item.shortcut}</kbd>}
+            {item.shortcut && <kbd>{keys(item.shortcut)}</kbd>}
           </button>
         ) : (
           <div key={i} className="menu-sep" />
@@ -117,7 +124,7 @@ export function TitleBar({ menus, title, subtitle, unsaved }: BarProps) {
 
   const platform = desktop?.platform;
   return (
-    <header className={"titlebar" + (platform === "win32" ? " win" : platform === "darwin" ? " mac" : "")}>
+    <header className={"titlebar" + (platform === "darwin" ? " mac" : platform ? " win" : "")}>
       <span className="brand"><img src="./icon.png" alt="" /></span>
       {menus.map((m, i) => (
         <button key={m.label} ref={(el) => { buttons.current[i] = el; }} className={"menu-btn" + (open === i ? " open" : "")}
@@ -148,7 +155,8 @@ export function useShortcuts(menus: MenuDef[]) {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       const typing = el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
-      const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+      let key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+      if (key === "Backspace" && desktop?.platform === "darwin") key = "Delete";
       const combo = [e.ctrlKey || e.metaKey ? "Ctrl" : "", e.shiftKey ? "Shift" : "", e.altKey ? "Alt" : "", key].filter(Boolean).join("+");
       for (const menu of ref.current) {
         for (const item of menu.items) {

@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "app": "electron .",
     "app:dev": "electron . --dev",
-    "dist": "npm run build && electron-builder --win --publish never --config electron-builder.config.cjs",
+    "dist": "npm run build && electron-builder --publish never --config electron-builder.config.cjs",
     "data": "node scripts/build-data.mjs",
     "sprites": "node scripts/fetch-sprites.mjs && node scripts/fetch-form-sprites.mjs",
     "icons": "node scripts/make-icons.mjs",

@@ -22,6 +22,34 @@ const config = {
     "artifactName": "Eff1gy-Setup-${version}.${ext}",
     "perMachine": false,
     "deleteAppDataOnUninstall": false
+  },
+  "mac": {
+    "target": [
+      { "target": "dmg", "arch": ["universal"] }
+    ],
+    "icon": "build/icon.png",
+    "category": "public.app-category.utilities",
+    "identity": "-",
+    "hardenedRuntime": false
+  },
+  "dmg": {
+    "artifactName": "Eff1gy-${version}-mac.${ext}"
+  },
+  "linux": {
+    "target": [
+      "AppImage",
+      "deb"
+    ],
+    "icon": "build/icon.png",
+    "category": "Utility",
+    "synopsis": "Pokemon save editor",
+    "maintainer": "graypfroot <368710366+graypfroot@users.noreply.github.com>"
+  },
+  "appImage": {
+    "artifactName": "Eff1gy-${version}-linux.${ext}"
+  },
+  "deb": {
+    "artifactName": "Eff1gy-${version}-ubuntu.${ext}"
   }
 };
 

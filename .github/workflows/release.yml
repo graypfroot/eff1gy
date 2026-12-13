@@ -12,14 +12,24 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+env:
+  VERSION: 0.1.${{ github.run_number }}
+
 jobs:
-  windows:
-    runs-on: windows-latest
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+          - os: macos-latest
+            target: --mac
+          - os: ubuntu-latest
+            target: --linux
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         shell: bash
-    env:
-      VERSION: 0.1.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -27,13 +37,35 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
+      - if: runner.os == 'Linux'
+        run: npm test
       - run: npm version "$VERSION" --no-git-tag-version
       - run: npm run build
-      - run: npx electron-builder --win --publish never --config electron-builder.config.cjs 2>&1 | tee build.log
-      - run: gh release create "v$VERSION" release/Eff1gy-Setup-$VERSION.exe release/Eff1gy-Setup-$VERSION.exe.blockmap release/latest.yml --title "v$VERSION" --notes "" 2>&1 | tee -a build.log
+      - run: npx electron-builder ${{ matrix.target }} --publish never --config electron-builder.config.cjs 2>&1 | tee build.log
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/*.AppImage
+            release/*.deb
+            release/*.blockmap
+            release/latest*.yml
+      - if: failure()
+        run: echo "::error::$(tail -n 25 build.log 2>/dev/null | tr '\n' '~')"
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: out
+          merge-multiple: true
+      - run: ls -la out
+      - run: gh release create "v$VERSION" out/* --title "v$VERSION" --notes ""
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
-      - if: failure()
-        run: echo "::error::$(tail -n 25 build.log 2>/dev/null | tr '\n' '~')"

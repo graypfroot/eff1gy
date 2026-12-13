@@ -53,7 +53,7 @@ export function Storage({ save, box, setBox, sel, filter, onSelect, onMove, onCh
     onDragOver: (e: React.DragEvent) => {
       if (!e.dataTransfer.types.includes(DRAG)) return;
       e.preventDefault();
-      e.dataTransfer.dropEffect = e.ctrlKey ? "copy" : "move";
+      e.dataTransfer.dropEffect = e.ctrlKey || e.altKey ? "copy" : "move";
       if (!same(over, loc)) setOver(loc);
     },
     onDragLeave: () => setOver(null),
@@ -62,7 +62,7 @@ export function Storage({ save, box, setBox, sel, filter, onSelect, onMove, onCh
       const data = e.dataTransfer.getData(DRAG);
       if (!data) return;
       e.preventDefault();
-      onMove(JSON.parse(data) as Loc, loc, e.ctrlKey);
+      onMove(JSON.parse(data) as Loc, loc, e.ctrlKey || e.altKey);
     },
   });
 

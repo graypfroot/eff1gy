@@ -5,7 +5,7 @@ export interface OpenedFile {
 }
 
 export interface UpdateStatus {
-  state: "idle" | "checking" | "downloading" | "current" | "ready" | "error" | "unavailable";
+  state: "idle" | "checking" | "downloading" | "available" | "current" | "ready" | "error" | "unavailable";
   version?: string;
   percent?: number;
   message?: string;

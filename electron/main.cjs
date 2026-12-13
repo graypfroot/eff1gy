@@ -6,10 +6,14 @@ const DEV = process.argv.includes("--dev");
 const DEV_URL = "http://localhost:5188";
 const MAX_FILE = 64 * 1024 * 1024;
 const KEEP_BACKUPS = 30;
+const MAC = process.platform === "darwin";
+const RELEASES = "https://github.com/graypfroot/eff1gy/releases/latest";
 
 let win = null;
 let dirty = false;
 let closing = false;
+let pending = null;
+let booted = false;
 
 const backupDir = () => path.join(app.getPath("userData"), "backups");
 
@@ -115,10 +119,13 @@ function setupUpdater() {
   } catch {
     return;
   }
-  updater.autoDownload = true;
-  updater.autoInstallOnAppQuit = true;
+  updater.autoDownload = !MAC;
+  updater.autoInstallOnAppQuit = process.platform !== "linux" || !!process.env.APPIMAGE;
   updater.on("checking-for-update", () => status.state !== "ready" && setStatus({ state: "checking" }));
-  updater.on("update-available", (i) => status.state !== "ready" && setStatus({ state: "downloading", version: i.version, percent: 0 }));
+  updater.on("update-available", (i) => {
+    if (status.state === "ready") return;
+    setStatus(MAC ? { state: "available", version: i.version } : { state: "downloading", version: i.version, percent: 0 });
+  });
   updater.on("download-progress", (p) => setStatus({ state: "downloading", version: status.version, percent: Math.round(p.percent) }));
   updater.on("update-not-available", () => setStatus({ state: "current" }));
   updater.on("update-downloaded", (i) => setStatus({ state: "ready", version: i.version }));
@@ -140,7 +147,9 @@ ipcMain.handle("file:open", async () => {
 });
 ipcMain.handle("file:read", (_e, file) => readSave(String(file)));
 ipcMain.handle("file:initial", async () => {
-  const file = fileFromArgs(process.argv);
+  booted = true;
+  const file = pending ?? fileFromArgs(process.argv);
+  pending = null;
   return file ? readSave(file).catch(() => null) : null;
 });
 ipcMain.handle("file:backup", (_e, file) => backup(String(file)));
@@ -172,7 +181,7 @@ ipcMain.handle("update:check", async () => {
     setStatus({ state: "unavailable" });
     return status;
   }
-  if (status.state === "ready" || status.state === "downloading") return status;
+  if (["ready", "downloading", "available"].includes(status.state)) return status;
   setStatus({ state: "checking" });
   updater.checkForUpdates().catch((e) => setStatus({ state: "error", message: String(e?.message ?? e).split("\n")[0] }));
   return status;
@@ -180,6 +189,10 @@ ipcMain.handle("update:check", async () => {
 ipcMain.handle("update:state", () => status);
 ipcMain.handle("update:install", () => {
   if (!updater) return false;
+  if (MAC) {
+    shell.openExternal(RELEASES);
+    return true;
+  }
   closing = true;
   updater.quitAndInstall(true, true);
   return true;
@@ -188,12 +201,29 @@ ipcMain.on("dirty", (_e, value) => (dirty = !!value));
 ipcMain.on("theme", (_e, theme) => {
   if (!["system", "light", "dark"].includes(theme)) return;
   nativeTheme.themeSource = theme;
-  if (win && process.platform === "win32") {
+  if (win && !MAC) {
     win.setTitleBarOverlay({ color: "#00000000", symbolColor: nativeTheme.shouldUseDarkColors ? "#d0d0d8" : "#3a3a44", height: 40 });
   }
 });
 ipcMain.on("quit", () => win?.close());
 ipcMain.on("devtools", () => win?.webContents.openDevTools({ mode: "detach" }));
+
+function macMenu() {
+  return Menu.buildFromTemplate([
+    { role: "appMenu" },
+    {
+      label: "Edit",
+      submenu: [{ role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }],
+    },
+    { role: "windowMenu" },
+  ]);
+}
+
+app.on("open-file", (e, file) => {
+  e.preventDefault();
+  if (!booted) pending = file;
+  else readSave(file).then((f) => send("file:opened", f)).catch(() => {});
+});
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -206,7 +236,7 @@ if (!app.requestSingleInstanceLock()) {
     if (file) readSave(file).then((f) => send("file:opened", f)).catch(() => {});
   });
   app.whenReady().then(() => {
-    Menu.setApplicationMenu(null);
+    Menu.setApplicationMenu(MAC ? macMenu() : null);
     createWindow();
     setupUpdater();
     app.on("activate", () => BrowserWindow.getAllWindows().length === 0 && createWindow());

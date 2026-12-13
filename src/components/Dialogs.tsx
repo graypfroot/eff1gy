@@ -188,12 +188,15 @@ export function UpdateDialog({ status, version, onCheck, onInstall, onClose }: U
           )}
           {state === "current" && <span className="good"><Icon name="check" size={18} />You're up to date</span>}
           {state === "ready" && <span className="good"><Icon name="check" size={18} />Version {status?.version} is ready to install</span>}
+          {state === "available" && <span className="good"><Icon name="check" size={18} />Version {status?.version} is out</span>}
           {state === "error" && <span className="bad"><Icon name="alert" size={18} />{status?.message || "Couldn't check for updates"}</span>}
           {state === "unavailable" && <span>Updates only work in the installed app</span>}
         </div>
         <div className="actions">
           {state === "ready" ? (
             <button className="btn primary" autoFocus onClick={onInstall}>Restart and update</button>
+          ) : state === "available" ? (
+            <button className="btn primary" autoFocus onClick={onInstall}>Download</button>
           ) : (
             <button className="btn primary" autoFocus disabled={state === "checking" || state === "downloading"} onClick={check}>
               {state === "current" || state === "error" ? "Check again" : "Check for updates"}

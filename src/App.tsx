@@ -276,8 +276,8 @@ export function App() {
   }, [load]);
 
   const installUpdate = useCallback(() => {
-    if (!dirty.current || window.confirm("Discard unsaved changes and restart?")) void desktop?.installUpdate();
-  }, []);
+    if (update?.state === "available" || !dirty.current || window.confirm("Discard unsaved changes and restart?")) void desktop?.installUpdate();
+  }, [update?.state]);
 
   const readyVersion = update?.state === "ready" ? update.version ?? "" : null;
   useEffect(() => {
@@ -515,6 +515,7 @@ export function App() {
             Restart to update{update.version ? ` to ${update.version}` : ""}
           </button>
         )}
+        {update?.state === "available" && <button onClick={installUpdate}>Download {update.version}</button>}
         {version && <span>v{version}</span>}
       </footer>
 
