@@ -51,7 +51,7 @@ jobs:
             release/*.dmg
             release/*.AppImage
             release/*.deb
-            release/*.blockmap
+            release/*.exe.blockmap
             release/latest*.yml
       - if: failure()
         run: echo "::error::$(tail -n 25 build.log 2>/dev/null | tr '\n' '~')"
