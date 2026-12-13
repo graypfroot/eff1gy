@@ -531,3 +531,15 @@ button.check { border: 0; background: none; padding: 0; }
 .dialog .question { color: var(--text); font-size: 14px; line-height: 1.5; }
 .menu-item svg { color: var(--accent); }
 .menu-item.hi:not(:disabled) svg { color: var(--accent-ink); }
+
+.credit { display: inline-flex; align-items: center; gap: 5px; color: var(--text-2); }
+.credit a { color: var(--accent); text-decoration: none; }
+.credit a:hover { text-decoration: underline; }
+.heart { width: 16px; height: 16px; fill: var(--bad); transform-origin: center; animation: beat 1.2s ease-in-out infinite; }
+@keyframes beat {
+  0%, 100% { transform: scale(1); }
+  14% { transform: scale(1.28); }
+  28% { transform: scale(1); }
+  42% { transform: scale(1.22); }
+  56% { transform: scale(1); }
+}

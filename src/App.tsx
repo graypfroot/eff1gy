@@ -565,6 +565,12 @@ export function App() {
             {version && <p>Version {version}</p>}
             <p>{DISCLAIMER}</p>
             <p className="fine">Not affiliated with Nintendo, Game Freak or The Pokémon Company. Pokémon and its sprites belong to their owners.</p>
+            <p className="credit">
+              made by <a href="https://github.com/graypfroot" target="_blank" rel="noreferrer">graypfroot</a> with
+              <svg className="heart" viewBox="0 0 24 24" aria-label="love">
+                <path d="M12 21s-7.500-4.600-9.800-9.300C.600 8.200 2.500 4.500 6.200 4.500c2.100 0 3.800 1.100 5.800 3.400 2-2.300 3.700-3.400 5.800-3.400 3.700 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" />
+              </svg>
+            </p>
             <div className="actions"><button className="btn primary" autoFocus onClick={() => setAbout(false)}>Close</button></div>
           </div>
         </div>
