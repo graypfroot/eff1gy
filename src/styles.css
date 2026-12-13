@@ -275,6 +275,13 @@ button.check { border: 0; background: none; padding: 0; }
 .hero h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
 .hero h1 i { font-style: normal; color: var(--accent); }
 .hero .hint { color: var(--text-3); margin-top: -6px; }
+.games { width: min(560px, 100%); flex: none; }
+.games summary { display: flex; align-items: center; gap: 6px; width: fit-content; margin: 0 auto; padding: 4px 10px; border-radius: 6px; list-style: none; cursor: pointer; user-select: none; color: var(--text-3); font-size: 12.5px; }
+.games summary::-webkit-details-marker { display: none; }
+.games summary:hover { color: var(--text-2); background: var(--surface); }
+.games summary svg { transform: rotate(-90deg); transition: transform 0.15s; }
+.games[open] summary svg { transform: none; }
+.games .platforms { margin-top: 14px; }
 .platforms { width: min(560px, 100%); display: grid; grid-template-columns: max-content 1fr; gap: 5px 18px; font-size: 12.5px; margin: 0; flex: none; }
 .platforms dt { color: var(--text-3); }
 .platforms dd { margin: 0; color: var(--text-2); }

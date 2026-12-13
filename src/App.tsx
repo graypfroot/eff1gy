@@ -427,11 +427,14 @@ export function App() {
             <button className="btn primary lg" onClick={() => void openDialog()}><Icon name="folder" size={17} />Open save file</button>
             <span className="hint">or drop one anywhere</span>
           </div>
-          <dl className="platforms">
-            {FORMATS.map((f) => (
-              <Platform key={f.games} name={f.platform} games={f.games} />
-            ))}
-          </dl>
+          <details className="games">
+            <summary><Icon name="chevronDown" size={14} />Supported games</summary>
+            <dl className="platforms">
+              {FORMATS.map((f) => (
+                <Platform key={f.games} name={f.platform} games={f.games} />
+              ))}
+            </dl>
+          </details>
           <div className="disclaimer">{DISCLAIMER}</div>
         </div>
       ) : (
