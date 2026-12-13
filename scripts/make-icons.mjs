@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const custom = ["png", "jpg", "jpeg", "webp"].map((e) => join(root, "build", `logo.${e}`)).find(existsSync);
+const custom = ["png", "jpg", "jpeg", "webp", "gif"].map((e) => join(root, "build", `logo.${e}`)).find(existsSync);
 const source = custom ?? join(root, "build", "logo.svg");
 
 async function render(size, out) {

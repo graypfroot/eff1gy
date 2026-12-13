@@ -40,25 +40,37 @@ if (!existsSync(pages)) {
   process.exit(0);
 }
 
+const SHARED = {
+  gen8: [
+    ["swsh", (id) => id <= 1607],
+    ["bdsp", (id) => id <= 1607 || (id >= 1808 && id <= 1822)],
+    ["pla", (id) => id <= 1828],
+  ],
+};
+
 for (const file of readdirSync(pages)) {
   const m = /^(locations|items)-(.+)\.html$/.exec(file);
   if (!m) continue;
-  const [, kind, game] = m;
-  const target = join(data, `${game}.json`);
-  if (!existsSync(target)) {
-    console.log(`skip ${file}, no ${game}.json`);
-    continue;
-  }
+  const [, kind, key] = m;
   const names = table(join(pages, file));
-  const json = JSON.parse(readFileSync(target, "utf8"));
-  json[kind] ??= {};
-  let added = 0;
-  let changed = 0;
-  for (const [id, name] of Object.entries(names)) {
-    if (!(id in json[kind])) added++;
-    else if (json[kind][id] !== name) changed++;
-    json[kind][id] = name;
+  for (const [game, has] of SHARED[key] ?? [[key, () => true]]) {
+    const target = join(data, `${game}.json`);
+    if (!existsSync(target)) {
+      console.log(`skip ${file}, no ${game}.json`);
+      continue;
+    }
+    const json = JSON.parse(readFileSync(target, "utf8"));
+    json[kind] ??= {};
+    let added = 0;
+    let changed = 0;
+    for (const [id, name] of Object.entries(names)) {
+      if (+id === 0 || !has(+id) || /^\?+$/.test(name) || /unused/i.test(name)) continue;
+      if (!(id in json[kind])) added++;
+      else if (kind === "items" || json[kind][id] === name) continue;
+      else changed++;
+      json[kind][id] = name;
+    }
+    writeFileSync(target, JSON.stringify(json));
+    console.log(`${game} ${kind}: ${added} new, ${changed} replaced`);
   }
-  writeFileSync(target, JSON.stringify(json));
-  console.log(`${game} ${kind}: ${Object.keys(names).length} names, ${added} new, ${changed} replaced`);
 }
