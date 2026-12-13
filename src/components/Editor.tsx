@@ -1,0 +1,447 @@
+import { useMemo, useState } from "react";
+import type { FieldSpec, Mon, Option, SaveFile } from "../lib";
+import type { Issue } from "../lib/check";
+import { NATURES, STAT_NAMES, TYPE_COLORS, expForLevel, maxPP, type GenData } from "../lib/data";
+import { Icon } from "./Icon";
+import { Sprite } from "./Sprite";
+import { Check, Combo, Num, Seg, Tabs, Text } from "./controls";
+
+const TABS = ["Main", "Stats", "Moves", "Origin"] as const;
+type Tab = (typeof TABS)[number];
+
+const NATURE_STATS = ["Atk", "Def", "Spe", "SpA", "SpD"];
+const NATURE_OPTIONS: Option[] = NATURES.map((n, i) => {
+  const up = Math.floor(i / 5);
+  const down = i % 5;
+  return [i, up === down ? n : `${n}  +${NATURE_STATS[up]} -${NATURE_STATS[down]}`];
+});
+
+function ink(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  const lum = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+  return lum > 150 ? "#17171b" : "#ffffff";
+}
+
+export function TypeBadge({ type }: { type: string }) {
+  const color = TYPE_COLORS[type] ?? "#777";
+  return <span className="type" style={{ background: color, color: ink(color) }}>{type}</span>;
+}
+
+function useLists(d: GenData) {
+  return useMemo(() => {
+    const byName = (a: Option, b: Option) => a[1].localeCompare(b[1]);
+    const species = d.species.flatMap((s, i): Option[] => (s ? [[i, s.n]] : []));
+    const moves: Option[] = [[0, "None"], ...d.moves.flatMap((m, i): Option[] => (m ? [[i, m.n]] : [])).sort(byName)];
+    const items: Option[] = [[0, "None"], ...[...d.items].map(([id, n]): Option => [id, n]).sort(byName)];
+    return { species, moves, items };
+  }, [d]);
+}
+
+interface Props {
+  save: SaveFile;
+  mon: Mon | null;
+  canDelete: boolean;
+  canCreate: boolean;
+  canPaste: boolean;
+  issues: Issue[];
+  onChange: () => void;
+  onCreate: () => void;
+  onPaste: () => void;
+  onCopy: () => void;
+  onDelete: () => void;
+}
+
+export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, onChange, onCreate, onPaste, onCopy, onDelete }: Props) {
+  const [tab, setTab] = useState<Tab>("Main");
+  const d = save.data;
+  const lists = useLists(d);
+
+  if (!mon) {
+    return (
+      <div className="empty-ed">
+        <div className="ghost-slot"><Icon name="plus" size={26} /></div>
+        <div className="row">
+          <button className="btn primary" disabled={!canCreate} onClick={onCreate}>New Pokémon</button>
+          {canPaste && <button className="btn" disabled={!canCreate} onClick={onPaste}>Paste</button>}
+        </div>
+      </div>
+    );
+  }
+  if (mon.bad) {
+    return (
+      <div className="empty-ed">
+        <div className="ghost-slot"><Sprite species={0} bad /></div>
+        <span>Unreadable data</span>
+        <button className="btn" disabled={!canDelete} onClick={onDelete}><Icon name="trash" size={15} />Delete</button>
+      </div>
+    );
+  }
+
+  const m = mon;
+  const info = save.info(m) ?? d.species[m.species]!;
+  const edit = (fn: () => void) => {
+    fn();
+    m.dirty = true;
+    save.fixup(m);
+    onChange();
+  };
+  const gender = save.gender(m);
+  const shiny = save.isShiny(m);
+  const nature = save.nature(m);
+  const forms = save.formOptions(m);
+  const abilities = save.abilityOptions(m);
+  const floor = expForLevel(d, m.species, m.level);
+  const next = m.level < 100 ? expForLevel(d, m.species, m.level + 1) : floor;
+  const progress = next > floor ? Math.min(1, Math.max(0, (m.exp - floor) / (next - floor))) : 1;
+  const extras = (t: FieldSpec["tab"]) => save.extraFields.filter((f) => f.tab === t);
+  const moveIcon = (v: number) => <i className="dot-type" style={{ background: v ? TYPE_COLORS[d.moves[v]?.t ?? ""] ?? "#666" : "transparent" }} />;
+
+  return (
+    <>
+      <div className="pkm-head">
+        <div className="stage" style={{ "--tint": TYPE_COLORS[info.t[0]] } as React.CSSProperties}>
+          <Sprite species={m.species} form={m.form ? info.n : undefined} shiny={shiny} egg={m.isEgg} />
+          {shiny && <span className="shine"><Icon name="sparkle" size={16} /></span>}
+        </div>
+        <div className="pkm-id">
+          <div className="pkm-name">
+            <span>{m.isEgg ? "Egg" : m.nickname || info.n}</span>
+            {gender !== "-" && <span className={gender === "M" ? "male" : "female"}>{gender === "M" ? "♂" : "♀"}</span>}
+          </div>
+          <div className="pkm-sub">{info.n} · №{String(m.species).padStart(3, "0")} · Lv. {m.level}</div>
+          <div className="types">
+            {info.t.map((t) => <TypeBadge key={t} type={t} />)}
+            <span className={"verdict " + (issues.some((i) => i.severe) ? "bad" : issues.length ? "odd" : "ok")}>
+              <Icon name={issues.length ? "alert" : "check"} size={12} />
+              {issues.length ? `${issues.length} ${issues.length === 1 ? "problem" : "problems"}` : "Passes checks"}
+            </span>
+          </div>
+          <div className="exp"><div className="bar"><i style={{ width: `${progress * 100}%` }} /></div></div>
+        </div>
+        <div className="head-actions">
+          <button className="btn ghost icon sm" title="Copy" onClick={onCopy}><Icon name="copy" size={15} /></button>
+          <button className="btn ghost icon sm" title="Delete" disabled={!canDelete} onClick={onDelete}><Icon name="trash" size={15} /></button>
+        </div>
+      </div>
+      {issues.length > 0 && (
+        <div className={"issues" + (issues.some((i) => i.severe) ? "" : " mild")}>
+          {issues.map((i) => (
+            <div key={i.text} className={i.severe ? "sev" : ""}><Icon name="alert" size={14} />{i.text}</div>
+          ))}
+        </div>
+      )}
+      <Tabs tabs={[...TABS]} value={tab} onChange={setTab} />
+
+      <div className="scroll">
+        {tab === "Main" && (
+          <div className="form">
+            <label>Species</label>
+            <Combo value={m.species} options={lists.species} icon={(v) => <img src={`./sprites/${v}.png`} alt="" loading="lazy" />}
+              onChange={(v) => edit(() => save.setSpecies(m, v))} />
+            {forms.length > 1 && (
+              <>
+                <label>Form</label>
+                <Combo value={m.form} options={forms} onChange={(v) => edit(() => (m.form = v))} />
+              </>
+            )}
+            <label>Nickname</label>
+            <div className="row">
+              <Text value={m.nickname} max={save.nickLen} clean={save.cleanText}
+                onChange={(s) => edit(() => { m.nickname = s; m.isNicknamed = s !== save.defaultName(m.species) && s !== info.n; })} />
+            </div>
+            <label>Level</label>
+            <div className="row">
+              <Num value={m.level} min={1} max={100} onChange={(v) => edit(() => save.setLevel(m, v))} />
+              <span className="aside">EXP</span>
+              <Num value={m.exp} max={expForLevel(d, m.species, 100)} onChange={(v) => edit(() => save.setExp(m, v))} />
+            </div>
+            {nature >= 0 && (
+              <>
+                <label>Nature</label>
+                <Combo value={nature} options={NATURE_OPTIONS} onChange={(v) => edit(() => save.setNature(m, v))} />
+              </>
+            )}
+            {save.has("statNature") && (
+              <>
+                <label>Stat nature</label>
+                <Combo value={m.statNature} options={NATURE_OPTIONS} onChange={(v) => edit(() => (m.statNature = v))} />
+              </>
+            )}
+            {abilities.length > 0 && (
+              <>
+                <label>Ability</label>
+                <Combo value={save.abilityValue(m)} options={abilities} disabled={abilities.length < 2}
+                  onChange={(v) => edit(() => save.setAbility(m, v))} />
+              </>
+            )}
+            {save.has("item") && (
+              <>
+                <label>Held item</label>
+                <Combo value={m.item} options={lists.items} onChange={(v) => edit(() => (m.item = v))} />
+              </>
+            )}
+            {save.has("friendship") && (
+              <>
+                <label>Friendship</label>
+                <Num value={m.friendship} max={255} onChange={(v) => edit(() => (m.friendship = v))} />
+              </>
+            )}
+            {save.gen >= 2 && (
+              <>
+                <label>Gender</label>
+                <div className="row">
+                  {save.canSetGender(m) ? (
+                    <Seg value={gender} onChange={(g) => edit(() => save.setGender(m, g))}
+                      options={[{ id: "M", label: <span className="male">♂</span> }, { id: "F", label: <span className="female">♀</span> }]} />
+                  ) : (
+                    <span className="aside">{gender === "M" ? "♂ Male" : gender === "F" ? "♀ Female" : "Genderless"}</span>
+                  )}
+                  <span style={{ flex: 1 }} />
+                  <button className={"btn" + (shiny ? " on" : "")} onClick={() => edit(() => save.setShiny(m, !shiny))}>
+                    <Icon name="sparkle" size={15} />Shiny
+                  </button>
+                </div>
+              </>
+            )}
+            {extras("Main").map((f) => <Extra key={f.key} spec={f} m={m} edit={edit} save={save} />)}
+            {(save.has("pid") || save.has("ec")) && <div className="section">Identity</div>}
+            {save.has("pid") && (
+              <>
+                <label>PID</label>
+                <Num hex value={m.pid} max={0xffffffff} onChange={(v) => edit(() => (m.pid = v >>> 0))} />
+              </>
+            )}
+            {save.has("ec") && (
+              <>
+                <label>Encryption</label>
+                <Num hex value={m.ec} max={0xffffffff} onChange={(v) => edit(() => (m.ec = v >>> 0))} />
+              </>
+            )}
+          </div>
+        )}
+
+        {tab === "Stats" && <Stats save={save} m={m} edit={edit} extras={extras("Stats")} />}
+
+        {tab === "Moves" && (
+          <div className="move-grid">
+            <span className="h">Move</span><span className="h">PP</span><span className="h">PP Up</span>
+            {[0, 1, 2, 3].map((i) => (
+              <MoveRow key={i} save={save} m={m} i={i} options={lists.moves} icon={moveIcon} edit={edit} />
+            ))}
+            {save.has("relearn") && (
+              <>
+                <div className="section" style={{ gridColumn: "1 / -1" }}>Relearn moves</div>
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} style={{ gridColumn: "1 / -1" }}>
+                    <Combo value={m.relearn[i]} options={lists.moves} icon={moveIcon} onChange={(v) => edit(() => (m.relearn[i] = v))} />
+                  </div>
+                ))}
+              </>
+            )}
+            {extras("Moves").length > 0 && (
+              <div className="form" style={{ gridColumn: "1 / -1", padding: 0 }}>
+                {extras("Moves").map((f) => <Extra key={f.key} spec={f} m={m} edit={edit} save={save} />)}
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === "Origin" && (
+          <div className="form">
+            <label>Trainer</label>
+            <div className="row">
+              <Text value={m.otName} max={save.otLen} clean={save.cleanText} onChange={(s) => edit(() => (m.otName = s))} />
+              {save.has("otGender") && (
+                <Seg value={m.otGender ? "F" : "M"} onChange={(g) => edit(() => (m.otGender = g === "F" ? 1 : 0))}
+                  options={[{ id: "M", label: <span className="male">♂</span> }, { id: "F", label: <span className="female">♀</span> }]} />
+              )}
+            </div>
+            <label>ID</label>
+            <div className="row">
+              <Num value={m.tid} max={65535} onChange={(v) => edit(() => (m.tid = v))} />
+              {save.has("sid") && (
+                <>
+                  <span className="aside">Secret</span>
+                  <Num value={m.sid} max={65535} onChange={(v) => edit(() => (m.sid = v))} />
+                </>
+              )}
+            </div>
+            {save.has("origin") && save.lists.games.length > 0 && (
+              <>
+                <label>Game</label>
+                <Combo value={m.originGame} options={save.lists.games} onChange={(v) => edit(() => (m.originGame = v))} />
+              </>
+            )}
+            {save.has("met") && (
+              <>
+                <label>Met at</label>
+                {save.lists.locations.length ? (
+                  <Combo value={m.metLocation} options={save.lists.locations} onChange={(v) => edit(() => (m.metLocation = v))} />
+                ) : (
+                  <Num value={m.metLocation} max={65535} onChange={(v) => edit(() => (m.metLocation = v))} />
+                )}
+                <label>Met level</label>
+                <Num value={m.metLevel} max={100} onChange={(v) => edit(() => (m.metLevel = v))} />
+              </>
+            )}
+            {save.has("metDate") && (
+              <>
+                <label>Met date</label>
+                <DateField value={m.metDate} onChange={(v) => edit(() => (m.metDate = v))} />
+              </>
+            )}
+            {save.has("eggMet") && (
+              <>
+                <label>Egg from</label>
+                {save.lists.locations.length ? (
+                  <Combo value={m.eggLocation} options={[[0, "None"], ...save.lists.locations.filter(([v]) => v !== 0)]}
+                    onChange={(v) => edit(() => (m.eggLocation = v))} />
+                ) : (
+                  <Num value={m.eggLocation} max={65535} onChange={(v) => edit(() => (m.eggLocation = v))} />
+                )}
+                {save.has("metDate") && (
+                  <>
+                    <label>Egg date</label>
+                    <DateField value={m.eggDate} onChange={(v) => edit(() => (m.eggDate = v))} />
+                  </>
+                )}
+              </>
+            )}
+            {save.has("ball") && save.lists.balls.length > 0 && (
+              <>
+                <label>Ball</label>
+                <Combo value={m.ball} options={save.lists.balls} onChange={(v) => edit(() => (m.ball = v))} />
+              </>
+            )}
+            {save.has("language") && save.lists.languages.length > 0 && (
+              <>
+                <label>Language</label>
+                <Combo value={m.language} options={save.lists.languages} onChange={(v) => edit(() => (m.language = v))} />
+              </>
+            )}
+            {save.has("pokerus") && (
+              <>
+                <label>Pokérus</label>
+                <Num value={m.pokerus} max={255} onChange={(v) => edit(() => (m.pokerus = v))} />
+              </>
+            )}
+            {save.has("fateful") && (
+              <>
+                <label />
+                <Check value={m.fateful} onChange={(v) => edit(() => (m.fateful = v))}>Fateful encounter</Check>
+              </>
+            )}
+            {extras("OT").map((f) => <Extra key={f.key} spec={f} m={m} edit={edit} save={save} />)}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+type Edit = (fn: () => void) => void;
+
+function Stats({ save, m, edit, extras }: { save: SaveFile; m: Mon; edit: Edit; extras: FieldSpec[] }) {
+  const info = save.info(m)!;
+  const stats = save.stats(m);
+  const gb = save.has("gbStats");
+  const rows = gb ? [0, 1, 2, 3, 4] : [0, 1, 2, 3, 4, 5];
+  const n = save.has("statNature") ? m.statNature : save.nature(m);
+  const up = n >= 0 && Math.floor(n / 5) !== n % 5 ? Math.floor(n / 5) + 1 : -1;
+  const down = n >= 0 && Math.floor(n / 5) !== n % 5 ? (n % 5) + 1 : -1;
+  const evTotal = m.evs.reduce((a, b) => a + b, 0);
+  const label = (i: number) => (gb && i === 4 ? (save.gen === 1 ? "Spc" : "Sp") : STAT_NAMES[i]);
+  return (
+    <div className="stat-grid">
+      <span /><span className="h">Base</span><span className="h">{gb ? "DV" : "IV"}</span>
+      <span className="h">{gb ? "Stat Exp" : "EV"}</span><span className="h">Stat</span>
+      {rows.map((i) => {
+        const base = info.s[i];
+        return (
+          <Row key={i}>
+            <span className={"stat-name" + (i === up ? " up" : i === down ? " down" : "")}>{label(i)}</span>
+            <div className="base">
+              <span className="n">{gb && save.gen === 2 && i === 4 ? `${info.s[4]}` : base}</span>
+              <div className="bar"><i style={{ width: `${Math.min(100, (base / 180) * 100)}%`, background: `hsl(${Math.min(150, base * 0.95)} 62% 55%)` }} /></div>
+            </div>
+            <Num value={m.ivs[i]} max={save.maxIv} disabled={gb && i === 0} onChange={(v) => edit(() => (m.ivs[i] = v))} />
+            <Num value={m.evs[i]} max={save.maxEv} onChange={(v) => edit(() => (m.evs[i] = v))} />
+            <span className="total">{gb && save.gen === 2 && i === 4 ? `${stats[4]}/${stats[5]}` : stats[i]}</span>
+          </Row>
+        );
+      })}
+      <div className="stat-foot">
+        <button className="btn sm" onClick={() => edit(() => rows.forEach((i) => (m.ivs[i] = save.maxIv)))}>Max {gb ? "DVs" : "IVs"}</button>
+        <button className="btn sm" onClick={() => edit(() => rows.forEach((i) => (m.evs[i] = 0)))}>Clear {gb ? "Stat Exp" : "EVs"}</button>
+        {gb && <button className="btn sm" onClick={() => edit(() => rows.forEach((i) => (m.evs[i] = save.maxEv)))}>Max Stat Exp</button>}
+        <span className="grow" />
+        {save.evLimit > 0 && <span className={evTotal > save.evLimit ? "over" : ""}>{evTotal} / {save.evLimit}</span>}
+      </div>
+      {extras.length > 0 && (
+        <div className="form" style={{ gridColumn: "1 / -1", padding: 0 }}>
+          {extras.map((f) => <Extra key={f.key} spec={f} m={m} edit={edit} save={save} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const Row = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+
+interface MoveProps {
+  save: SaveFile;
+  m: Mon;
+  i: number;
+  options: Option[];
+  icon: (v: number) => React.ReactNode;
+  edit: Edit;
+}
+
+function MoveRow({ save, m, i, options, icon, edit }: MoveProps) {
+  const has = m.moves[i] !== 0;
+  return (
+    <>
+      <Combo value={m.moves[i]} options={options} icon={icon} onChange={(v) => edit(() => save.setMove(m, i, v))} />
+      <Num value={m.pp[i]} max={Math.max(m.pp[i], maxPP(save.data, m.moves[i], m.ppUps[i]))} disabled={!has} onChange={(v) => edit(() => (m.pp[i] = v))} />
+      <div className="ups">
+        {[1, 2, 3].map((n) => (
+          <button key={n} className={m.ppUps[i] >= n ? "on" : ""} disabled={!has}
+            onClick={() => edit(() => save.setPPUps(m, i, m.ppUps[i] === n ? n - 1 : n))}><i /></button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function DateField({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
+  const [y, mo, d] = value;
+  const text = y || mo || d ? `${String(y < 100 ? 2000 + y : y).padStart(4, "0")}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` : "";
+  return (
+    <input className="field" type="date" value={text} min="2000-01-01" max="2099-12-31"
+      onChange={(e) => {
+        const [yy, mm, dd] = e.target.value.split("-").map(Number);
+        onChange(e.target.value ? [yy, mm, dd] : [0, 0, 0]);
+      }} />
+  );
+}
+
+function Extra({ spec, m, edit, save }: { spec: FieldSpec; m: Mon; edit: Edit; save: SaveFile }) {
+  if (spec.kind === "bool") {
+    return (
+      <>
+        <label />
+        <Check value={!!m.x[spec.key]} onChange={(v) => edit(() => (m.x[spec.key] = v ? 1 : 0))}>{spec.label}</Check>
+      </>
+    );
+  }
+  return (
+    <>
+      <label>{spec.label}</label>
+      {spec.kind === "num" && <Num value={m.x[spec.key] ?? 0} max={spec.max ?? 255} onChange={(v) => edit(() => (m.x[spec.key] = v))} />}
+      {spec.kind === "pick" && <Combo value={m.x[spec.key] ?? 0} options={spec.options ?? []} onChange={(v) => edit(() => (m.x[spec.key] = v))} />}
+      {spec.kind === "text" && (
+        <Text value={m.xs[spec.key] ?? ""} max={spec.maxLen ?? save.otLen} clean={save.cleanText} onChange={(s) => edit(() => (m.xs[spec.key] = s))} />
+      )}
+    </>
+  );
+}

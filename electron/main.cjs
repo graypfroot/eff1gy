@@ -1,0 +1,219 @@
+const { app, BrowserWindow, dialog, ipcMain, shell, nativeTheme, Menu } = require("electron");
+const path = require("node:path");
+const fs = require("node:fs/promises");
+
+const DEV = process.argv.includes("--dev");
+const DEV_URL = "http://localhost:5188";
+const MAX_FILE = 64 * 1024 * 1024;
+const KEEP_BACKUPS = 30;
+
+let win = null;
+let dirty = false;
+let closing = false;
+
+const backupDir = () => path.join(app.getPath("userData"), "backups");
+
+function fileFromArgs(argv) {
+  return argv.slice(app.isPackaged ? 1 : 2).find((a) => !a.startsWith("-") && path.isAbsolute(a)) ?? null;
+}
+
+async function readSave(file) {
+  const stat = await fs.stat(file);
+  if (stat.size > MAX_FILE) throw new Error("File is too large to be a save");
+  return { path: file, name: path.basename(file), data: new Uint8Array(await fs.readFile(file)) };
+}
+
+async function backup(file) {
+  try {
+    const dir = backupDir();
+    await fs.mkdir(dir, { recursive: true });
+    const name = path.basename(file);
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    await fs.copyFile(file, path.join(dir, `${name}.${stamp}.bak`));
+    const mine = (await fs.readdir(dir)).filter((f) => f.startsWith(`${name}.`) && f.endsWith(".bak")).sort();
+    for (const old of mine.slice(0, Math.max(0, mine.length - KEEP_BACKUPS))) await fs.rm(path.join(dir, old));
+  } catch (e) {
+    if (e.code !== "ENOENT") throw e;
+  }
+}
+
+async function writeSave(file, data) {
+  await backup(file);
+  const tmp = `${file}.eff1gy-tmp`;
+  await fs.writeFile(tmp, data);
+  await fs.rename(tmp, file);
+}
+
+function send(channel, payload) {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1240,
+    height: 800,
+    minWidth: 1000,
+    minHeight: 640,
+    show: false,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#17171b" : "#f3f3f6",
+    title: "Eff1gy",
+    icon: path.join(__dirname, "..", "build", "icon.png"),
+    titleBarStyle: "hidden",
+    titleBarOverlay: { color: "#00000000", symbolColor: nativeTheme.shouldUseDarkColors ? "#d0d0d8" : "#3a3a44", height: 40 },
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      sandbox: true,
+      spellcheck: false,
+    },
+  });
+
+  win.once("ready-to-show", () => win.show());
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.on("close", (e) => {
+    if (!dirty || closing) return;
+    const choice = dialog.showMessageBoxSync(win, {
+      type: "warning",
+      message: "Discard unsaved changes?",
+      buttons: ["Discard", "Cancel"],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (choice === 1) e.preventDefault();
+    else closing = true;
+  });
+  win.on("closed", () => (win = null));
+
+  if (DEV) win.loadURL(DEV_URL);
+  else win.loadFile(path.join(__dirname, "..", "dist", "index.html"));
+}
+
+let updater = null;
+
+function setupUpdater() {
+  if (!app.isPackaged) return;
+  try {
+    updater = require("electron-updater").autoUpdater;
+  } catch {
+    return;
+  }
+  updater.autoDownload = true;
+  updater.autoInstallOnAppQuit = true;
+  updater.on("checking-for-update", () => send("update", { state: "checking" }));
+  updater.on("update-available", (i) => send("update", { state: "downloading", version: i.version, percent: 0 }));
+  updater.on("download-progress", (p) => send("update", { state: "downloading", percent: Math.round(p.percent) }));
+  updater.on("update-not-available", () => send("update", { state: "current" }));
+  updater.on("update-downloaded", (i) => send("update", { state: "ready", version: i.version }));
+  updater.on("error", (e) => send("update", { state: "error", message: String(e?.message ?? e).split("\n")[0] }));
+  const check = () => updater.checkForUpdates().catch(() => {});
+  check();
+  setInterval(check, 4 * 60 * 60 * 1000);
+}
+
+ipcMain.handle("file:open", async () => {
+  const r = await dialog.showOpenDialog(win, {
+    properties: ["openFile"],
+    filters: [
+      { name: "Save files", extensions: ["sav", "dsv", "srm", "dat", "bin", "gci", "main", "bak", "*"] },
+      { name: "All files", extensions: ["*"] },
+    ],
+  });
+  return r.canceled || !r.filePaths[0] ? null : readSave(r.filePaths[0]);
+});
+ipcMain.handle("file:read", (_e, file) => readSave(String(file)));
+ipcMain.handle("file:initial", async () => {
+  const file = fileFromArgs(process.argv);
+  return file ? readSave(file).catch(() => null) : null;
+});
+ipcMain.handle("file:write", async (_e, file, data) => {
+  await writeSave(String(file), Buffer.from(data));
+  return true;
+});
+ipcMain.handle("file:saveAs", async (_e, name, data, ext) => {
+  const filters = ext ? [{ name: `.${ext}`, extensions: [ext] }, { name: "All files", extensions: ["*"] }] : [];
+  const r = await dialog.showSaveDialog(win, { defaultPath: String(name), filters });
+  if (r.canceled || !r.filePath) return null;
+  await writeSave(r.filePath, Buffer.from(data));
+  return { path: r.filePath, name: path.basename(r.filePath) };
+});
+ipcMain.handle("file:pick", async (_e, exts) => {
+  const r = await dialog.showOpenDialog(win, {
+    properties: ["openFile"],
+    filters: [{ name: "Pokémon files", extensions: exts?.length ? exts : ["*"] }, { name: "All files", extensions: ["*"] }],
+  });
+  return r.canceled || !r.filePaths[0] ? null : readSave(r.filePaths[0]);
+});
+ipcMain.handle("app:info", () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }));
+ipcMain.handle("backups:open", async () => {
+  await fs.mkdir(backupDir(), { recursive: true });
+  return shell.openPath(backupDir());
+});
+ipcMain.handle("update:check", async () => {
+  if (!updater) return { state: "unavailable" };
+  updater.checkForUpdates().catch(() => {});
+  return { state: "checking" };
+});
+ipcMain.handle("update:install", () => {
+  if (!updater) return false;
+  closing = true;
+  updater.quitAndInstall(true, true);
+  return true;
+});
+ipcMain.on("dirty", (_e, value) => (dirty = !!value));
+ipcMain.on("theme", (_e, theme) => {
+  if (!["system", "light", "dark"].includes(theme)) return;
+  nativeTheme.themeSource = theme;
+  if (win && process.platform === "win32") {
+    win.setTitleBarOverlay({ color: "#00000000", symbolColor: nativeTheme.shouldUseDarkColors ? "#d0d0d8" : "#3a3a44", height: 40 });
+  }
+});
+ipcMain.on("quit", () => win?.close());
+ipcMain.on("devtools", () => win?.webContents.openDevTools({ mode: "detach" }));
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", (_e, argv) => {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+    const file = fileFromArgs(argv);
+    if (file) readSave(file).then((f) => send("file:opened", f)).catch(() => {});
+  });
+  app.whenReady().then(() => {
+    Menu.setApplicationMenu(null);
+    createWindow();
+    setupUpdater();
+    app.on("activate", () => BrowserWindow.getAllWindows().length === 0 && createWindow());
+  });
+  app.on("window-all-closed", () => app.quit());
+}
+
+if (process.argv.includes("--smoke")) {
+  app.whenReady().then(() => {
+    setTimeout(async () => {
+      try {
+        const img = await win.webContents.capturePage();
+        await fs.writeFile(path.join(process.cwd(), "smoke.png"), img.toPNG());
+        console.log("smoke ok", img.getSize());
+        const file = process.env.EFF1GY_SMOKE_FILE;
+        if (file) {
+          const opened = await readSave(file);
+          await writeSave(file, Buffer.from(opened.data));
+          const kept = (await fs.readdir(backupDir())).filter((n) => n.startsWith(`${path.basename(file)}.`));
+          console.log("file io ok", opened.data.length, "bytes,", kept.length, "backup(s)");
+        }
+      } catch (e) {
+        console.error("smoke failed", e);
+        process.exitCode = 1;
+      }
+      closing = true;
+      app.quit();
+    }, 4000);
+  });
+}

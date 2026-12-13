@@ -1,0 +1,7 @@
+node_modules
+dist
+scripts/.cache
+*.sav
+release
+smoke.png
+tests/.demo

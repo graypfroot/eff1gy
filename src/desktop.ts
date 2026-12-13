@@ -1,0 +1,57 @@
+export interface OpenedFile {
+  path: string;
+  name: string;
+  data: Uint8Array;
+}
+
+export interface UpdateStatus {
+  state: "checking" | "downloading" | "current" | "ready" | "error" | "unavailable";
+  version?: string;
+  percent?: number;
+  message?: string;
+}
+
+export interface Desktop {
+  platform: string;
+  open(): Promise<OpenedFile | null>;
+  pick(exts: string[]): Promise<OpenedFile | null>;
+  read(path: string): Promise<OpenedFile>;
+  initialFile(): Promise<OpenedFile | null>;
+  write(path: string, data: Uint8Array): Promise<boolean>;
+  saveAs(name: string, data: Uint8Array, ext?: string): Promise<{ path: string; name: string } | null>;
+  pathFor(file: File): string;
+  info(): Promise<{ version: string; platform: string; packaged: boolean }>;
+  openBackups(): Promise<string>;
+  checkUpdates(): Promise<{ state: UpdateStatus["state"] }>;
+  installUpdate(): Promise<boolean>;
+  onUpdate(fn: (s: UpdateStatus) => void): () => void;
+  onFileOpened(fn: (f: OpenedFile) => void): () => void;
+  setDirty(value: boolean): void;
+  setTheme(theme: string): void;
+  quit(): void;
+  devtools(): void;
+}
+
+export const desktop = (window as unknown as { desktop?: Desktop }).desktop;
+
+export function pickInBrowser(): Promise<OpenedFile | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      resolve(file ? { path: "", name: file.name, data: new Uint8Array(await file.arrayBuffer()) } : null);
+    };
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
+export function download(name: string, data: Uint8Array) {
+  const url = URL.createObjectURL(new Blob([data as BlobPart], { type: "application/octet-stream" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

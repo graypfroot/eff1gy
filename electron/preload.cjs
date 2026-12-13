@@ -1,0 +1,28 @@
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
+
+const listen = (channel, fn) => {
+  const handler = (_e, payload) => fn(payload);
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
+};
+
+contextBridge.exposeInMainWorld("desktop", {
+  platform: process.platform,
+  open: () => ipcRenderer.invoke("file:open"),
+  pick: (exts) => ipcRenderer.invoke("file:pick", exts),
+  read: (file) => ipcRenderer.invoke("file:read", file),
+  initialFile: () => ipcRenderer.invoke("file:initial"),
+  write: (file, data) => ipcRenderer.invoke("file:write", file, data),
+  saveAs: (name, data, ext) => ipcRenderer.invoke("file:saveAs", name, data, ext),
+  pathFor: (file) => webUtils.getPathForFile(file),
+  info: () => ipcRenderer.invoke("app:info"),
+  openBackups: () => ipcRenderer.invoke("backups:open"),
+  checkUpdates: () => ipcRenderer.invoke("update:check"),
+  installUpdate: () => ipcRenderer.invoke("update:install"),
+  onUpdate: (fn) => listen("update", fn),
+  onFileOpened: (fn) => listen("file:opened", fn),
+  setDirty: (value) => ipcRenderer.send("dirty", value),
+  setTheme: (theme) => ipcRenderer.send("theme", theme),
+  quit: () => ipcRenderer.send("quit"),
+  devtools: () => ipcRenderer.send("devtools"),
+});

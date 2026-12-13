@@ -1,0 +1,534 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { desktop, download, pickInBrowser, type OpenedFile, type UpdateStatus } from "./desktop";
+import { cloneMon, FORMATS, openSave, PARTY, type Loc, type Mon, type SaveFile } from "./lib";
+import { check, loadLearnsets, type Learnsets } from "./lib/check";
+import { History } from "./lib/history";
+import { adopt } from "./lib/transfer";
+import { BatchDialog, CheckDialog } from "./components/Dialogs";
+import { NATURES } from "./lib/data";
+import { Editor } from "./components/Editor";
+import { Icon } from "./components/Icon";
+import { MenuPanel, TitleBar, useShortcuts, type MenuDef, type MenuEntry } from "./components/Menu";
+import { BagPanel, TrainerPanel } from "./components/Panels";
+import { Storage } from "./components/Storage";
+import { Seg } from "./components/controls";
+
+export const DISCLAIMER =
+  "Eff1gy does not approve of cheating in competitive games. Do not use genned pokemon in competitive play.";
+
+type View = "Boxes" | "Trainer" | "Bag";
+
+interface Doc {
+  save: SaveFile;
+  path: string;
+}
+
+interface Toast {
+  id: number;
+  text: string;
+  err?: boolean;
+}
+
+let toastId = 0;
+
+export function App() {
+  const [doc, setDoc] = useState<Doc | null>(null);
+  const [rev, setRev] = useState(0);
+  const [unsaved, setUnsaved] = useState(false);
+  const [sel, setSel] = useState<Loc | null>(null);
+  const [box, setBox] = useState(0);
+  const [view, setView] = useState<View>("Boxes");
+  const [filter, setFilter] = useState("");
+  const [hover, setHover] = useState<Mon | null>(null);
+  const [ctx, setCtx] = useState<{ loc: Loc; x: number; y: number } | null>(null);
+  const [about, setAbout] = useState(false);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [update, setUpdate] = useState<UpdateStatus | null>(null);
+  const [version, setVersion] = useState("");
+  const [fileOver, setFileOver] = useState(false);
+  const [clip, setClip] = useState<{ mon: Mon; from: SaveFile } | null>(null);
+  const [learn, setLearn] = useState<Learnsets | null>(null);
+  const [dialog, setDialog] = useState<"batch" | "check" | null>(null);
+  const history = useRef<History | null>(null);
+  const verdicts = useRef(new Map<Mon, { rev: number; learn: Learnsets | null; bad: boolean }>());
+  const [recent, setRecent] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem("recent") ?? "[]") as string[];
+    } catch {
+      return [];
+    }
+  });
+  const search = useRef<HTMLInputElement>(null);
+  const dirty = useRef(false);
+  dirty.current = unsaved;
+
+  const save = doc?.save ?? null;
+  const mon = save && sel ? save.get(sel) : null;
+
+  const toast = useCallback((text: string, err = false) => {
+    const id = ++toastId;
+    setToasts((t) => [...t, { id, text, err }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), err ? 5000 : 2400);
+  }, []);
+
+  const changed = useCallback(() => {
+    history.current?.record();
+    setRev((r) => r + 1);
+    setUnsaved(true);
+  }, []);
+
+  useEffect(() => {
+    history.current = save ? new History(save) : null;
+    verdicts.current.clear();
+    setLearn(null);
+    if (!save) return;
+    let live = true;
+    void loadLearnsets(save).then((l) => live && setLearn(l));
+    return () => {
+      live = false;
+    };
+  }, [save]);
+
+  const step = useCallback((redo: boolean) => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    const h = history.current;
+    if (!h || !(redo ? h.redo() : h.undo())) return;
+    setRev((r) => r + 1);
+    setUnsaved(true);
+  }, []);
+
+  const issues = useMemo(() => (save && mon ? check(save, mon, learn) : []), [save, mon, learn, rev]);
+
+  const flagged = useCallback((m: Mon) => {
+    if (!save) return false;
+    const hit = verdicts.current.get(m);
+    if (hit && hit.rev === rev && hit.learn === learn) return hit.bad;
+    const bad = check(save, m, learn).some((i) => i.severe);
+    verdicts.current.set(m, { rev, learn, bad });
+    return bad;
+  }, [save, learn, rev]);
+
+  const load = useCallback(async (file: OpenedFile) => {
+    if (dirty.current && !window.confirm("Discard unsaved changes?")) return;
+    try {
+      const next = await openSave(file.data, file.name);
+      setDoc({ save: next, path: file.path });
+      setBox(Math.min(next.currentBox, next.boxes.length - 1));
+      setSel(next.party.length ? { box: PARTY, index: 0 } : null);
+      setView("Boxes");
+      setFilter("");
+      setUnsaved(false);
+      if (file.path) {
+        setRecent((list) => {
+          const out = [file.path, ...list.filter((p) => p !== file.path)].slice(0, 6);
+          localStorage.setItem("recent", JSON.stringify(out));
+          return out;
+        });
+      }
+      if (!next.checksOk) toast("This save has checksum errors", true);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), true);
+    }
+  }, [toast]);
+
+  const openDialog = useCallback(async () => {
+    const file = desktop ? await desktop.open() : await pickInBrowser();
+    if (file) await load(file);
+  }, [load]);
+
+  const write = useCallback(async (saveAs: boolean) => {
+    if (!doc) return;
+    try {
+      const bytes = doc.save.export();
+      let path = doc.path;
+      let name = doc.save.fileName || "save.sav";
+      if (desktop) {
+        if (saveAs || !path) {
+          const where = await desktop.saveAs(path || name, bytes);
+          if (!where) return;
+          path = where.path;
+          name = where.name;
+        } else {
+          await desktop.write(path, bytes);
+        }
+      } else {
+        download(name, bytes);
+      }
+      setDoc({ save: await openSave(bytes, name), path });
+      setUnsaved(false);
+      toast(desktop ? "Saved" : "Exported");
+    } catch (e) {
+      toast(`Could not save: ${e instanceof Error ? e.message : e}`, true);
+    }
+  }, [doc, toast]);
+
+  const closeDoc = useCallback(() => {
+    if (dirty.current && !window.confirm("Discard unsaved changes?")) return;
+    setDoc(null);
+    setSel(null);
+    setUnsaved(false);
+  }, []);
+
+  const place = useCallback((loc: Loc, m: Mon) => {
+    if (!save) return;
+    m.dirty = true;
+    save.set(loc, m);
+    setSel(save.find(m));
+    changed();
+  }, [save, changed]);
+
+  const firstFree = useCallback((): Loc | null => {
+    if (!save) return null;
+    const order = [box, ...save.boxes.map((_, i) => i).filter((i) => i !== box)];
+    for (const b of order) {
+      const i = save.boxes[b].slots.indexOf(null);
+      if (i >= 0) return { box: b, index: i };
+    }
+    return null;
+  }, [save, box]);
+
+  const target = useCallback((): Loc | null => {
+    if (save && sel && !save.get(sel) && (sel.box !== PARTY || save.party.length < 6)) return sel;
+    return firstFree();
+  }, [save, sel, firstFree]);
+
+  const create = useCallback(() => {
+    const loc = target();
+    if (save && loc) place(loc, save.blank());
+  }, [save, target, place]);
+
+  const copy = useCallback(() => {
+    if (mon && save) {
+      setClip({ mon: cloneMon(mon), from: save });
+      toast("Copied");
+    }
+  }, [mon, save, toast]);
+
+  const paste = useCallback(() => {
+    if (!save || !clip || !sel) return;
+    if (sel.box === PARTY && !save.get(sel) && save.party.length >= 6) return;
+    const { mon: arrived, reason, dropped } = adopt(clip.from, save, clip.mon);
+    if (!arrived) return toast(reason ?? "That Pokémon cannot be pasted here", true);
+    place(sel, arrived);
+    if (dropped.length) toast(`Left behind: ${dropped.join(", ")}`);
+  }, [save, clip, sel, place, toast]);
+
+  const remove = useCallback(() => {
+    if (!save || !sel || !save.get(sel) || !save.canClear(sel)) return;
+    save.set(sel, null);
+    changed();
+  }, [save, sel, changed]);
+
+  const exportMon = useCallback(async () => {
+    if (!save || !mon || mon.bad) return;
+    const bytes = save.exportMon(mon);
+    if (!bytes) return;
+    const name = `${String(mon.species).padStart(3, "0")} - ${mon.nickname || save.data.species[mon.species]?.n}.${save.monExt}`;
+    if (desktop) await desktop.saveAs(name, bytes, save.monExt);
+    else download(name, bytes);
+  }, [save, mon]);
+
+  const importMon = useCallback(async () => {
+    if (!save) return;
+    const file = desktop ? await desktop.pick([save.monExt]) : await pickInBrowser();
+    if (!file) return;
+    const m = save.importMon(file.data);
+    const loc = target();
+    if (!m) toast(`Not a .${save.monExt} file for this game`, true);
+    else if (!loc) toast("No free slot", true);
+    else place(loc, m);
+  }, [save, target, place, toast]);
+
+  useEffect(() => desktop?.setDirty(unsaved), [unsaved]);
+
+  useEffect(() => {
+    if (!desktop) {
+      const warn = (e: BeforeUnloadEvent) => dirty.current && e.preventDefault();
+      window.addEventListener("beforeunload", warn);
+      return () => window.removeEventListener("beforeunload", warn);
+    }
+    void desktop.info().then((i) => setVersion(i.version));
+    void desktop.initialFile().then((f) => f && load(f));
+    const offUpdate = desktop.onUpdate(setUpdate);
+    const offFile = desktop.onFileOpened((f) => void load(f));
+    return () => {
+      offUpdate();
+      offFile();
+    };
+  }, [load]);
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { demo: (k: string) => void }).demo = (kind) =>
+      void import("./dev").then(async (m) => load({ path: "", name: `${kind}.sav`, data: await m.demo(kind) }));
+  }, [load]);
+
+  const menus = useMemo((): MenuDef[] => {
+    const has = !!save;
+    const canMon = !!mon && !mon.bad;
+    const pkm = !!save?.monExt;
+    return [
+      {
+        label: "File",
+        items: [
+          { label: "Open…", shortcut: "Ctrl+O", run: () => void openDialog() },
+          { label: desktop ? "Save" : "Export", shortcut: "Ctrl+S", disabled: !has, run: () => void write(false) },
+          ...(desktop ? [{ label: "Save As…", shortcut: "Ctrl+Shift+S", disabled: !has, run: () => void write(true) }] : []),
+          ...(desktop && recent.length
+            ? [null, ...recent.map((p) => ({
+                label: p.split(/[\\/]/).slice(-2).join(" / "),
+                run: () => void desktop!.read(p).then(load).catch(() => toast("That file is no longer there", true)),
+              }))]
+            : []),
+          null,
+          { label: "Import Pokémon…", disabled: !has || !pkm, run: () => void importMon() },
+          { label: "Export Pokémon…", disabled: !canMon || !pkm, run: () => void exportMon() },
+          null,
+          ...(desktop ? [{ label: "Open Backups Folder", run: () => void desktop!.openBackups() }, null] : []),
+          { label: "Close", shortcut: "Ctrl+W", disabled: !has, run: closeDoc },
+          ...(desktop ? [{ label: "Exit", run: () => desktop!.quit() }] : []),
+        ],
+      },
+      {
+        label: "Edit",
+        items: [
+          { label: "Undo", shortcut: "Ctrl+Z", disabled: !history.current?.canUndo, run: () => step(false) },
+          { label: "Redo", shortcut: "Ctrl+Y", disabled: !history.current?.canRedo, run: () => step(true) },
+          null,
+          { label: "New Pokémon", shortcut: "Ctrl+N", disabled: !has, run: create },
+          null,
+          { label: "Copy", shortcut: "Ctrl+C", disabled: !canMon, run: copy },
+          { label: "Paste", shortcut: "Ctrl+V", disabled: !has || !clip || !sel, run: paste },
+          { label: "Delete", shortcut: "Delete", disabled: !mon || !sel || !save?.canClear(sel), run: remove },
+        ],
+      },
+      {
+        label: "View",
+        items: [
+          { label: "Boxes", shortcut: "Ctrl+1", disabled: !has, run: () => setView("Boxes") },
+          { label: "Trainer", shortcut: "Ctrl+2", disabled: !has, run: () => setView("Trainer") },
+          { label: "Bag", shortcut: "Ctrl+3", disabled: !has, run: () => setView("Bag") },
+          null,
+          { label: "Find", shortcut: "Ctrl+F", disabled: !has, run: () => { setView("Boxes"); setTimeout(() => search.current?.focus()); } },
+          { label: "Previous Box", shortcut: "Ctrl+ArrowLeft", disabled: !has, run: () => save && setBox((b) => (b + save.boxes.length - 1) % save.boxes.length) },
+          { label: "Next Box", shortcut: "Ctrl+ArrowRight", disabled: !has, run: () => save && setBox((b) => (b + 1) % save.boxes.length) },
+        ],
+      },
+      {
+        label: "Tools",
+        items: [
+          { label: "Batch Edit…", shortcut: "Ctrl+B", disabled: !has, run: () => setDialog("batch") },
+          { label: "Check Legality…", shortcut: "Ctrl+L", disabled: !has, run: () => setDialog("check") },
+          null,
+          { label: "Sort Box", disabled: !has, run: () => { save!.sortBox(box); changed(); } },
+          { label: "Sort All Boxes", disabled: !has, run: () => { save!.boxes.forEach((_, i) => save!.sortBox(i)); changed(); } },
+          null,
+          { label: "Clear Box…", disabled: !has, run: () => { if (window.confirm("Delete every Pokémon in this box?")) { save!.clearBox(box); changed(); } } },
+        ],
+      },
+      {
+        label: "Help",
+        items: [
+          ...(desktop ? [{ label: "Check for Updates", run: () => void desktop!.checkUpdates().then((s) => s.state === "unavailable" && toast("Updates apply to the installed app")) }] : []),
+          { label: "About Eff1gy", run: () => setAbout(true) },
+        ],
+      },
+    ];
+  }, [save, mon, sel, clip, box, recent, rev, step, load, openDialog, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast]);
+
+  useShortcuts(menus);
+
+  const contextItems = useMemo((): MenuEntry[] => {
+    if (!save || !ctx) return [];
+    const m = save.get(ctx.loc);
+    const pkm = !!save.monExt;
+    return m
+      ? [
+          { label: "Copy", shortcut: "Ctrl+C", disabled: m.bad, run: copy },
+          { label: "Paste", shortcut: "Ctrl+V", disabled: !clip, run: paste },
+          ...(pkm ? [null, { label: "Export…", disabled: m.bad, run: () => void exportMon() }] : []),
+          null,
+          { label: "Delete", shortcut: "Delete", disabled: !save.canClear(ctx.loc), run: remove },
+        ]
+      : [
+          { label: "New Pokémon", shortcut: "Ctrl+N", run: create },
+          { label: "Paste", shortcut: "Ctrl+V", disabled: !clip, run: paste },
+          ...(pkm ? [null, { label: "Import…", run: () => void importMon() }] : []),
+        ];
+  }, [save, ctx, clip, copy, paste, exportMon, remove, create, importMon]);
+
+  const fileDrop = {
+    onDragOver: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes("Files")) return;
+      e.preventDefault();
+      setFileOver(true);
+    },
+    onDragLeave: (e: React.DragEvent) => e.currentTarget === e.target && setFileOver(false),
+    onDrop: async (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes("Files")) return;
+      e.preventDefault();
+      setFileOver(false);
+      const file = e.dataTransfer.files[0];
+      if (file) await load({ path: desktop?.pathFor(file) ?? "", name: file.name, data: new Uint8Array(await file.arrayBuffer()) });
+    },
+  };
+
+  const total = useMemo(() => (save ? [...save.all()].length : 0), [save, unsaved, doc]);
+  const failed = save?.checks.filter((c) => !c.ok) ?? [];
+  const hoverText = save && hover && !hover.bad
+    ? [hover.isEgg ? "Egg" : hover.nickname || save.data.species[hover.species]?.n, `Lv. ${hover.level}`,
+        save.nature(hover) >= 0 ? NATURES[save.nature(hover)] : "",
+        hover.item && save.has("item") ? save.data.items.get(hover.item) ?? "" : ""].filter(Boolean).join("  ·  ")
+    : "";
+
+  return (
+    <div className="app" {...fileDrop}>
+      <TitleBar menus={menus} title={save?.fileName} subtitle={save?.game} unsaved={unsaved} />
+
+      {!save ? (
+        <div className="welcome">
+          <div className="hero">
+            <img src="./icon.svg" alt="" />
+            <h1>Eff<i>1</i>gy</h1>
+            <button className="btn primary lg" onClick={() => void openDialog()}><Icon name="folder" size={17} />Open save file</button>
+            <span className="hint">or drop one anywhere</span>
+          </div>
+          <dl className="platforms">
+            {FORMATS.map((f) => (
+              <Platform key={f.games} name={f.platform} games={f.games} />
+            ))}
+          </dl>
+          <div className="disclaimer">{DISCLAIMER}</div>
+        </div>
+      ) : (
+        <div className="work">
+          <section className="card">
+            <Editor
+              save={save}
+              mon={mon}
+              canCreate={!!target()}
+              canPaste={!!clip && !!sel}
+              issues={issues}
+              canDelete={!!sel && save.canClear(sel)}
+              onChange={changed}
+              onCreate={create}
+              onPaste={paste}
+              onCopy={copy}
+              onDelete={remove}
+            />
+          </section>
+          <section className="card">
+            <div className="toolbar">
+              <Seg<View> value={view} onChange={setView} options={[
+                { id: "Boxes", label: <><Icon name="box" size={14} />Boxes</> },
+                { id: "Trainer", label: <><Icon name="user" size={14} />Trainer</> },
+                { id: "Bag", label: <><Icon name="bag" size={14} />Bag</> },
+              ]} />
+              <span className="grow" />
+              {view === "Boxes" && (
+                <div className="search">
+                  <Icon name="search" size={15} />
+                  <input ref={search} className="field" placeholder="Find Pokémon" value={filter} spellCheck={false}
+                    onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setFilter("")} />
+                  {filter && <button onClick={() => setFilter("")}><Icon name="x" size={13} /></button>}
+                </div>
+              )}
+              <button className="btn primary" disabled={!unsaved} onClick={() => void write(false)}>{desktop ? "Save" : "Export"}</button>
+            </div>
+            {view === "Boxes" && (
+              <Storage
+                save={save}
+                box={Math.min(box, save.boxes.length - 1)}
+                setBox={setBox}
+                sel={sel}
+                filter={filter.trim()}
+                onSelect={setSel}
+                onChange={changed}
+                onHover={setHover}
+                flagged={flagged}
+                onContext={(loc, x, y) => setCtx({ loc, x, y })}
+                onMove={(from, to, copyIt) => {
+                  const moving = save.get(from);
+                  const before = save.get(to);
+                  save.move(from, to, copyIt);
+                  const landed = copyIt ? save.get(to) : moving;
+                  if (landed && (!copyIt || landed !== before)) setSel(save.find(landed));
+                  changed();
+                }}
+              />
+            )}
+            {view === "Trainer" && <TrainerPanel save={save} onChange={changed} />}
+            {view === "Bag" && <BagPanel save={save} onChange={changed} />}
+          </section>
+        </div>
+      )}
+
+      <footer className="statusbar">
+        {save && (
+          <>
+            <span className={"item " + (failed.length ? "err" : "ok")}>
+              <i className="led" />{failed.length ? `Checksum mismatch (${failed.map((c) => c.name).join(", ")})` : "Checksums valid"}
+            </span>
+            <span className="item">{total} Pokémon</span>
+          </>
+        )}
+        <span className="grow hover">{hoverText}</span>
+        {update?.state === "checking" && <span>Checking for updates…</span>}
+        {update?.state === "downloading" && <span>Downloading update{update.percent ? ` ${update.percent}%` : "…"}</span>}
+        {update?.state === "current" && <span>Up to date</span>}
+        {update?.state === "ready" && (
+          <button onClick={() => (!dirty.current || window.confirm("Discard unsaved changes and restart?")) && void desktop?.installUpdate()}>
+            Restart to update{update.version ? ` to ${update.version}` : ""}
+          </button>
+        )}
+        {version && <span>v{version}</span>}
+      </footer>
+
+      {save && dialog === "batch" && (
+        <BatchDialog save={save} box={Math.min(box, save.boxes.length - 1)} filter={filter.trim()} onClose={() => setDialog(null)}
+          onApply={(count) => {
+            setDialog(null);
+            if (count) changed();
+            toast(`Edited ${count} Pokémon`);
+          }} />
+      )}
+      {save && dialog === "check" && (
+        <CheckDialog save={save} learn={learn} onClose={() => setDialog(null)}
+          onJump={(loc) => {
+            setDialog(null);
+            setView("Boxes");
+            if (loc.box !== PARTY) setBox(loc.box);
+            setSel(loc);
+          }} />
+      )}
+      {ctx && <MenuPanel items={contextItems} x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} />}
+      {fileOver && <div className="dropzone">Drop to open</div>}
+      {about && (
+        <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && setAbout(false)}>
+          <div className="dialog">
+            <img src="./icon.svg" alt="" />
+            <h2>Eff<i>1</i>gy</h2>
+            {version && <p>Version {version}</p>}
+            <p>{DISCLAIMER}</p>
+            <p className="fine">Not affiliated with Nintendo, Game Freak or The Pokémon Company. Pokémon and its sprites belong to their owners.</p>
+            <div className="actions"><button className="btn primary" autoFocus onClick={() => setAbout(false)}>Close</button></div>
+          </div>
+        </div>
+      )}
+      <div className="toasts">
+        {toasts.map((t) => (
+          <div key={t.id} className={"toast" + (t.err ? " err" : "")}><Icon name={t.err ? "alert" : "check"} size={15} />{t.text}</div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Platform({ name, games }: { name: string; games: string }) {
+  return (
+    <>
+      <dt>{name}</dt>
+      <dd>{games}</dd>
+    </>
+  );
+}
