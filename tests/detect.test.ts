@@ -3,7 +3,7 @@ import { FORMATS, openSave } from "../src/lib";
 import { BUILDERS } from "./all-fixtures";
 
 const EXPECTED: Record<string, string> = {
-  r: "Red", g: "Gold", c: "Gold", rs: "Ruby", e: "Ruby", frlg: "Ruby", dp: "Diamond", pt: "Diamond", hgss: "Diamond",
+  r: "Red", g: "Gold", c: "Gold", rj: "Red", gj: "Gold", cj: "Gold", rs: "Ruby", e: "Ruby", frlg: "Ruby", dp: "Diamond", pt: "Diamond", hgss: "Diamond",
   bw: "Black", b2w2: "Black", xy: "X ·", oras: "X ·", sm: "Sun", usum: "Sun", lgpe: "Let's Go", bdsp: "Brilliant",
   swsh: "Sword", sv: "Scarlet", pla: "Legends: Arceus", za: "Legends: Z-A",
 };

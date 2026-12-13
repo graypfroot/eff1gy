@@ -23,7 +23,7 @@ interface Format {
 }
 
 export const FORMATS: Format[] = [
-  { platform: "Game Boy", games: "Red · Blue · Yellow", test: isGen1, open: (f) => new SaveGen1(f) },
+  { platform: "Game Boy", games: "Red · Green · Blue · Yellow", test: isGen1, open: (f) => new SaveGen1(f) },
   { platform: "Game Boy Color", games: "Gold · Silver · Crystal", test: isGen2, open: (f) => new SaveGen2(f) },
   { platform: "Game Boy Advance", games: "Ruby · Sapphire · Emerald · FireRed · LeafGreen", test: isGen3, open: (f) => new SaveGen3(f) },
   { platform: "Nintendo DS", games: "Diamond · Pearl · Platinum · HeartGold · SoulSilver", test: isGen4, open: async (f) => (await import("./gen4")).open(f) },

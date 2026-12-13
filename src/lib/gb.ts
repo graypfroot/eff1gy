@@ -1,10 +1,33 @@
 import { bcd, clamp, padded, rand32, same, u16be, u24be, w16be, w24be, wbcd } from "./bytes";
 import { DATA, type GenData } from "./data";
 import { newMon, SaveFile, type Box, type Feature, type Gender, type Loc, type Mon, type Pocket } from "./model";
-import { decodeText, encodeText, GB, sanitize } from "./text";
+import { decodeText, encodeText, GB, GB_JP, sanitize, type Charset } from "./text";
 
-const NAME = 11;
-const PER_BOX = 20;
+interface Region { cs: Charset; name: number; perBox: number; nick: number; ot: number; lang: number }
+
+const INTL: Region = { cs: GB, name: 11, perBox: 20, nick: 10, ot: 7, lang: 2 };
+const JPN: Region = { cs: GB_JP, name: 6, perBox: 30, nick: 5, ot: 5, lang: 1 };
+
+const listSize = (r: Region, size: number) => 1 + r.perBox + 1 + r.perBox * (size + r.name * 2);
+
+const SPECIES_JP = `
+  フシギダネ フシギソウ フシギバナ ヒトカゲ リザード リザードン ゼニガメ カメール カメックス キャタピー トランセル バタフリー ビードル コクーン スピアー ポッポ
+  ピジョン ピジョット コラッタ ラッタ オニスズメ オニドリル アーボ アーボック ピカチュウ ライチュウ サンド サンドパン ニドラン♀ ニドリーナ ニドクイン ニドラン♂
+  ニドリーノ ニドキング ピッピ ピクシー ロコン キュウコン プリン プクリン ズバット ゴルバット ナゾノクサ クサイハナ ラフレシア パラス パラセクト コンパン
+  モルフォン ディグダ ダグトリオ ニャース ペルシアン コダック ゴルダック マンキー オコリザル ガーディ ウインディ ニョロモ ニョロゾ ニョロボン ケーシィ ユンゲラー
+  フーディン ワンリキー ゴーリキー カイリキー マダツボミ ウツドン ウツボット メノクラゲ ドククラゲ イシツブテ ゴローン ゴローニャ ポニータ ギャロップ ヤドン ヤドラン
+  コイル レアコイル カモネギ ドードー ドードリオ パウワウ ジュゴン ベトベター ベトベトン シェルダー パルシェン ゴース ゴースト ゲンガー イワーク スリープ
+  スリーパー クラブ キングラー ビリリダマ マルマイン タマタマ ナッシー カラカラ ガラガラ サワムラー エビワラー ベロリンガ ドガース マタドガス サイホーン サイドン
+  ラッキー モンジャラ ガルーラ タッツー シードラ トサキント アズマオウ ヒトデマン スターミー バリヤード ストライク ルージュラ エレブー ブーバー カイロス ケンタロス
+  コイキング ギャラドス ラプラス メタモン イーブイ シャワーズ サンダース ブースター ポリゴン オムナイト オムスター カブト カブトプス プテラ カビゴン フリーザー
+  サンダー ファイヤー ミニリュウ ハクリュー カイリュー ミュウツー ミュウ チコリータ ベイリーフ メガニウム ヒノアラシ マグマラシ バクフーン ワニノコ アリゲイツ オーダイル
+  オタチ オオタチ ホーホー ヨルノズク レディバ レディアン イトマル アリアドス クロバット チョンチー ランターン ピチュー ピィ ププリン トゲピー トゲチック
+  ネイティ ネイティオ メリープ モココ デンリュウ キレイハナ マリル マリルリ ウソッキー ニョロトノ ハネッコ ポポッコ ワタッコ エイパム ヒマナッツ キマワリ
+  ヤンヤンマ ウパー ヌオー エーフィ ブラッキー ヤミカラス ヤドキング ムウマ アンノーン ソーナンス キリンリキ クヌギダマ フォレトス ノコッチ グライガー ハガネール
+  ブルー グランブル ハリーセン ハッサム ツボツボ ヘラクロス ニューラ ヒメグマ リングマ マグマッグ マグカルゴ ウリムー イノムー サニーゴ テッポウオ オクタン
+  デリバード マンタイン エアームド デルビル ヘルガー キングドラ ゴマゾウ ドンファン ポリゴン２ オドシシ ドーブル バルキー カポエラー ムチュール エレキッド ブビィ
+  ミルタンク ハピナス ライコウ エンテイ スイクン ヨーギラス サナギラス バンギラス ルギア ホウオウ セレビィ
+`.trim().split(/\s+/);
 
 const TYPE_ID: Record<string, number> = {
   Normal: 0, Fighting: 1, Flying: 2, Poison: 3, Ground: 4, Rock: 5, Bug: 7, Ghost: 8,
@@ -40,42 +63,43 @@ const dv16 = (m: Mon) => ((m.ivs[1] & 15) << 12) | ((m.ivs[2] & 15) << 8) | ((m.
 type Decode = (struct: Uint8Array, party: boolean, listSpecies: number) => Mon;
 type Pack = (m: Mon, party: boolean) => { struct: Uint8Array; listSpecies: number };
 
-function readList(d: Uint8Array, ofs: number, capacity: number, size: number, party: boolean, decode: Decode): Mon[] {
+function readList(d: Uint8Array, ofs: number, capacity: number, size: number, party: boolean, decode: Decode, r: Region): Mon[] {
   const count = Math.min(capacity, d[ofs]);
   const structs = ofs + 1 + capacity + 1;
   const ots = structs + capacity * size;
-  const nicks = ots + capacity * NAME;
+  const nicks = ots + capacity * r.name;
   const out: Mon[] = [];
   for (let i = 0; i < count; i++) {
     const m = decode(d.slice(structs + i * size, structs + (i + 1) * size), party, d[ofs + 1 + i]);
-    m.rawOt = d.slice(ots + i * NAME, ots + (i + 1) * NAME);
-    m.rawNick = d.slice(nicks + i * NAME, nicks + (i + 1) * NAME);
+    m.language = r.lang;
+    m.rawOt = d.slice(ots + i * r.name, ots + (i + 1) * r.name);
+    m.rawNick = d.slice(nicks + i * r.name, nicks + (i + 1) * r.name);
     if (!m.bad) {
-      m.otName = decodeText(GB, m.rawOt, 0, NAME);
-      m.nickname = decodeText(GB, m.rawNick, 0, NAME);
+      m.otName = decodeText(r.cs, m.rawOt, 0, r.name);
+      m.nickname = decodeText(r.cs, m.rawNick, 0, r.name);
     }
     out.push(m);
   }
   return out;
 }
 
-function nameBytes(text: string, raw: Uint8Array | null, max: number) {
-  if (raw && decodeText(GB, raw, 0, NAME) === text) return raw;
-  return encodeText(GB, text, NAME, max);
+function nameBytes(text: string, raw: Uint8Array | null, max: number, r: Region) {
+  if (raw?.length === r.name && decodeText(r.cs, raw, 0, r.name) === text) return raw;
+  return encodeText(r.cs, text, r.name, max);
 }
 
 function writeList(d: Uint8Array, ofs: number, capacity: number, size: number, party: boolean, mons: Mon[],
-  pack: Pack, nickLen: number) {
+  pack: Pack, r: Region) {
   const structs = ofs + 1 + capacity + 1;
   const ots = structs + capacity * size;
-  const nicks = ots + capacity * NAME;
+  const nicks = ots + capacity * r.name;
   d[ofs] = mons.length;
   mons.forEach((m, i) => {
     const p = pack(m, party);
     d[ofs + 1 + i] = p.listSpecies;
     d.set(p.struct, structs + i * size);
-    d.set(nameBytes(m.otName, m.rawOt, 7), ots + i * NAME);
-    d.set(nameBytes(m.nickname, m.rawNick, nickLen), nicks + i * NAME);
+    d.set(nameBytes(m.otName, m.rawOt, r.ot, r), ots + i * r.name);
+    d.set(nameBytes(m.nickname, m.rawNick, r.nick, r), nicks + i * r.name);
   });
   d[ofs + 1 + mons.length] = 0xff;
 }
@@ -102,15 +126,15 @@ function writePairs(d: Uint8Array, ofs: number, slots: { item: number; qty: numb
   d[ofs + 1 + filled.length * 2] = 0xff;
 }
 
-function monFile(m: Mon, size: number, pack: Pack) {
-  const out = new Uint8Array(3 + size + NAME * 2);
-  writeList(out, 0, 1, size, true, [m], pack, 10);
+function monFile(m: Mon, size: number, pack: Pack, r: Region) {
+  const out = new Uint8Array(3 + size + r.name * 2);
+  writeList(out, 0, 1, size, true, [m], pack, r);
   return out;
 }
 
-function monFromFile(bytes: Uint8Array, size: number, decode: Decode): Mon | null {
-  if (bytes.length !== 3 + size + NAME * 2 || bytes[0] !== 1 || bytes[2] !== 0xff) return null;
-  const m = readList(bytes, 0, 1, size, true, decode)[0];
+function monFromFile(bytes: Uint8Array, size: number, decode: Decode, r: Region): Mon | null {
+  if (bytes.length !== 3 + size + r.name * 2 || bytes[0] !== 1 || bytes[2] !== 0xff) return null;
+  const m = readList(bytes, 0, 1, size, true, decode, r)[0];
   if (!m || m.bad) return null;
   m.dirty = true;
   return m;
@@ -125,15 +149,16 @@ const listSame = (now: (Mon | null)[], then: (Mon | null)[]) =>
 
 const compact = (slots: (Mon | null)[]) => slots.filter((m): m is Mon => m !== null);
 
-function toSlots(mons: Mon[]) {
+function toSlots(mons: Mon[], perBox: number) {
   const slots: (Mon | null)[] = [...mons];
-  while (slots.length < PER_BOX) slots.push(null);
+  while (slots.length < perBox) slots.push(null);
   return slots;
 }
 
 abstract class SaveGB extends SaveFile {
-  readonly nickLen = 10;
-  readonly otLen = 7;
+  nickLen = INTL.nick;
+  otLen = INTL.ot;
+  protected r = INTL;
   readonly maxMoney = 999999;
   readonly maxCoins = 9999;
   override readonly maxIv = 15;
@@ -148,6 +173,12 @@ abstract class SaveGB extends SaveFile {
   constructor(file: Uint8Array) {
     super();
     this.file = file.slice();
+  }
+
+  protected setRegion(r: Region) {
+    this.r = r;
+    this.nickLen = r.nick;
+    this.otLen = r.ot;
   }
 
   protected snapshot() {
@@ -169,6 +200,7 @@ abstract class SaveGB extends SaveFile {
   protected baseBlank(): Mon {
     const m = newMon();
     m.species = 1;
+    m.language = this.r.lang;
     m.nickname = this.defaultName(1);
     m.otName = this.trainer.name;
     m.tid = this.trainer.tid;
@@ -182,12 +214,23 @@ abstract class SaveGB extends SaveFile {
   }
 
   override set(loc: Loc, m: Mon | null) {
+    if (m && m.language !== this.r.lang && !m.bad) {
+      m.nickname = m.isEgg ? (this.r === JPN ? "タマゴ" : "EGG") : this.cleanText(m.nickname, this.nickLen) || this.defaultName(m.species);
+      m.otName = this.cleanText(m.otName, this.otLen) || this.trainer.name;
+      m.rawNick = m.rawOt = null;
+      m.language = this.r.lang;
+      m.dirty = true;
+    }
     super.set(loc, m);
-    if (loc.box >= 0) this.boxes[loc.box].slots = toSlots(compact(this.boxes[loc.box].slots));
+    if (loc.box >= 0) this.boxes[loc.box].slots = toSlots(compact(this.boxes[loc.box].slots), this.r.perBox);
+  }
+
+  override defaultName(species: number) {
+    return this.r === JPN ? SPECIES_JP[species - 1] ?? "" : super.defaultName(species);
   }
 
   stats = (m: Mon) => statsGB(this.data, m);
-  cleanText = (s: string, max: number) => sanitize(GB, s, max);
+  cleanText = (s: string, max: number) => sanitize(this.r.cs, s, max);
 
   override fixup(m: Mon) {
     fixDVs(m);
@@ -197,15 +240,30 @@ abstract class SaveGB extends SaveFile {
 const D1 = DATA[1];
 const BOX1 = 33;
 const PARTY1 = 44;
-const LIST1 = 1 + PER_BOX + 1 + PER_BOX * (BOX1 + NAME * 2);
 
-const O1 = {
-  caught: 0x25a3, seen: 0x25b6,
+interface Offsets1 {
+  r: Region; boxes: number;
+  caught: number; seen: number; name: number; items: number; money: number; tid: number; pika: number; pcItems: number;
+  boxIndex: number; coins: number; starter: number; time: number; party: number; box: number; sum: number;
+}
+
+const O1: Offsets1 = {
+  r: INTL, boxes: 12, caught: 0x25a3, seen: 0x25b6,
   name: 0x2598, items: 0x25c9, money: 0x25f3, tid: 0x2605, pika: 0x271c, pcItems: 0x27e6,
   boxIndex: 0x284c, coins: 0x2850, starter: 0x29c3, time: 0x2ced, party: 0x2f2c, box: 0x30c0, sum: 0x3523,
 };
 
-const bankOfs1 = (box: number) => (box < 6 ? 0x4000 + box * LIST1 : 0x6000 + (box - 6) * LIST1);
+const O1_JP: Offsets1 = {
+  r: JPN, boxes: 8, caught: 0x259e, seen: 0x25b1,
+  name: 0x2598, items: 0x25c4, money: 0x25ee, tid: 0x25fb, pika: 0x2712, pcItems: 0x27dc,
+  boxIndex: 0x2842, coins: 0x2846, starter: 0x29b9, time: 0x2ca0, party: 0x2ed5, box: 0x302d, sum: 0x3594,
+};
+
+function bankOfs1(O: Offsets1, box: number) {
+  const half = O.boxes / 2;
+  const list = listSize(O.r, BOX1);
+  return box < half ? 0x4000 + box * list : 0x6000 + (box - half) * list;
+}
 
 function sum8(d: Uint8Array, from: number, to: number) {
   let s = 0;
@@ -277,7 +335,10 @@ const pack1: Pack = (m, party) => {
 const listOk = (d: Uint8Array, ofs: number, max: number) => d[ofs] <= max && d[ofs + 1 + d[ofs]] === 0xff;
 const gbSize = (file: Uint8Array) => (file.length >= 0x8000 && file.length <= 0x8000 + 0x40) || padded(file, 0x8000);
 
-export const isGen1 = (file: Uint8Array) => gbSize(file) && listOk(file, O1.party, 6) && listOk(file, O1.box, PER_BOX);
+const offsets1 = (file: Uint8Array) =>
+  [O1_JP, O1].find((O) => listOk(file, O.party, 6) && listOk(file, O.box, O.r.perBox)) ?? null;
+
+export const isGen1 = (file: Uint8Array) => gbSize(file) && offsets1(file) !== null;
 
 export class SaveGen1 extends SaveGB {
   readonly gen = 1;
@@ -286,53 +347,59 @@ export class SaveGen1 extends SaveGB {
   readonly features: ReadonlySet<Feature> = new Set<Feature>(["coins", "gbStats"]);
   override readonly monExt = "pk1";
   readonly game: string;
+  private O: Offsets1;
   private initialized: boolean;
 
   constructor(file: Uint8Array) {
     super(file);
     const d = this.file;
-    const yellow = d[O1.starter] !== 0 ? d[O1.starter] === 0x54 : d[O1.pika] !== 0;
-    this.game = yellow ? "Yellow" : "Red / Blue";
-    this.checks = [{ name: "Main", ok: d[O1.sum] === sum8(d, O1.name, O1.sum) }];
+    const O = offsets1(d) ?? O1;
+    const r = O.r;
+    this.O = O;
+    this.setRegion(r);
+    const yellow = d[O.starter] !== 0 ? d[O.starter] === 0x54 : d[O.pika] !== 0;
+    this.game = (yellow ? "Yellow" : r === JPN ? "Red / Green / Blue" : "Red / Blue") + (r === JPN ? " (JP)" : "");
+    this.checks = [{ name: "Main", ok: d[O.sum] === sum8(d, O.name, O.sum) }];
     this.trainer = {
-      name: decodeText(GB, d, O1.name, NAME), tid: u16be(d, O1.tid), sid: 0, gender: 0,
-      money: bcd(d, O1.money, 3), coins: bcd(d, O1.coins, 2),
-      hours: d[O1.time], minutes: d[O1.time + 2], seconds: d[O1.time + 3],
+      name: decodeText(r.cs, d, O.name, r.name), tid: u16be(d, O.tid), sid: 0, gender: 0,
+      money: bcd(d, O.money, 3), coins: bcd(d, O.coins, 2),
+      hours: d[O.time], minutes: d[O.time + 2], seconds: d[O.time + 3],
     };
-    this.party = readList(d, O1.party, 6, PARTY1, true, decode1);
-    this.currentBox = clamp(d[O1.boxIndex] & 0x7f, 0, 11);
-    this.initialized = (d[O1.boxIndex] & 0x80) !== 0;
-    for (let b = 0; b < 12; b++) {
-      const ofs = b === this.currentBox ? O1.box : this.initialized ? bankOfs1(b) : -1;
-      const mons = ofs >= 0 && listOk(d, ofs, PER_BOX) ? readList(d, ofs, PER_BOX, BOX1, false, decode1) : [];
-      this.boxes.push({ name: `Box ${b + 1}`, slots: toSlots(mons) });
+    this.party = readList(d, O.party, 6, PARTY1, true, decode1, r);
+    this.currentBox = clamp(d[O.boxIndex] & 0x7f, 0, O.boxes - 1);
+    this.initialized = (d[O.boxIndex] & 0x80) !== 0;
+    for (let b = 0; b < O.boxes; b++) {
+      const ofs = b === this.currentBox ? O.box : this.initialized ? bankOfs1(O, b) : -1;
+      const mons = ofs >= 0 && listOk(d, ofs, r.perBox) ? readList(d, ofs, r.perBox, BOX1, false, decode1, r) : [];
+      this.boxes.push({ name: `Box ${b + 1}`, slots: toSlots(mons, r.perBox) });
     }
     const items = [...D1.items.keys()].sort((a, b) => a - b);
     this.pockets = [
-      { name: "Items", maxQty: 99, items, slots: readPairs(d, O1.items, 20) },
-      { name: "PC", maxQty: 99, items, slots: readPairs(d, O1.pcItems, 50) },
+      { name: "Items", maxQty: 99, items, slots: readPairs(d, O.items, 20) },
+      { name: "PC", maxQty: 99, items, slots: readPairs(d, O.pcItems, 50) },
     ];
     this.snapshot();
   }
 
   export(): Uint8Array {
+    const { O, r } = this;
     const d = this.file.slice();
     const t = this.trainer;
-    if (t.name !== this.loadedName) d.set(encodeText(GB, t.name, NAME, 7), O1.name);
-    w16be(d, O1.tid, t.tid);
-    wbcd(d, O1.money, 3, t.money);
-    wbcd(d, O1.coins, 2, t.coins);
-    d[O1.time] = Math.min(255, t.hours);
-    d[O1.time + 2] = t.minutes;
-    d[O1.time + 3] = t.seconds;
-    if (this.pocketChanged(0)) writePairs(d, O1.items, this.pockets[0].slots);
-    if (this.pocketChanged(1)) writePairs(d, O1.pcItems, this.pockets[1].slots);
+    if (t.name !== this.loadedName) d.set(encodeText(r.cs, t.name, r.name, r.ot), O.name);
+    w16be(d, O.tid, t.tid);
+    wbcd(d, O.money, 3, t.money);
+    wbcd(d, O.coins, 2, t.coins);
+    d[O.time] = Math.min(255, t.hours);
+    d[O.time + 2] = t.minutes;
+    d[O.time + 3] = t.seconds;
+    if (this.pocketChanged(0)) writePairs(d, O.items, this.pockets[0].slots);
+    if (this.pocketChanged(1)) writePairs(d, O.pcItems, this.pockets[1].slots);
 
     for (const m of this.fresh()) {
-      setBit(d, O1.caught, m.species - 1);
-      setBit(d, O1.seen, m.species - 1);
+      setBit(d, O.caught, m.species - 1);
+      setBit(d, O.seen, m.species - 1);
     }
-    if (!listSame(this.party, this.loadedParty)) writeList(d, O1.party, 6, PARTY1, true, this.party, pack1, 10);
+    if (!listSame(this.party, this.loadedParty)) writeList(d, O.party, 6, PARTY1, true, this.party, pack1, r);
 
     const changed = this.boxes.map((b, i) => !listSame(b.slots, this.loadedBoxes[i]));
     const cur = this.currentBox;
@@ -341,29 +408,32 @@ export class SaveGen1 extends SaveGB {
     let banks = false;
     this.boxes.forEach((box, b) => {
       const mons = compact(box.slots);
-      if (b === cur && changed[b]) writeList(d, O1.box, PER_BOX, BOX1, false, mons, pack1, 10);
+      if (b === cur && changed[b]) writeList(d, O.box, r.perBox, BOX1, false, mons, pack1, r);
       if (init && (changed[b] || !this.initialized)) {
-        writeList(d, bankOfs1(b), PER_BOX, BOX1, false, mons, pack1, 10);
+        writeList(d, bankOfs1(O, b), r.perBox, BOX1, false, mons, pack1, r);
         banks = true;
       }
     });
-    d[O1.boxIndex] = (init ? 0x80 : 0) | cur;
+    d[O.boxIndex] = (init ? 0x80 : 0) | cur;
     if (banks) {
+      const list = listSize(r, BOX1);
+      const half = O.boxes / 2;
       for (const base of [0x4000, 0x6000]) {
-        d[base + LIST1 * 6] = sum8(d, base, base + LIST1 * 6);
-        for (let i = 0; i < 6; i++) d[base + LIST1 * 6 + 1 + i] = sum8(d, base + i * LIST1, base + (i + 1) * LIST1);
+        const end = base + list * half;
+        d[end] = sum8(d, base, end);
+        if (r === INTL) for (let i = 0; i < half; i++) d[end + 1 + i] = sum8(d, base + i * list, base + (i + 1) * list);
       }
     }
-    d[O1.sum] = sum8(d, O1.name, O1.sum);
+    d[O.sum] = sum8(d, O.name, O.sum);
     return d;
   }
 
   override exportMon(m: Mon) {
-    return m.bad ? null : monFile(m, PARTY1, pack1);
+    return m.bad ? null : monFile(m, PARTY1, pack1, this.r);
   }
 
   override importMon(bytes: Uint8Array) {
-    return monFromFile(bytes, PARTY1, decode1);
+    return monFromFile(bytes, PARTY1, decode1, this.r);
   }
 
   blank = () => this.baseBlank();
@@ -375,11 +445,10 @@ export class SaveGen1 extends SaveGB {
 const D2 = DATA[2];
 const BOX2 = 32;
 const PARTY2 = 48;
-const STRIDE2 = 0x450;
 const EGG = 0xfd;
 
 interface Offsets2 {
-  game: string;
+  game: string; r: Region; boxes: number; split: number;
   caught: number; seen: number;
   time: number; money: number; boxIndex: number; boxNames: number; party: number; box: number;
   gender: number; sumEnd: number; sum1: number; sum2: number;
@@ -388,7 +457,7 @@ interface Offsets2 {
 }
 
 const GS: Offsets2 = {
-  game: "Gold / Silver", caught: 0x2a4c, seen: 0x2a6c,
+  game: "Gold / Silver", r: INTL, boxes: 14, split: 7, caught: 0x2a4c, seen: 0x2a6c,
   time: 0x2053, money: 0x23db, boxIndex: 0x2724, boxNames: 0x2727, party: 0x288a, box: 0x2d6c,
   gender: -1, sumEnd: 0x2d68, sum1: 0x2d69, sum2: 0x7e6d,
   tmhm: 0x23e6, items: 0x241f, key: 0x2449, balls: 0x2464, pc: 0x247e,
@@ -397,11 +466,27 @@ const GS: Offsets2 = {
 };
 
 const CRYSTAL: Offsets2 = {
-  game: "Crystal", caught: 0x2a27, seen: 0x2a47,
+  game: "Crystal", r: INTL, boxes: 14, split: 7, caught: 0x2a27, seen: 0x2a47,
   time: 0x2052, money: 0x23dc, boxIndex: 0x2700, boxNames: 0x2703, party: 0x2865, box: 0x2d10,
   gender: 0x3e3d, sumEnd: 0x2b82, sum1: 0x2d0d, sum2: 0x1f0d,
   tmhm: 0x23e7, items: 0x2420, key: 0x244a, balls: 0x2465, pc: 0x247f,
   backup: [[0x2009, 0x2009 + 0xb7a, 0x1209]],
+};
+
+const GS_JP: Offsets2 = {
+  game: "Gold / Silver (JP)", r: JPN, boxes: 9, split: 6, caught: 0x29ce, seen: 0x29ee,
+  time: 0x2034, money: 0x23bc, boxIndex: 0x2705, boxNames: 0x2708, party: 0x283e, box: 0x2d10,
+  gender: -1, sumEnd: 0x2c8b, sum1: 0x2d0d, sum2: 0x7f0d,
+  tmhm: 0x23c7, items: 0x2400, key: 0x242a, balls: 0x2445, pc: 0x245f,
+  backup: [[0x2009, 0x2009 + 0xc83, 0x7209]],
+};
+
+const CRYSTAL_JP: Offsets2 = {
+  game: "Crystal (JP)", r: JPN, boxes: 9, split: 6, caught: 0x29aa, seen: 0x29ca,
+  time: 0x2034, money: 0x23be, boxIndex: 0x26e2, boxNames: 0x26e5, party: 0x281a, box: 0x2d10,
+  gender: 0x8000, sumEnd: 0x2ae2, sum1: 0x2d0d, sum2: 0x7f0d,
+  tmhm: 0x23c9, items: 0x2402, key: 0x242c, balls: 0x2447, pc: 0x2461,
+  backup: [[0x2009, 0x2009 + 0xada, 0x7209]],
 };
 
 const TID2 = 0x2009;
@@ -409,7 +494,10 @@ const NAME2 = 0x200b;
 const BALLS2 = new Set([1, 2, 4, 5, 157, 159, 160, 161, 164, 165, 166, 177]);
 const KEYS2 = new Set([7, 54, 55, 58, 59, 61, 66, 67, 68, 69, 70, 71, 115, 116, 127, 128, 129, 130, 133, 134, 175, 178]);
 
-const bankOfs2 = (box: number) => (box < 7 ? 0x4000 + box * STRIDE2 : 0x6000 + (box - 7) * STRIDE2);
+function bankOfs2(O: Offsets2, box: number) {
+  const stride = listSize(O.r, BOX2) + 2;
+  return box < O.split ? 0x4000 + box * stride : 0x6000 + (box - O.split) * stride;
+}
 
 function sum16(d: Uint8Array, from: number, to: number) {
   let s = 0;
@@ -481,10 +569,12 @@ const pack2: Pack = (m, party) => {
 };
 
 const offsets2 = (file: Uint8Array) =>
-  listOk(file, GS.party, 6) && listOk(file, GS.box, PER_BOX) ? GS
-    : listOk(file, CRYSTAL.party, 6) && listOk(file, CRYSTAL.box, PER_BOX) ? CRYSTAL : null;
+  [GS, CRYSTAL, GS_JP, CRYSTAL_JP].find((O) => listOk(file, O.party, 6) && listOk(file, O.box, O.r.perBox)) ?? null;
 
-export const isGen2 = (file: Uint8Array) => gbSize(file) && offsets2(file) !== null;
+export const isGen2 = (file: Uint8Array) => {
+  const O = offsets2(file);
+  return !!O && (gbSize(file) || (O.r === JPN && file.length === 0x10000));
+};
 
 export class SaveGen2 extends SaveGB {
   readonly gen = 2;
@@ -494,6 +584,7 @@ export class SaveGen2 extends SaveGB {
   readonly features: ReadonlySet<Feature>;
   override readonly monExt = "pk2";
   private O: Offsets2;
+  private genderOfs: number;
   private loadedBoxNames: string[];
 
   constructor(file: Uint8Array) {
@@ -501,26 +592,29 @@ export class SaveGen2 extends SaveGB {
     const d = this.file;
     const O = offsets2(d);
     if (!O) throw new Error("Not a Generation 2 save");
+    const r = O.r;
     this.O = O;
+    this.setRegion(r);
     this.game = O.game;
+    this.genderOfs = O.gender >= 0 && O.gender < d.length ? O.gender : -1;
     const features: Feature[] = ["item", "friendship", "pokerus", "coins", "gbStats", "egg"];
-    if (O.gender >= 0) features.push("trainerGender");
+    if (this.genderOfs >= 0) features.push("trainerGender");
     this.features = new Set(features);
     const sum = sum16(d, TID2, O.sumEnd);
     const stored = (o: number) => d[o] | (d[o + 1] << 8);
     this.checks = [{ name: "Main", ok: stored(O.sum1) === sum }];
     this.trainer = {
-      name: decodeText(GB, d, NAME2, NAME), tid: u16be(d, TID2), sid: 0,
-      gender: O.gender >= 0 ? d[O.gender] & 1 : 0,
+      name: decodeText(r.cs, d, NAME2, r.name), tid: u16be(d, TID2), sid: 0,
+      gender: this.genderOfs >= 0 ? d[this.genderOfs] & 1 : 0,
       money: u24be(d, O.money), coins: u16be(d, O.money + 7),
       hours: u16be(d, O.time), minutes: d[O.time + 2], seconds: d[O.time + 3],
     };
-    this.party = readList(d, O.party, 6, PARTY2, true, decode2);
-    this.currentBox = clamp(d[O.boxIndex] & 0xf, 0, 13);
-    for (let b = 0; b < 14; b++) {
-      const ofs = bankOfs2(b);
-      const mons = listOk(d, ofs, PER_BOX) ? readList(d, ofs, PER_BOX, BOX2, false, decode2) : [];
-      this.boxes.push({ name: decodeText(GB, d, O.boxNames + b * 9, 8), slots: toSlots(mons) } as Box);
+    this.party = readList(d, O.party, 6, PARTY2, true, decode2, r);
+    this.currentBox = clamp(d[O.boxIndex] & 0xf, 0, O.boxes - 1);
+    for (let b = 0; b < O.boxes; b++) {
+      const ofs = bankOfs2(O, b);
+      const mons = listOk(d, ofs, r.perBox) ? readList(d, ofs, r.perBox, BOX2, false, decode2, r) : [];
+      this.boxes.push({ name: decodeText(r.cs, d, O.boxNames + b * 9, 8), slots: toSlots(mons, r.perBox) } as Box);
     }
     this.loadedBoxNames = this.boxes.map((b) => b.name);
 
@@ -545,17 +639,17 @@ export class SaveGen2 extends SaveGB {
   }
 
   export(): Uint8Array {
-    const O = this.O;
+    const { O, r } = this;
     const d = this.file.slice();
     const t = this.trainer;
-    if (t.name !== this.loadedName) d.set(encodeText(GB, t.name, NAME, 7), NAME2);
+    if (t.name !== this.loadedName) d.set(encodeText(r.cs, t.name, r.name, r.ot), NAME2);
     w16be(d, TID2, t.tid);
     w24be(d, O.money, t.money);
     w16be(d, O.money + 7, t.coins);
     w16be(d, O.time, t.hours);
     d[O.time + 2] = t.minutes;
     d[O.time + 3] = t.seconds;
-    if (O.gender >= 0) d[O.gender] = (d[O.gender] & 0xfe) | (t.gender & 1);
+    if (this.genderOfs >= 0) d[this.genderOfs] = (d[this.genderOfs] & 0xfe) | (t.gender & 1);
 
     const [items, key, balls, tmhm, pc] = this.pockets;
     if (this.pocketChanged(0)) writePairs(d, O.items, items.slots);
@@ -573,14 +667,14 @@ export class SaveGen2 extends SaveGB {
       setBit(d, O.caught, m.species - 1);
       setBit(d, O.seen, m.species - 1);
     }
-    if (!listSame(this.party, this.loadedParty)) writeList(d, O.party, 6, PARTY2, true, this.party, pack2, 10);
+    if (!listSame(this.party, this.loadedParty)) writeList(d, O.party, 6, PARTY2, true, this.party, pack2, r);
     d[O.boxIndex] = (d[O.boxIndex] & 0xf0) | this.currentBox;
     this.boxes.forEach((box, b) => {
-      if (box.name !== this.loadedBoxNames[b]) d.set(encodeText(GB, box.name, 9, 8), O.boxNames + b * 9);
+      if (box.name !== this.loadedBoxNames[b]) d.set(encodeText(r.cs, box.name, 9, 8), O.boxNames + b * 9);
       if (listSame(box.slots, this.loadedBoxes[b])) return;
       const mons = compact(box.slots);
-      writeList(d, bankOfs2(b), PER_BOX, BOX2, false, mons, pack2, 10);
-      if (b === this.currentBox) writeList(d, O.box, PER_BOX, BOX2, false, mons, pack2, 10);
+      writeList(d, bankOfs2(O, b), r.perBox, BOX2, false, mons, pack2, r);
+      if (b === this.currentBox) writeList(d, O.box, r.perBox, BOX2, false, mons, pack2, r);
     });
 
     if (!same(d.subarray(TID2, O.sum1), this.file.subarray(TID2, O.sum1))) {
@@ -595,11 +689,11 @@ export class SaveGen2 extends SaveGB {
   }
 
   override exportMon(m: Mon) {
-    return m.bad ? null : monFile(m, PARTY2, pack2);
+    return m.bad ? null : monFile(m, PARTY2, pack2, this.r);
   }
 
   override importMon(bytes: Uint8Array) {
-    return monFromFile(bytes, PARTY2, decode2);
+    return monFromFile(bytes, PARTY2, decode2, this.r);
   }
 
   blank = () => {

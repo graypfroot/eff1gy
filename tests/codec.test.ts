@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { openSave, PARTY, SaveGen1, SaveGen2, SaveGen3, type Mon, type SaveFile } from "../src/lib";
 import { decode3, pack3, rollPid, shiny3, gender3 } from "../src/lib/gen3";
-import { decodeText, encodeText, GB, GBA } from "../src/lib/text";
+import { decodeText, encodeText, GB, GB_JP, GBA } from "../src/lib/text";
+import { adopt } from "../src/lib/transfer";
 import { blankGen1, blankGen2, blankGen3, type Kind3 } from "./fixtures";
 
 function view(m: Mon | null) {
@@ -43,6 +44,26 @@ describe("text", () => {
     for (const cs of [GB, GBA]) {
       const bytes = encodeText(cs, "Mr. Mime♂", 11, 10);
       expect(decodeText(cs, bytes, 0, 11)).toBe("Mr. Mime♂");
+    }
+  });
+});
+
+describe("Japanese Game Boy text", () => {
+  it("round-trips kana names", () => {
+    const bytes = encodeText(GB_JP, "ニドラン♂", 6, 5);
+    expect([...bytes]).toEqual([0x95, 0x13, 0xa5, 0xab, 0xef, 0x50]);
+    expect(decodeText(GB_JP, bytes, 0, 6)).toBe("ニドラン♂");
+    expect(decodeText(GB_JP, encodeText(GB_JP, "へべぺり", 6, 5), 0, 6)).toBe("ヘベペリ");
+    expect(decodeText(GB_JP, encodeText(GB_JP, "ポリゴン2", 6, 5), 0, 6)).toBe("ポリゴン２");
+  });
+
+  it("names every Gen 1 and 2 species in kana", async () => {
+    const s = await openSave(blankGen2(true, true), "cj.sav");
+    expect(s.defaultName(25)).toBe("ピカチュウ");
+    for (let i = 1; i <= 251; i++) {
+      const n = s.defaultName(i);
+      expect(n.length).toBeGreaterThan(0);
+      expect(s.cleanText(n, s.nickLen)).toBe(n);
     }
   });
 });
@@ -268,6 +289,114 @@ describe.each([false, true])("Gen 2 save (crystal=%s)", (crystal) => {
   });
 });
 
+describe("Japanese Gen 1 save", () => {
+  const file = blankGen1(true);
+
+  it("is recognised and exports untouched", async () => {
+    const s = await openSave(file, "r.sav");
+    expect(s).toBeInstanceOf(SaveGen1);
+    expect(s.game).toBe("Red / Green / Blue (JP)");
+    expect(s.checksOk).toBe(true);
+    expect(s.trainer).toMatchObject({ name: "テスト", tid: 12345 });
+    expect([s.boxes.length, s.boxes[0].slots.length, s.nickLen, s.otLen]).toEqual([8, 30, 5, 5]);
+    expect(s.export()).toEqual(file);
+  });
+
+  it("carries edits through export and reload", async () => {
+    const s = await openSave(file, "r.sav");
+    s.set({ box: PARTY, index: 0 }, custom(s, 25, 12));
+    const mew = custom(s, 151, 100);
+    mew.nickname = "みゅう";
+    s.set({ box: 0, index: 0 }, mew);
+    for (let i = 0; i < 30; i++) s.set({ box: 1, index: i }, custom(s, 1 + i, 5 + i));
+    s.set({ box: 7, index: 0 }, custom(s, 94, 55));
+    Object.assign(s.trainer, { name: "サトシ", money: 123456 });
+    const before = state(s);
+    const { out, next } = await reopen(s);
+    expect(next.checksOk).toBe(true);
+    expect(state(next)).toEqual(before);
+    expect([next.trainer.name, next.party[0].nickname, next.party[0].otName]).toEqual(["サトシ", "ピカチュウ", "テスト"]);
+    expect(next.get({ box: 0, index: 0 })!.nickname).toBe("みゅう");
+    expect(next.get({ box: 1, index: 29 })!.species).toBe(30);
+    expect(next.get({ box: 7, index: 0 })!.nickname).toBe("ゲンガー");
+    expect(out.subarray(0x2598, 0x259e)).toEqual(Uint8Array.of(0x8a, 0x93, 0x8b, 0x50, 0x50, 0x50));
+    expect(out[0x2842] & 0x80).toBe(0x80);
+    expect(next.export()).toEqual(out);
+  });
+});
+
+describe.each([false, true])("Japanese Gen 2 save (crystal=%s)", (crystal) => {
+  const file = blankGen2(crystal, true);
+
+  it("is recognised and exports untouched", async () => {
+    const s = await openSave(file, "g.sav");
+    expect(s).toBeInstanceOf(SaveGen2);
+    expect(s.game).toBe(crystal ? "Crystal (JP)" : "Gold / Silver (JP)");
+    expect(s.checksOk).toBe(true);
+    expect(s.trainer).toMatchObject({ name: "テスト", tid: 12345 });
+    expect(s.boxes[2].name).toBe("ボックス３");
+    expect([s.boxes.length, s.boxes[0].slots.length]).toEqual([9, 30]);
+    expect(s.has("trainerGender")).toBe(false);
+    expect(s.export()).toEqual(file);
+  });
+
+  it("carries edits through export and reload", async () => {
+    const s = await openSave(file, "g.sav");
+    s.set({ box: PARTY, index: 0 }, custom(s, 155, 12));
+    s.set({ box: 0, index: 0 }, custom(s, 251, 100));
+    s.set({ box: 8, index: 0 }, custom(s, 201, 44));
+    s.setShiny(s.get({ box: 8, index: 0 })!, true);
+    s.boxes[8].name = "アンノーン";
+    Object.assign(s.trainer, { name: "ゴールド", money: 654321, coins: 4321, hours: 300 });
+    s.pockets[0].slots[0] = { item: 18, qty: 20 };
+    s.pockets[3].slots[2] = { item: 3, qty: 7 };
+    const before = state(s);
+    const { out, next } = await reopen(s);
+    expect(next.checksOk).toBe(true);
+    expect(state(next)).toEqual(before);
+    expect(next.party[0].nickname).toBe("ヒノアラシ");
+    expect(next.boxes[8].name).toBe("アンノーン");
+    expect(next.isShiny(next.get({ box: 8, index: 0 })!)).toBe(true);
+    const len = crystal ? 0xada : 0xc83;
+    expect(out.subarray(0x7209, 0x7209 + len)).toEqual(out.subarray(0x2009, 0x2009 + len));
+    expect(out.subarray(0x7f0d, 0x7f0f)).toEqual(out.subarray(0x2d0d, 0x2d0f));
+    expect(next.export()).toEqual(out);
+  });
+
+  it.runIf(crystal)("reads the player gender from a 64 KB save", async () => {
+    const big = new Uint8Array(0x10000);
+    big.set(file);
+    big[0x8000] = 1;
+    big[0xa000] = 0x12;
+    const s = await openSave(big, "c.sav");
+    expect(s.game).toBe("Crystal (JP)");
+    expect(s.has("trainerGender")).toBe(true);
+    expect(s.trainer.gender).toBe(1);
+    expect(s.export()).toEqual(big);
+    s.trainer.gender = 0;
+    const out = s.export();
+    expect([out.length, out[0x8000], out[0xa000]]).toEqual([0x10000, 0, 0x12]);
+  });
+});
+
+describe("moving Pokémon between Japanese and international Game Boy saves", () => {
+  it("rewrites names the other charset cannot hold", async () => {
+    const intl = await openSave(blankGen2(true), "c.sav");
+    const jp = await openSave(blankGen2(true, true), "cj.sav");
+    const named = custom(intl, 143, 30);
+    named.nickname = "Sleepy";
+    jp.set({ box: PARTY, index: 0 }, adopt(intl, jp, custom(intl, 25, 30)).mon!);
+    jp.set({ box: 0, index: 0 }, adopt(intl, jp, named).mon!);
+    intl.set({ box: 0, index: 0 }, adopt(jp, intl, custom(jp, 151, 50)).mon!);
+    const j = (await reopen(jp)).next;
+    const i = (await reopen(intl)).next;
+    expect([j.party[0].species, j.party[0].level, j.party[0].nickname, j.party[0].otName]).toEqual([25, 30, "ピカチュウ", "テスト"]);
+    expect(j.get({ box: 0, index: 0 })!.nickname).toBe("カビゴン");
+    const mew = i.get({ box: 0, index: 0 })!;
+    expect([mew.species, mew.level, mew.nickname, mew.otName]).toEqual([151, 50, "MEW", "ABC"]);
+  });
+});
+
 describe.each(["RS", "E", "FRLG"] as Kind3[])("Gen 3 party (%s)", (kind) => {
   it("keeps the party count and team where the game does", async () => {
     const s = await openSave(blankGen3(kind), "p.sav");
@@ -300,7 +429,7 @@ describe("Gen 3 .pk3 files", () => {
 });
 
 describe("box tools", () => {
-  it.each([["Gen 1", () => blankGen1()], ["Gen 3", () => blankGen3("E")]])("sorts and clears a %s box", async (_name, build) => {
+  it.each([["Gen 1", () => blankGen1()], ["Japanese Gen 1", () => blankGen1(true)], ["Gen 3", () => blankGen3("E")]])("sorts and clears a %s box", async (_name, build) => {
     const s = await openSave(build(), "a.sav");
     s.set({ box: PARTY, index: 0 }, custom(s, 4, 10));
     [150, 25, 1, 94, 25].forEach((species, i) => s.set({ box: 0, index: i }, custom(s, species, 10 + i)));
@@ -319,7 +448,8 @@ describe("Pokédex registration", () => {
   const bit = (d: Uint8Array, ofs: number, species: number) => (d[ofs + ((species - 1) >> 3)] >> ((species - 1) & 7)) & 1;
 
   it("registers added Pokémon in Gen 1 and Gen 2", async () => {
-    for (const [build, caught, seen] of [[blankGen1, 0x25a3, 0x25b6], [() => blankGen2(false), 0x2a4c, 0x2a6c], [() => blankGen2(true), 0x2a27, 0x2a47]] as const) {
+    for (const [build, caught, seen] of [[() => blankGen1(), 0x25a3, 0x25b6], [() => blankGen2(false), 0x2a4c, 0x2a6c], [() => blankGen2(true), 0x2a27, 0x2a47],
+      [() => blankGen1(true), 0x259e, 0x25b1], [() => blankGen2(false, true), 0x29ce, 0x29ee], [() => blankGen2(true, true), 0x29aa, 0x29ca]] as const) {
       const s = await openSave(build(), "a.sav");
       s.set({ box: PARTY, index: 0 }, custom(s, 25, 10));
       s.set({ box: 0, index: 0 }, custom(s, 150, 70));
@@ -360,15 +490,20 @@ describe("Pokédex registration", () => {
 
 describe("Gen 1 and 2 Pokémon files", () => {
   it("round-trips .pk1 and .pk2", async () => {
-    for (const [build, size] of [[blankGen1, 69], [() => blankGen2(true), 73]] as const) {
+    for (const [build, size, name] of [[() => blankGen1(), 69, "Sleepy"], [() => blankGen2(true), 73, "Sleepy"],
+      [() => blankGen1(true), 59, "ねむねむ"], [() => blankGen2(true, true), 63, "ねむねむ"]] as const) {
       const s = await openSave(build(), "a.sav");
       const m = custom(s, 143, 42);
-      m.nickname = "Sleepy";
+      m.nickname = name;
       const file = s.exportMon(m)!;
       expect(file.length).toBe(size);
       expect([file[0], file[2]]).toEqual([1, 0xff]);
       expect(view(s.importMon(file))).toEqual(view(m));
       expect(s.importMon(file.subarray(0, size - 1))).toBeNull();
     }
+    const intl = await openSave(blankGen1(), "r.sav");
+    const jp = await openSave(blankGen1(true), "rj.sav");
+    expect(jp.importMon(intl.exportMon(custom(intl, 1, 5))!)).toBeNull();
+    expect(intl.importMon(jp.exportMon(custom(jp, 1, 5))!)).toBeNull();
   });
 });
