@@ -7,7 +7,7 @@ const DEV_URL = "http://localhost:5188";
 const MAX_FILE = 64 * 1024 * 1024;
 const KEEP_BACKUPS = 30;
 const MAC = process.platform === "darwin";
-const RELEASES = "https://github.com/graypfroot/eff1gy/releases/latest";
+const RELEASES = "https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-mac.dmg";
 
 let win = null;
 let dirty = false;

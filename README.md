@@ -6,20 +6,57 @@ Pokemon save editor for Windows, Mac and Linux. Opens saves from every main game
 
 ## Download
 
-Get it from [releases](../../releases/latest):
-
 | | |
 |-|-|
-| Windows | `Eff1gy-Setup-<version>.exe` |
-| Mac (Intel or Apple Silicon) | `Eff1gy-<version>-mac.dmg` |
-| Ubuntu, Debian, Mint, Pop!_OS | `Eff1gy-<version>-ubuntu.deb` |
-| Any other Linux | `Eff1gy-<version>-linux.AppImage` |
+| Windows | [Eff1gy-Setup.exe](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-Setup.exe) |
+| Mac (Intel and Apple Silicon) | [Eff1gy-mac.dmg](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-mac.dmg) |
+| Ubuntu, Debian, Mint, Pop!_OS | [Eff1gy-ubuntu.deb](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-ubuntu.deb) |
+| Any other Linux | [Eff1gy-linux.AppImage](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-linux.AppImage) |
 
-Windows and Linux update themselves. On Mac it tells you when a new version is out and you grab the new dmg.
+The links always grab the newest version. Older ones are on the [releases](../../releases) page.
 
-**Mac:** the app isn't signed with an Apple developer account so the first time you open it macOS will block it. Go to System Settings > Privacy & Security, scroll down and hit Open Anyway. Or run `xattr -cr /Applications/Eff1gy.app` in Terminal.
+Windows and Linux update themselves after you install. Mac tells you when there's a new version (see below).
 
-**Linux:** `sudo apt install ./Eff1gy-*-ubuntu.deb` for the deb. For the AppImage, `chmod +x` it and run it. On Ubuntu use the deb, the AppImage won't start there without extra setup.
+### Mac
+
+Needs macOS 12 or newer.
+
+1. Download [Eff1gy-mac.dmg](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-mac.dmg) and open it.
+2. Drag Eff1gy into the Applications folder.
+3. Open Eff1gy from Applications. macOS will say it can't verify the app. Click Done.
+4. Go to System Settings > Privacy & Security and scroll to the bottom. You'll see a line saying Eff1gy was blocked. Click Open Anyway and enter your password.
+5. Click Open on the popup. From now on it opens like any other app.
+
+On macOS 12 step 4 is System Preferences > Security & Privacy > General instead.
+
+If it says the app is damaged, or there's no Open Anyway button, open Terminal and run this, then open Eff1gy again:
+
+```
+xattr -cr /Applications/Eff1gy.app
+```
+
+This is just because Eff1gy isn't signed with a paid Apple developer account, nothing is wrong with the app.
+
+Updating on Mac: when a new version is out there's a Download button in the bottom right (or Help > Check for Updates). That downloads the new dmg. Quit Eff1gy, open the dmg and drag Eff1gy into Applications again, replacing the old one. You'll probably need to do the Open Anyway step (or the Terminal command) again after each update.
+
+### Linux
+
+Ubuntu, Debian and anything based on them (Mint, Pop!_OS, Zorin...): download [Eff1gy-ubuntu.deb](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-ubuntu.deb), then in the folder you saved it to run
+
+```
+sudo apt install ./Eff1gy-ubuntu.deb
+```
+
+When it updates it'll ask for your password, that's apt installing the new version.
+
+Other distros: download [Eff1gy-linux.AppImage](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-linux.AppImage), then
+
+```
+chmod +x Eff1gy-linux.AppImage
+./Eff1gy-linux.AppImage
+```
+
+Don't use the AppImage on Ubuntu 24.04 or newer, it won't start there. Use the deb.
 
 ## What it does
 

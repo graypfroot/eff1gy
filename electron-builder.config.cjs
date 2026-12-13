@@ -19,7 +19,7 @@ const config = {
   },
   "nsis": {
     "oneClick": true,
-    "artifactName": "Eff1gy-Setup-${version}.${ext}",
+    "artifactName": "Eff1gy-Setup.${ext}",
     "perMachine": false,
     "deleteAppDataOnUninstall": false
   },
@@ -33,7 +33,7 @@ const config = {
     "hardenedRuntime": false
   },
   "dmg": {
-    "artifactName": "Eff1gy-${version}-mac.${ext}"
+    "artifactName": "Eff1gy-mac.${ext}"
   },
   "linux": {
     "target": [
@@ -46,10 +46,10 @@ const config = {
     "maintainer": "graypfroot <368710366+graypfroot@users.noreply.github.com>"
   },
   "appImage": {
-    "artifactName": "Eff1gy-${version}-linux.${ext}"
+    "artifactName": "Eff1gy-linux.${ext}"
   },
   "deb": {
-    "artifactName": "Eff1gy-${version}-ubuntu.${ext}"
+    "artifactName": "Eff1gy-ubuntu.${ext}"
   }
 };
 
