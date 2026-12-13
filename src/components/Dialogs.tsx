@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import type { UpdateStatus } from "../desktop";
 import { PARTY, type Loc, type Mon, type SaveFile } from "../lib";
 import { applyBatch, type BatchOps } from "../lib/batch";
 import { check, type Issue, type Learnsets } from "../lib/check";
@@ -140,5 +141,67 @@ export function CheckDialog({ save, learn, onJump, onClose }: CheckProps) {
         ))}
       </div>
     </Dialog>
+  );
+}
+
+interface UpdateProps {
+  status: UpdateStatus | null;
+  version: string;
+  onCheck: () => void;
+  onInstall: () => void;
+  onClose: () => void;
+}
+
+export function UpdateDialog({ status, version, onCheck, onInstall, onClose }: UpdateProps) {
+  const [spin, setSpin] = useState(false);
+  useEffect(() => {
+    if (!spin) return;
+    const t = setTimeout(() => setSpin(false), 1200);
+    return () => clearTimeout(t);
+  }, [spin]);
+
+  const state = spin && status?.state !== "downloading" && status?.state !== "ready" ? "checking" : status?.state ?? "idle";
+  const check = () => {
+    setSpin(true);
+    onCheck();
+  };
+
+  return (
+    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog updater">
+        <img src="./icon.png" alt="" />
+        <h2>Eff<i>1</i>gy</h2>
+        {version && <p>Version {version}</p>}
+        <div className="update-state">
+          {state === "checking" && (
+            <>
+              <svg className="spinner" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" /></svg>
+              <span>Checking for updates</span>
+            </>
+          )}
+          {state === "downloading" && (
+            <>
+              <svg className="spinner" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" /></svg>
+              <span>Downloading {status?.version ?? "update"}{status?.percent ? ` · ${status.percent}%` : ""}</span>
+              <div className="bar"><i style={{ width: `${status?.percent ?? 0}%` }} /></div>
+            </>
+          )}
+          {state === "current" && <span className="good"><Icon name="check" size={18} />You're up to date</span>}
+          {state === "ready" && <span className="good"><Icon name="check" size={18} />Version {status?.version} is ready to install</span>}
+          {state === "error" && <span className="bad"><Icon name="alert" size={18} />{status?.message || "Couldn't check for updates"}</span>}
+          {state === "unavailable" && <span>Updates only work in the installed app</span>}
+        </div>
+        <div className="actions">
+          {state === "ready" ? (
+            <button className="btn primary" autoFocus onClick={onInstall}>Restart and update</button>
+          ) : (
+            <button className="btn primary" autoFocus disabled={state === "checking" || state === "downloading"} onClick={check}>
+              {state === "current" || state === "error" ? "Check again" : "Check for updates"}
+            </button>
+          )}
+          <button className="btn" onClick={onClose}>Close</button>
+        </div>
+      </div>
+    </div>
   );
 }

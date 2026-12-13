@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld("desktop", {
   info: () => ipcRenderer.invoke("app:info"),
   openBackups: () => ipcRenderer.invoke("backups:open"),
   checkUpdates: () => ipcRenderer.invoke("update:check"),
+  updateState: () => ipcRenderer.invoke("update:state"),
   installUpdate: () => ipcRenderer.invoke("update:install"),
   onUpdate: (fn) => listen("update", fn),
   onFileOpened: (fn) => listen("file:opened", fn),

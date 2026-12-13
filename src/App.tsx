@@ -4,7 +4,7 @@ import { cloneMon, FORMATS, openSave, PARTY, type Loc, type Mon, type SaveFile }
 import { check, loadLearnsets, type Learnsets } from "./lib/check";
 import { History } from "./lib/history";
 import { adopt } from "./lib/transfer";
-import { BatchDialog, CheckDialog } from "./components/Dialogs";
+import { BatchDialog, CheckDialog, UpdateDialog } from "./components/Dialogs";
 import { NATURES } from "./lib/data";
 import { Editor } from "./components/Editor";
 import { Icon } from "./components/Icon";
@@ -48,7 +48,7 @@ export function App() {
   const [fileOver, setFileOver] = useState(false);
   const [clip, setClip] = useState<{ mon: Mon; from: SaveFile } | null>(null);
   const [learn, setLearn] = useState<Learnsets | null>(null);
-  const [dialog, setDialog] = useState<"batch" | "check" | null>(null);
+  const [dialog, setDialog] = useState<"batch" | "check" | "update" | null>(null);
   const history = useRef<History | null>(null);
   const verdicts = useRef(new Map<Mon, { rev: number; learn: Learnsets | null; bad: boolean }>());
   const [recent, setRecent] = useState<string[]>(() => {
@@ -248,6 +248,7 @@ export function App() {
       return () => window.removeEventListener("beforeunload", warn);
     }
     void desktop.info().then((i) => setVersion(i.version));
+    void desktop.updateState().then(setUpdate);
     void desktop.initialFile().then((f) => f && load(f));
     const offUpdate = desktop.onUpdate(setUpdate);
     const offFile = desktop.onFileOpened((f) => void load(f));
@@ -262,6 +263,15 @@ export function App() {
     (window as unknown as { demo: (k: string) => void }).demo = (kind) =>
       void import("./dev").then(async (m) => load({ path: "", name: `${kind}.sav`, data: await m.demo(kind) }));
   }, [load]);
+
+  const installUpdate = useCallback(() => {
+    if (!dirty.current || window.confirm("Discard unsaved changes and restart?")) void desktop?.installUpdate();
+  }, []);
+
+  const readyVersion = update?.state === "ready" ? update.version ?? "" : null;
+  useEffect(() => {
+    if (readyVersion !== null) toast(`Update ${readyVersion} is ready`.replace("  ", " "));
+  }, [readyVersion, toast]);
 
   const menus = useMemo((): MenuDef[] => {
     const has = !!save;
@@ -329,7 +339,7 @@ export function App() {
       {
         label: "Help",
         items: [
-          ...(desktop ? [{ label: "Check for Updates", run: () => void desktop!.checkUpdates().then((s) => s.state === "unavailable" && toast("Updates apply to the installed app")) }] : []),
+          { label: "Check for Updates…", run: () => setDialog("update") },
           { label: "About Eff1gy", run: () => setAbout(true) },
         ],
       },
@@ -388,7 +398,7 @@ export function App() {
       {!save ? (
         <div className="welcome">
           <div className="hero">
-            <img src="./icon.svg" alt="" />
+            <img src="./icon.png" alt="" />
             <h1>Eff<i>1</i>gy</h1>
             <button className="btn primary lg" onClick={() => void openDialog()}><Icon name="folder" size={17} />Open save file</button>
             <span className="hint">or drop one anywhere</span>
@@ -477,7 +487,7 @@ export function App() {
         {update?.state === "downloading" && <span>Downloading update{update.percent ? ` ${update.percent}%` : "…"}</span>}
         {update?.state === "current" && <span>Up to date</span>}
         {update?.state === "ready" && (
-          <button onClick={() => (!dirty.current || window.confirm("Discard unsaved changes and restart?")) && void desktop?.installUpdate()}>
+          <button onClick={installUpdate}>
             Restart to update{update.version ? ` to ${update.version}` : ""}
           </button>
         )}
@@ -501,12 +511,20 @@ export function App() {
             setSel(loc);
           }} />
       )}
+      {dialog === "update" && (
+        <UpdateDialog status={update} version={version} onClose={() => setDialog(null)} onInstall={installUpdate}
+          onCheck={() => {
+            if (desktop) return void desktop.checkUpdates().then(setUpdate);
+            setUpdate({ state: "checking" });
+            setTimeout(() => setUpdate({ state: "unavailable" }), 1300);
+          }} />
+      )}
       {ctx && <MenuPanel items={contextItems} x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} />}
       {fileOver && <div className="dropzone">Drop to open</div>}
       {about && (
         <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && setAbout(false)}>
           <div className="dialog">
-            <img src="./icon.svg" alt="" />
+            <img src="./icon.png" alt="" />
             <h2>Eff<i>1</i>gy</h2>
             {version && <p>Version {version}</p>}
             <p>{DISCLAIMER}</p>

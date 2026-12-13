@@ -94,6 +94,12 @@ function createWindow() {
 }
 
 let updater = null;
+let status = { state: "idle" };
+
+function setStatus(next) {
+  status = next;
+  send("update", status);
+}
 
 function setupUpdater() {
   if (!app.isPackaged) return;
@@ -104,13 +110,13 @@ function setupUpdater() {
   }
   updater.autoDownload = true;
   updater.autoInstallOnAppQuit = true;
-  updater.on("checking-for-update", () => send("update", { state: "checking" }));
-  updater.on("update-available", (i) => send("update", { state: "downloading", version: i.version, percent: 0 }));
-  updater.on("download-progress", (p) => send("update", { state: "downloading", percent: Math.round(p.percent) }));
-  updater.on("update-not-available", () => send("update", { state: "current" }));
-  updater.on("update-downloaded", (i) => send("update", { state: "ready", version: i.version }));
-  updater.on("error", (e) => send("update", { state: "error", message: String(e?.message ?? e).split("\n")[0] }));
-  const check = () => updater.checkForUpdates().catch(() => {});
+  updater.on("checking-for-update", () => status.state !== "ready" && setStatus({ state: "checking" }));
+  updater.on("update-available", (i) => status.state !== "ready" && setStatus({ state: "downloading", version: i.version, percent: 0 }));
+  updater.on("download-progress", (p) => setStatus({ state: "downloading", version: status.version, percent: Math.round(p.percent) }));
+  updater.on("update-not-available", () => setStatus({ state: "current" }));
+  updater.on("update-downloaded", (i) => setStatus({ state: "ready", version: i.version }));
+  updater.on("error", (e) => setStatus({ state: "error", message: String(e?.message ?? e).split("\n")[0] }));
+  const check = () => status.state !== "ready" && updater.checkForUpdates().catch(() => {});
   check();
   setInterval(check, 4 * 60 * 60 * 1000);
 }
@@ -154,10 +160,16 @@ ipcMain.handle("backups:open", async () => {
   return shell.openPath(backupDir());
 });
 ipcMain.handle("update:check", async () => {
-  if (!updater) return { state: "unavailable" };
-  updater.checkForUpdates().catch(() => {});
-  return { state: "checking" };
+  if (!updater) {
+    setStatus({ state: "unavailable" });
+    return status;
+  }
+  if (status.state === "ready" || status.state === "downloading") return status;
+  setStatus({ state: "checking" });
+  updater.checkForUpdates().catch((e) => setStatus({ state: "error", message: String(e?.message ?? e).split("\n")[0] }));
+  return status;
 });
+ipcMain.handle("update:state", () => status);
 ipcMain.handle("update:install", () => {
   if (!updater) return false;
   closing = true;

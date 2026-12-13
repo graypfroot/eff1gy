@@ -5,7 +5,7 @@ export interface OpenedFile {
 }
 
 export interface UpdateStatus {
-  state: "checking" | "downloading" | "current" | "ready" | "error" | "unavailable";
+  state: "idle" | "checking" | "downloading" | "current" | "ready" | "error" | "unavailable";
   version?: string;
   percent?: number;
   message?: string;
@@ -22,7 +22,8 @@ export interface Desktop {
   pathFor(file: File): string;
   info(): Promise<{ version: string; platform: string; packaged: boolean }>;
   openBackups(): Promise<string>;
-  checkUpdates(): Promise<{ state: UpdateStatus["state"] }>;
+  checkUpdates(): Promise<UpdateStatus>;
+  updateState(): Promise<UpdateStatus>;
   installUpdate(): Promise<boolean>;
   onUpdate(fn: (s: UpdateStatus) => void): () => void;
   onFileOpened(fn: (f: OpenedFile) => void): () => void;

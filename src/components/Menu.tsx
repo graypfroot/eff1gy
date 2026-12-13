@@ -115,7 +115,7 @@ export function TitleBar({ menus, title, subtitle, unsaved }: BarProps) {
   const platform = desktop?.platform;
   return (
     <header className={"titlebar" + (platform === "win32" ? " win" : platform === "darwin" ? " mac" : "")}>
-      <span className="brand"><img src="./icon.svg" alt="" /></span>
+      <span className="brand"><img src="./icon.png" alt="" /></span>
       {menus.map((m, i) => (
         <button key={m.label} ref={(el) => { buttons.current[i] = el; }} className={"menu-btn" + (open === i ? " open" : "")}
           onMouseDown={(e) => { e.preventDefault(); if (open === i) setOpen(-1); else show(i); }}
