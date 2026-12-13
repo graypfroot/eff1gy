@@ -110,7 +110,7 @@ export function BagPanel({ save, onChange }: Props) {
                   onChange={(v) => { s.item = v; s.qty = v ? Math.max(1, s.qty) : 0; onChange(); }} />
               )}
               {pocket.noQty ? <span /> : (
-                <Num value={s.qty} max={pocket.maxQty} disabled={!pocket.fixed && !s.item} onChange={(v) => { s.qty = v; onChange(); }} />
+                <Num value={s.qty} max={pocket.labels?.[i]?.startsWith("HM") ? 1 : pocket.maxQty} disabled={!pocket.fixed && !s.item} onChange={(v) => { s.qty = v; onChange(); }} />
               )}
               {!pocket.fixed && s.item ? (
                 <button className="btn ghost icon sm" title="Remove" onClick={() => { s.item = 0; s.qty = 0; onChange(); }}><Icon name="x" size={14} /></button>
