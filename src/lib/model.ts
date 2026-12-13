@@ -191,7 +191,7 @@ export abstract class SaveFile {
   exportMon(_m: Mon): Uint8Array | null {
     return null;
   }
-  importMon(_bytes: Uint8Array): Mon | null {
+  importMon(_bytes: Uint8Array, _name?: string): Mon | null {
     return null;
   }
 

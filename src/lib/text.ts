@@ -1,14 +1,15 @@
 export interface Charset {
   terminator: number;
+  end?: number;
   decode: Map<number, string>;
   encode: Map<string, number>;
 }
 
-function build(terminator: number, entries: [number, string][]): Charset {
+function build(terminator: number, entries: [number, string][], end?: number): Charset {
   const decode = new Map(entries);
   const encode = new Map<string, number>();
   for (const [code, ch] of entries) if (!encode.has(ch)) encode.set(ch, code);
-  return { terminator, decode, encode };
+  return { terminator, end, decode, encode };
 }
 
 function run(start: number, chars: string): [number, string][] {
@@ -33,7 +34,7 @@ export const GB = build(0x50, [
   [0xf4, ","],
   [0xf5, "♀"],
   ...run(0xf6, "0123456789"),
-]);
+], 0x00);
 
 export const GBA = build(0xff, [
   [0x00, " "],
@@ -73,11 +74,28 @@ export const GBA = build(0xff, [
   ...run(0xf1, "ÄÖÜäöü"),
 ]);
 
+const KANA = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんぁぃぅぇぉゃゅょがぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽっ";
+const toKatakana = (s: string) => [...s].map((c) => String.fromCharCode(c.charCodeAt(0) + 0x60)).join("");
+
+export const GBA_JP = build(0xff, [
+  [0x00, "　"],
+  ...run(0x01, KANA),
+  ...run(0x51, toKatakana(KANA)),
+  ...run(0xa1, "０１２３４５６７８９！？。ー・‥『』「」♂♀円．×／"),
+  ...run(0xbb, "ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ"),
+  ...run(0xd5, "ａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ►："),
+  ...run(0xf1, "ÄÖÜäöü"),
+]);
+for (const [code, ch] of GBA_JP.decode) {
+  const half = ch.charCodeAt(0) >= 0xff01 && ch.charCodeAt(0) <= 0xff5e ? String.fromCharCode(ch.charCodeAt(0) - 0xfee0) : ch === "　" ? " " : "";
+  if (half && !GBA_JP.encode.has(half)) GBA_JP.encode.set(half, code);
+}
+
 export function decodeText(cs: Charset, d: Uint8Array, o: number, len: number) {
   let s = "";
   for (let i = 0; i < len; i++) {
     const b = d[o + i];
-    if (b === cs.terminator) break;
+    if (b === cs.terminator || b === cs.end) break;
     s += cs.decode.get(b) ?? "?";
   }
   return s;

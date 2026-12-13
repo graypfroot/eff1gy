@@ -257,6 +257,30 @@ describe.each([false, true])("Gen 2 save (crystal=%s)", (crystal) => {
     expect(next.isShiny(next.get({ box: 9, index: 0 })!)).toBe(true);
     expect(next.export()).toEqual(out);
   });
+
+  it("writes the backup copy where the game reads it", async () => {
+    const s = await openSave(file, "g.sav");
+    s.trainer.money = 123456;
+    const out = s.export();
+    const pieces = crystal ? [[0x2009, 0x2b83, 0x1209]] : [[0x2009, 0x222f, 0x15c7], [0x222f, 0x23d9, 0x3d96], [0x23d9, 0x2856, 0x0c6b], [0x2856, 0x288a, 0x7e39], [0x288a, 0x2d69, 0x10e8]];
+    for (const [from, to, dest] of pieces) expect(out.subarray(dest, dest + to - from)).toEqual(out.subarray(from, to));
+    if (!crystal) expect(out.subarray(0x3d69, 0x3d96)).toEqual(file.subarray(0x3d69, 0x3d96));
+  });
+});
+
+describe.each(["RS", "E", "FRLG"] as Kind3[])("Gen 3 party (%s)", (kind) => {
+  it("keeps the party count and team where the game does", async () => {
+    const s = await openSave(blankGen3(kind), "p.sav");
+    s.set({ box: PARTY, index: 0 }, custom(s, 25, 10));
+    s.set({ box: PARTY, index: 1 }, custom(s, 133, 20));
+    const out = s.export();
+    const index = (n: number) => new DataView(out.buffer).getUint32(n * 0xe000 + 0xffc, true);
+    const slot = index(1) > index(0) ? 1 : 0;
+    const at = [...Array(14).keys()].map((i) => slot * 0xe000 + i * 0x1000).find((o) => out[o + 0xff4] === 1)!;
+    const count = kind === "FRLG" ? 0x34 : 0x234;
+    expect(out[at + count]).toBe(2);
+    expect(decode3(out.subarray(at + count + 4, at + count + 4 + 100), true)!.species).toBe(25);
+  });
 });
 
 describe("Gen 3 .pk3 files", () => {

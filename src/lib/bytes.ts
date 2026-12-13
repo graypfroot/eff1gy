@@ -50,6 +50,12 @@ export function same(a: Uint8Array, b: Uint8Array) {
 
 export const isZero = (d: Uint8Array) => d.every((b) => b === 0);
 
+export function padded(file: Uint8Array, size: number) {
+  if (file.length !== size * 2) return false;
+  const tail = file.subarray(size);
+  return tail.every((b) => b === 0xff) || tail.every((b) => b === 0);
+}
+
 export function rand32() {
   const a = new Uint32Array(1);
   crypto.getRandomValues(a);

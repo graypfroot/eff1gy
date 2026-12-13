@@ -1,4 +1,4 @@
-import { bcd, clamp, rand32, same, u16be, u24be, w16be, w24be, wbcd } from "./bytes";
+import { bcd, clamp, padded, rand32, same, u16be, u24be, w16be, w24be, wbcd } from "./bytes";
 import { DATA, type GenData } from "./data";
 import { newMon, SaveFile, type Box, type Feature, type Gender, type Loc, type Mon, type Pocket } from "./model";
 import { decodeText, encodeText, GB, sanitize } from "./text";
@@ -275,7 +275,7 @@ const pack1: Pack = (m, party) => {
 };
 
 const listOk = (d: Uint8Array, ofs: number, max: number) => d[ofs] <= max && d[ofs + 1 + d[ofs]] === 0xff;
-const gbSize = (file: Uint8Array) => file.length >= 0x8000 && file.length <= 0x8000 + 0x40;
+const gbSize = (file: Uint8Array) => (file.length >= 0x8000 && file.length <= 0x8000 + 0x40) || padded(file, 0x8000);
 
 export const isGen1 = (file: Uint8Array) => gbSize(file) && listOk(file, O1.party, 6) && listOk(file, O1.box, PER_BOX);
 
@@ -392,7 +392,7 @@ const GS: Offsets2 = {
   time: 0x2053, money: 0x23db, boxIndex: 0x2724, boxNames: 0x2727, party: 0x288a, box: 0x2d6c,
   gender: -1, sumEnd: 0x2d68, sum1: 0x2d69, sum2: 0x7e6d,
   tmhm: 0x23e6, items: 0x241f, key: 0x2449, balls: 0x2464, pc: 0x247e,
-  backup: [[0x2009, 0x222f, 0x15c7], [0x222f, 0x23d9, 0x3d69], [0x23d9, 0x2856, 0x0c6b],
+  backup: [[0x2009, 0x222f, 0x15c7], [0x222f, 0x23d9, 0x3d96], [0x23d9, 0x2856, 0x0c6b],
     [0x2856, 0x288a, 0x7e39], [0x288a, 0x2d69, 0x10e8]],
 };
 
@@ -508,7 +508,7 @@ export class SaveGen2 extends SaveGB {
     this.features = new Set(features);
     const sum = sum16(d, TID2, O.sumEnd);
     const stored = (o: number) => d[o] | (d[o + 1] << 8);
-    this.checks = [{ name: "Primary", ok: stored(O.sum1) === sum }, { name: "Backup", ok: stored(O.sum2) === sum }];
+    this.checks = [{ name: "Main", ok: stored(O.sum1) === sum }];
     this.trainer = {
       name: decodeText(GB, d, NAME2, NAME), tid: u16be(d, TID2), sid: 0,
       gender: O.gender >= 0 ? d[O.gender] & 1 : 0,

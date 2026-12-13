@@ -243,7 +243,7 @@ export function App() {
     if (!save) return;
     const file = desktop ? await desktop.pick([save.monExt]) : await pickInBrowser();
     if (!file) return;
-    const m = save.importMon(file.data);
+    const m = save.importMon(file.data, file.name);
     const loc = target();
     if (!m) toast(`Not a .${save.monExt} file for this game`, true);
     else if (!loc) toast("No free slot", true);

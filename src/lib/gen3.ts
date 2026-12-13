@@ -1,7 +1,7 @@
 import { clamp, isZero, rand32, u16le, u32le, w16le, w32le } from "./bytes";
 import { DATA, levelForExp } from "./data";
 import { newMon, PARTY, SaveFile, type Box, type Feature, type Gender, type Mon, type Option, type Pocket } from "./model";
-import { decodeText, encodeText, GBA, sanitize } from "./text";
+import { decodeText, encodeText, GBA, GBA_JP, sanitize, type Charset } from "./text";
 
 const SECTOR = 0x1000;
 const USED = 0xf80;
@@ -69,9 +69,10 @@ export function decode3(bytes: Uint8Array, party: boolean): Mon | null {
   m.pid = u32le(raw, 0);
   m.tid = u16le(raw, 4);
   m.sid = u16le(raw, 6);
-  m.nickname = decodeText(GBA, raw, 8, 10);
   m.language = raw[0x12];
-  m.otName = decodeText(GBA, raw, 0x14, 7);
+  const cs = m.language === 1 ? GBA_JP : GBA;
+  m.nickname = decodeText(cs, raw, 8, 10);
+  m.otName = decodeText(cs, raw, 0x14, 7);
   m.markings = raw[0x1b];
 
   m.species = species;
@@ -119,8 +120,10 @@ function encodeCore(m: Mon): Uint8Array {
   const otid = (m.tid | (m.sid << 16)) >>> 0;
   w32le(out, 0, m.pid);
   w32le(out, 4, otid);
-  if (!m.raw || decodeText(GBA, m.raw, 8, 10) !== m.nickname) out.set(encodeText(GBA, m.nickname, 10), 8);
-  if (!m.raw || decodeText(GBA, m.raw, 0x14, 7) !== m.otName) out.set(encodeText(GBA, m.otName, 7), 0x14);
+  const jp = m.language === 1;
+  const cs = jp ? GBA_JP : GBA;
+  if (!m.raw || decodeText(cs, m.raw, 8, 10) !== m.nickname) out.set(encodeText(cs, m.nickname, 10, jp ? 5 : 10), 8);
+  if (!m.raw || decodeText(cs, m.raw, 0x14, 7) !== m.otName) out.set(encodeText(cs, m.otName, 7, jp ? 5 : 7), 0x14);
   out[0x12] = m.language;
   out[0x13] |= 2;
   out[0x1b] = m.markings;
@@ -231,17 +234,17 @@ interface Layout {
 
 const LAYOUT: Record<Kind, Layout> = {
   RS: {
-    game: "Ruby / Sapphire", seen: [0x938, 0x3a8c], keyOfs: -1, party: 0x234, money: 0x490, bag: 0x498, maxItem: 348, origin: 2,
+    game: "Ruby / Sapphire", seen: [0x938, 0x3a8c], keyOfs: -1, party: 0x238, money: 0x490, bag: 0x498, maxItem: 348, origin: 2,
     pockets: [["Items", 0x0c8, 20, 99], ["Key Items", 0x118, 20, 1], ["Balls", 0x168, 16, 99],
       ["TMs & HMs", 0x1a8, 64, 99], ["Berries", 0x2a8, 46, 999], ["PC", 0x000, 50, 999]],
   },
   E: {
-    game: "Emerald", seen: [0x988, 0x3b24], keyOfs: 0xac, party: 0x234, money: 0x490, bag: 0x498, maxItem: 376, origin: 3,
+    game: "Emerald", seen: [0x988, 0x3b24], keyOfs: 0xac, party: 0x238, money: 0x490, bag: 0x498, maxItem: 376, origin: 3,
     pockets: [["Items", 0x0c8, 30, 99], ["Key Items", 0x140, 30, 1], ["Balls", 0x1b8, 16, 99],
       ["TMs & HMs", 0x1f8, 64, 99], ["Berries", 0x2f8, 46, 999], ["PC", 0x000, 50, 999]],
   },
   FRLG: {
-    game: "FireRed / LeafGreen", seen: [0x5f8, 0x3a18], keyOfs: 0xf20, party: 0x034, money: 0x290, bag: 0x298, maxItem: 374, origin: 4,
+    game: "FireRed / LeafGreen", seen: [0x5f8, 0x3a18], keyOfs: 0xf20, party: 0x038, money: 0x290, bag: 0x298, maxItem: 374, origin: 4,
     pockets: [["Items", 0x078, 42, 999], ["Key Items", 0x120, 30, 1], ["Balls", 0x198, 13, 999],
       ["TMs & HMs", 0x1cc, 58, 999], ["Berries", 0x2b4, 43, 999], ["PC", 0x000, 30, 999]],
   },
@@ -298,8 +301,8 @@ export const isGen3 = (file: Uint8Array) =>
 export class SaveGen3 extends SaveFile {
   readonly gen = 3;
   readonly data = D;
-  readonly nickLen = 10;
-  readonly otLen = 7;
+  readonly nickLen: number = 10;
+  readonly otLen: number = 7;
   readonly boxNameLen = 8;
   readonly maxMoney = 999999;
   readonly maxCoins = 9999;
@@ -311,6 +314,7 @@ export class SaveGen3 extends SaveFile {
 
   private file: Uint8Array;
   private slot: number;
+  private cs: Charset = GBA;
   private small = new Uint8Array(USED);
   private large = new Uint8Array(USED * 4);
   private storage = new Uint8Array(USED * 9);
@@ -341,7 +345,7 @@ export class SaveGen3 extends SaveFile {
     const s = this.small;
     const lg = this.large;
     this.trainer = {
-      name: decodeText(GBA, s, 0, 7),
+      name: "",
       gender: s[8],
       tid: u16le(s, 0xa),
       sid: u16le(s, 0xc),
@@ -362,13 +366,27 @@ export class SaveGen3 extends SaveFile {
     const st = this.storage;
     this.currentBox = clamp(st[0], 0, BOXES - 1);
     for (let b = 0; b < BOXES; b++) {
-      const box: Box = { name: decodeText(GBA, st, 0x8344 + b * 9, 8), slots: [] };
+      const box: Box = { name: "", slots: [] };
       for (let i = 0; i < PER_BOX; i++) {
         const ofs = 4 + (b * PER_BOX + i) * BOX_SIZE;
         box.slots.push(decode3(st.subarray(ofs, ofs + BOX_SIZE), false));
       }
       this.boxes.push(box);
     }
+
+    const own = [...this.party, ...this.boxes.flatMap((b) => b.slots)]
+      .filter((m): m is Mon => !!m && !m.bad && m.tid === this.trainer.tid && m.sid === this.trainer.sid);
+    const nameBytes = [...s.subarray(0, 7)];
+    const end = nameBytes.indexOf(0xff);
+    const kana = nameBytes.slice(0, end < 0 ? 7 : end);
+    const jp = own.length ? own.filter((m) => m.language === 1).length * 2 > own.length : kana.length > 0 && kana.every((b) => b >= 1 && b <= 0xa0);
+    if (jp) {
+      this.cs = GBA_JP;
+      this.nickLen = 5;
+      this.otLen = 5;
+    }
+    this.trainer.name = decodeText(this.cs, s, 0, 7);
+    this.boxes.forEach((box, b) => (box.name = decodeText(this.cs, st, 0x8344 + b * 9, 8)));
 
     const names = [...D.items.keys()].filter((id) => id <= this.L.maxItem).sort((a, b) => a - b);
     for (const [name, ofs, n, maxQty] of this.L.pockets) {
@@ -410,7 +428,7 @@ export class SaveGen3 extends SaveFile {
     const st = this.storage;
     const t = this.trainer;
 
-    if (t.name !== this.loaded.name) s.set(encodeText(GBA, t.name, 8, 7), 0);
+    if (t.name !== this.loaded.name) s.set(encodeText(this.cs, t.name, 8, this.otLen), 0);
     s[8] = t.gender;
     w16le(s, 0xa, t.tid);
     w16le(s, 0xc, t.sid);
@@ -445,7 +463,7 @@ export class SaveGen3 extends SaveFile {
 
     st[0] = this.currentBox;
     this.boxes.forEach((box, b) => {
-      if (box.name !== this.loaded.boxNames[b]) st.set(encodeText(GBA, box.name, 9, 8), 0x8344 + b * 9);
+      if (box.name !== this.loaded.boxNames[b]) st.set(encodeText(this.cs, box.name, 9, 8), 0x8344 + b * 9);
       box.slots.forEach((m, i) => {
         if (m === this.loaded.boxes[b][i] && !m?.dirty) return;
         const ofs = 4 + (b * PER_BOX + i) * BOX_SIZE;
@@ -564,7 +582,7 @@ export class SaveGen3 extends SaveFile {
     m.dirty = true;
   }
 
-  cleanText = (s: string, max: number) => sanitize(GBA, s, max);
+  cleanText = (s: string, max: number) => sanitize(this.cs, s, max);
 }
 
 export { PARTY };

@@ -280,14 +280,15 @@ export abstract class SaveDS extends SaveFile {
     return plainDs(this.fmt, m);
   }
 
-  override importMon(bytes: Uint8Array) {
+  override importMon(bytes: Uint8Array, name?: string) {
     if (bytes.length !== BOX_SIZE && bytes.length !== this.fmt.partySize) return null;
     const box = bytes.slice(0, BOX_SIZE);
     for (const candidate of [encryptDs(box), box]) {
       const m = this.decode(candidate, false);
       if (!m || m.bad) continue;
       const transferred = m.metLocation >= 30000;
-      if (this.gen === 4 ? m.originGame >= 20 || transferred : m.originGame < 20 && !transferred) return null;
+      const sure = name?.toLowerCase().endsWith(`.${this.monExt}`);
+      if (!sure && (this.gen === 4 ? m.originGame >= 20 || transferred : m.originGame < 20 && !transferred)) return null;
       m.dirty = true;
       return m;
     }

@@ -1,5 +1,5 @@
 import raw from "../../data/gen5.json";
-import { clamp, u16le, u32le, w16le, w32le } from "../bytes";
+import { clamp, same, u16le, u32le, w16le, w32le } from "../bytes";
 import { loadData, type RawData } from "../data";
 import { crc16ccitt } from "../hash";
 import type { Box, SaveFile } from "../model";
@@ -118,7 +118,7 @@ export class SaveGen5 extends SaveDS {
       const crc = crc16ccitt(d.subarray(block.at, block.at + block.length));
       const ok = block === table
         ? crc === u16le(d, block.at + block.length + 0x0e)
-        : crc === u16le(d, block.at + block.length + 2) && crc === u16le(d, table.at + i * 2);
+        : crc === u16le(d, block.at + block.length + 2);
       return { name: blockName(i, B.length), ok };
     });
 
@@ -199,14 +199,14 @@ export class SaveGen5 extends SaveDS {
     });
 
     const table = B[B.length - 1];
+    const span = (d: Uint8Array, b: Block) => d.subarray(b.at, b.at + b.length);
     B.forEach((block, i) => {
-      const crc = crc16ccitt(out.subarray(block.at, block.at + block.length));
-      if (block === table) w16le(out, block.at + block.length + 0x0e, crc);
-      else {
-        w16le(out, block.at + block.length + 2, crc);
-        w16le(out, table.at + i * 2, crc);
-      }
+      if (block === table || same(span(out, block), span(this.file, block))) return;
+      const crc = crc16ccitt(span(out, block));
+      w16le(out, block.at + block.length + 2, crc);
+      w16le(out, table.at + i * 2, crc);
     });
+    if (!same(span(out, table), span(this.file, table))) w16le(out, table.at + table.length + 0x0e, crc16ccitt(span(out, table)));
     return out;
   }
 }

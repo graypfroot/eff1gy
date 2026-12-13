@@ -1,4 +1,4 @@
-import { u32le } from "../bytes";
+import { padded, u32le } from "../bytes";
 
 export type Kind4 = "DP" | "Pt" | "HGSS";
 
@@ -15,7 +15,7 @@ function hasGeneral(file: Uint8Array, base: number, size: number) {
 }
 
 export function kind4(file: Uint8Array): Kind4 | null {
-  if (file.length < SAVE_SIZE || file.length > SAVE_SIZE + SAVE_SLACK) return null;
+  if ((file.length < SAVE_SIZE || file.length > SAVE_SIZE + SAVE_SLACK) && !padded(file, SAVE_SIZE)) return null;
   const kinds = Object.keys(GENERAL_SIZE) as Kind4[];
   for (const base of [PARTITION, 0]) {
     for (const kind of kinds) if (hasGeneral(file, base, GENERAL_SIZE[kind])) return kind;
