@@ -28,17 +28,24 @@ async function backup(file) {
     const dir = backupDir();
     await fs.mkdir(dir, { recursive: true });
     const name = path.basename(file);
-    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-    await fs.copyFile(file, path.join(dir, `${name}.${stamp}.bak`));
     const mine = (await fs.readdir(dir)).filter((f) => f.startsWith(`${name}.`) && f.endsWith(".bak")).sort();
+    const current = await fs.readFile(file);
+    const newest = mine.length ? await fs.readFile(path.join(dir, mine[mine.length - 1])) : null;
+    if (newest && newest.equals(current)) return false;
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    const out = `${name}.${stamp}.bak`;
+    await fs.writeFile(path.join(dir, out), current);
+    mine.push(out);
     for (const old of mine.slice(0, Math.max(0, mine.length - KEEP_BACKUPS))) await fs.rm(path.join(dir, old));
+    return true;
   } catch (e) {
     if (e.code !== "ENOENT") throw e;
+    return false;
   }
 }
 
-async function writeSave(file, data) {
-  await backup(file);
+async function writeSave(file, data, keepBackup) {
+  if (keepBackup) await backup(file);
   const tmp = `${file}.eff1gy-tmp`;
   await fs.writeFile(tmp, data);
   await fs.rename(tmp, file);
@@ -136,15 +143,16 @@ ipcMain.handle("file:initial", async () => {
   const file = fileFromArgs(process.argv);
   return file ? readSave(file).catch(() => null) : null;
 });
-ipcMain.handle("file:write", async (_e, file, data) => {
-  await writeSave(String(file), Buffer.from(data));
+ipcMain.handle("file:backup", (_e, file) => backup(String(file)));
+ipcMain.handle("file:write", async (_e, file, data, keepBackup) => {
+  await writeSave(String(file), Buffer.from(data), !!keepBackup);
   return true;
 });
-ipcMain.handle("file:saveAs", async (_e, name, data, ext) => {
+ipcMain.handle("file:saveAs", async (_e, name, data, ext, keepBackup) => {
   const filters = ext ? [{ name: `.${ext}`, extensions: [ext] }, { name: "All files", extensions: ["*"] }] : [];
   const r = await dialog.showSaveDialog(win, { defaultPath: String(name), filters });
   if (r.canceled || !r.filePath) return null;
-  await writeSave(r.filePath, Buffer.from(data));
+  await writeSave(r.filePath, Buffer.from(data), !!keepBackup);
   return { path: r.filePath, name: path.basename(r.filePath) };
 });
 ipcMain.handle("file:pick", async (_e, exts) => {
@@ -216,7 +224,7 @@ if (process.argv.includes("--smoke")) {
         const file = process.env.EFF1GY_SMOKE_FILE;
         if (file) {
           const opened = await readSave(file);
-          await writeSave(file, Buffer.from(opened.data));
+          await writeSave(file, Buffer.from(opened.data), true);
           const kept = (await fs.readdir(backupDir())).filter((n) => n.startsWith(`${path.basename(file)}.`));
           console.log("file io ok", opened.data.length, "bytes,", kept.length, "backup(s)");
         }

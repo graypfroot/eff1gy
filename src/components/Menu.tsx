@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { desktop } from "../desktop";
+import { Icon } from "./Icon";
 
 export interface MenuItem {
   label: string;
+  checked?: boolean;
   shortcut?: string;
   disabled?: boolean;
   run?: () => void;
@@ -82,6 +84,7 @@ export function MenuPanel({ items, x, y, onClose, onSide }: PanelProps) {
             onMouseEnter={() => setHi(i)} onMouseLeave={() => setHi(-1)}
             onClick={() => { onClose(); item.run?.(); }}>
             <span className="grow">{item.label}</span>
+            {item.checked && <Icon name="check" size={14} />}
             {item.shortcut && <kbd>{item.shortcut}</kbd>}
           </button>
         ) : (

@@ -527,3 +527,7 @@ button.check { border: 0; background: none; padding: 0; }
   50% { stroke-dasharray: 70 200; stroke-dashoffset: -25; }
   100% { stroke-dasharray: 70 200; stroke-dashoffset: -99; }
 }
+
+.dialog .question { color: var(--text); font-size: 14px; line-height: 1.5; }
+.menu-item svg { color: var(--accent); }
+.menu-item.hi:not(:disabled) svg { color: var(--accent-ink); }

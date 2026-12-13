@@ -48,6 +48,13 @@ export function App() {
   const [fileOver, setFileOver] = useState(false);
   const [clip, setClip] = useState<{ mon: Mon; from: SaveFile } | null>(null);
   const [learn, setLearn] = useState<Learnsets | null>(null);
+  const [autoBackup, setAutoBackup] = useState<boolean | null>(() => {
+    const v = localStorage.getItem("autoBackup");
+    return v === null ? null : v === "1";
+  });
+  const [askBackup, setAskBackup] = useState(false);
+  const backupOn = useRef(autoBackup);
+  backupOn.current = autoBackup;
   const [dialog, setDialog] = useState<"batch" | "check" | "update" | null>(null);
   const history = useRef<History | null>(null);
   const verdicts = useRef(new Map<Mon, { rev: number; learn: Learnsets | null; bad: boolean }>());
@@ -125,6 +132,10 @@ export function App() {
           return out;
         });
       }
+      if (desktop && file.path) {
+        if (backupOn.current === null) setAskBackup(true);
+        else if (backupOn.current) void desktop.backup(file.path).catch(() => {});
+      }
       if (!next.checksOk) toast("This save has checksum errors", true);
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e), true);
@@ -144,12 +155,12 @@ export function App() {
       let name = doc.save.fileName || "save.sav";
       if (desktop) {
         if (saveAs || !path) {
-          const where = await desktop.saveAs(path || name, bytes);
+          const where = await desktop.saveAs(path || name, bytes, undefined, !!backupOn.current);
           if (!where) return;
           path = where.path;
           name = where.name;
         } else {
-          await desktop.write(path, bytes);
+          await desktop.write(path, bytes, !!backupOn.current);
         }
       } else {
         download(name, bytes);
@@ -273,6 +284,13 @@ export function App() {
     if (readyVersion !== null) toast(`Update ${readyVersion} is ready`.replace("  ", " "));
   }, [readyVersion, toast]);
 
+  const chooseBackup = useCallback((on: boolean) => {
+    localStorage.setItem("autoBackup", on ? "1" : "0");
+    setAutoBackup(on);
+    setAskBackup(false);
+    if (on && doc?.path) void desktop?.backup(doc.path).then((made) => made && toast("Backup saved")).catch(() => {});
+  }, [doc, toast]);
+
   const menus = useMemo((): MenuDef[] => {
     const has = !!save;
     const canMon = !!mon && !mon.bad;
@@ -294,7 +312,13 @@ export function App() {
           { label: "Import Pokémon…", disabled: !has || !pkm, run: () => void importMon() },
           { label: "Export Pokémon…", disabled: !canMon || !pkm, run: () => void exportMon() },
           null,
-          ...(desktop ? [{ label: "Open Backups Folder", run: () => void desktop!.openBackups() }, null] : []),
+          ...(desktop
+            ? [
+                { label: "Auto-Backup Saves", checked: !!autoBackup, run: () => chooseBackup(!autoBackup) },
+                { label: "Open Backups Folder", run: () => void desktop!.openBackups() },
+                null,
+              ]
+            : []),
           { label: "Close", shortcut: "Ctrl+W", disabled: !has, run: closeDoc },
           ...(desktop ? [{ label: "Exit", run: () => desktop!.quit() }] : []),
         ],
@@ -344,7 +368,7 @@ export function App() {
         ],
       },
     ];
-  }, [save, mon, sel, clip, box, recent, rev, step, load, openDialog, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast]);
+  }, [save, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast]);
 
   useShortcuts(menus);
 
@@ -518,6 +542,18 @@ export function App() {
             setUpdate({ state: "checking" });
             setTimeout(() => setUpdate({ state: "unavailable" }), 1300);
           }} />
+      )}
+      {askBackup && (
+        <div className="scrim">
+          <div className="dialog">
+            <img src="./icon.png" alt="" />
+            <p className="question">Eff1gy can auto-backup your save, would you like to enable this option?</p>
+            <div className="actions">
+              <button className="btn primary" autoFocus onClick={() => chooseBackup(true)}>Enable</button>
+              <button className="btn" onClick={() => chooseBackup(false)}>No thanks</button>
+            </div>
+          </div>
+        </div>
       )}
       {ctx && <MenuPanel items={contextItems} x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} />}
       {fileOver && <div className="dropzone">Drop to open</div>}
