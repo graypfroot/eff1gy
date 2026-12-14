@@ -6,7 +6,8 @@ import { check, loadLearnsets, type Learnsets } from "./lib/check";
 import { History } from "./lib/history";
 import { legalize } from "./lib/legalize";
 import { adopt } from "./lib/transfer";
-import { BatchDialog, CheckDialog, LegalizeDialog, ShowdownDialog, UpdateDialog, type LegalFix } from "./components/Dialogs";
+import { BatchDialog, CheckDialog, LegalizeDialog, LivingDexDialog, ShowdownDialog, UpdateDialog, type LegalFix } from "./components/Dialogs";
+import { livingDex, type DexOptions } from "./lib/livingdex";
 import { applyShowdown, parseShowdown, toShowdown } from "./lib/showdown";
 import { NATURES } from "./lib/data";
 import { Editor } from "./components/Editor";
@@ -105,7 +106,7 @@ export function App() {
   const [askBackup, setAskBackup] = useState(false);
   const backupOn = useRef(autoBackup);
   backupOn.current = autoBackup;
-  const [dialog, setDialog] = useState<"batch" | "check" | "update" | "showdown" | null>(null);
+  const [dialog, setDialog] = useState<"batch" | "check" | "update" | "showdown" | "dex" | null>(null);
   const [legal, setLegal] = useState<{ fixes: LegalFix[]; left: number } | null>(null);
   const [liveNote, setLiveNote] = useState<LiveNote | null>(null);
   const onDisk = useRef<Uint8Array | null>(null);
@@ -463,6 +464,26 @@ export function App() {
     toast([t("Imported {n} Pokémon", { n: count }), ...notes.slice(0, 3)].join(" · "), notes.length > 0);
   }, [save, box, target, fresh, learn, changed, toast]);
 
+  const fillDex = useCallback((opts: DexOptions) => {
+    if (!save) return;
+    const s = getSettings();
+    const { mons, illegal } = livingDex(save, () => fresh()!, learn, opts, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer });
+    const order = [box, ...save.boxes.map((_, i) => i).filter((i) => i !== box)].flatMap((b) => save.boxes[b].slots.map((_, index) => ({ box: b, index })));
+    const free = order.filter((l) => !save.get(l));
+    const placed = Math.min(free.length, mons.length);
+    for (let i = 0; i < placed; i++) save.set(free[i], mons[i]);
+    setDialog(null);
+    if (placed) {
+      changed();
+      setBox(free[0].box);
+      setSel(free[0]);
+    }
+    const notes = [t("Added {n} Pokémon", { n: placed })];
+    if (illegal && !opts.keepIllegal) notes.push(t("{n} couldn't be made legal", { n: illegal }));
+    if (placed < mons.length) notes.push(t("No room left in the boxes"));
+    toast(notes.join(" · "), placed < mons.length);
+  }, [save, box, fresh, learn, changed, toast]);
+
   const copyText = useCallback((text: string, note: string) => {
     void navigator.clipboard.writeText(text).then(() => toast(note), () => toast(t("Couldn't copy"), true));
   }, [toast]);
@@ -622,6 +643,7 @@ export function App() {
           { label: t("Make Selected Pokémon Legal"), disabled: !mon || !sel || mon.bad, run: () => mon && sel && makeLegal([[mon, sel]]) },
           { label: t("Make All Pokémon Legal"), disabled: !has, run: () => save && makeLegal([...save.all()]) },
           null,
+          { label: t("Fill Living Dex…"), disabled: !has, run: () => setDialog("dex") },
           { label: t("Import Showdown Sets…"), shortcut: "Ctrl+Shift+V", disabled: !has, run: () => setDialog("showdown") },
           {
             label: t("Copy Box as Showdown Team"), disabled: !has, run: () => {
@@ -867,6 +889,7 @@ export function App() {
             setSel(loc);
           }} />
       )}
+      {save && dialog === "dex" && <LivingDexDialog onRun={fillDex} onClose={() => setDialog(null)} />}
       {save && dialog === "showdown" && <ShowdownDialog onImport={importShowdown} onClose={() => setDialog(null)} />}
       {dialog === "update" && (
         <UpdateDialog status={update} version={version} onClose={() => setDialog(null)} onInstall={installUpdate}

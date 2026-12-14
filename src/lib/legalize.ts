@@ -149,13 +149,14 @@ export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null, opts: 
   return true;
 }
 
-function fixRng(save: SaveFile, m: Mon) {
-  if (save.gen > 5 || !rngIssue(save, m)?.severe) return;
+export function fixRng(save: SaveFile, m: Mon, soft = false) {
+  const issue = rngIssue(save, m);
+  if (!issue || (!soft && (save.gen > 5 || !issue.severe))) return;
   const info = save.info(m);
   if (!info) return;
   const shinyOf = (pid: number) => ((m.tid ^ m.sid ^ (pid >>> 16) ^ (pid & 0xffff)) & 0xffff) < 8;
   const genderOf = (pid: number) => ((pid & 0xff) >= info.g ? "M" : "F");
-  const nature = m.pid % 25;
+  const nature = save.nature(m);
   const gender = save.gender(m);
   const shiny = shinyOf(m.pid);
   const randomGender = info.g > 0 && info.g < 254;
@@ -169,6 +170,7 @@ function fixRng(save: SaveFile, m: Mon) {
   if (!hit) return;
   m.pid = hit.pid;
   m.ivs = hit.ivs;
+  if (save.gen >= 6) m.ec = m.pid;
   if (save.gen >= 4 && randomGender) m.genderId = gender === "M" ? 0 : 1;
 }
 

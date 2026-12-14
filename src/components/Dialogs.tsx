@@ -3,6 +3,7 @@ import { said, t } from "../lib/i18n";
 import type { UpdateStatus } from "../desktop";
 import { PARTY, type Loc, type Mon, type SaveFile } from "../lib";
 import { applyBatch, type BatchOps } from "../lib/batch";
+import type { DexOptions } from "../lib/livingdex";
 import type { PokerusState } from "../lib/pokerus";
 import { check, type Issue, type Learnsets } from "../lib/check";
 import { Icon } from "./Icon";
@@ -302,6 +303,32 @@ export function ShowdownDialog({ onImport, onClose }: { onImport: (text: string,
       <footer>
         <button className="btn" onClick={onClose}>{t("Cancel")}</button>
         <button className="btn primary" disabled={!text.trim()} onClick={() => onImport(text, legal)}>{t("Import")}</button>
+      </footer>
+    </Dialog>
+  );
+}
+
+export function LivingDexDialog({ onRun, onClose }: { onRun: (opts: DexOptions) => void; onClose: () => void }) {
+  const [opts, setOpts] = useState<DexOptions>({ forms: false, shiny: false, missingOnly: true, keepIllegal: false, level: 50 });
+  const flip = (k: keyof DexOptions) => (v: boolean) => setOpts((o) => ({ ...o, [k]: v }));
+  return (
+    <Dialog title={t("Fill Living Dex")} onClose={onClose}>
+      <div className="sheet-body batch">
+        <div className="options">
+        <Check value={opts.missingOnly} onChange={flip("missingOnly")}>{t("Only ones I don't have")}</Check>
+        <Check value={opts.forms} onChange={flip("forms")}>{t("Every form")}</Check>
+        <Check value={opts.shiny} onChange={flip("shiny")}>{t("Shiny")}</Check>
+        <Check value={opts.keepIllegal} onChange={flip("keepIllegal")}>{t("Keep ones that can't be made legal")}</Check>
+        <div className="row">
+          <span>{t("Level")}</span>
+          <span style={{ flex: 1 }} />
+          <Num className="narrow" value={opts.level} min={1} max={100} onChange={(level) => setOpts((o) => ({ ...o, level }))} />
+        </div>
+        </div>
+      </div>
+      <footer>
+        <button className="btn" onClick={onClose}>{t("Cancel")}</button>
+        <button className="btn primary" onClick={() => onRun(opts)}>{t("Fill")}</button>
       </footer>
     </Dialog>
   );
