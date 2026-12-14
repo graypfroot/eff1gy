@@ -19,6 +19,31 @@ export interface Learnsets {
   need(species: number, move: number, gens: number[]): number;
   list(species: number, gens: number[], level: number): number[];
   eggOnly(species: number, move: number, gens: number[]): boolean;
+  only?: number[];
+}
+
+const SIDE: Record<string, number[]> = { pb7: [42, 43], pb8: [48, 49], pa8: [47], pa9: [52] };
+let sideLoaded: Promise<Record<string, Record<string, string>> | null> | null = null;
+
+function sideLearnsets(ext: string): Promise<Learnsets | null> {
+  sideLoaded ??= import("../data/learn/side.json").then((mod: { default: Record<string, Record<string, string>> }) => mod.default).catch(() => null);
+  return sideLoaded.then((all) => {
+    const data = all?.[ext];
+    if (!data) return null;
+    const cache = new Map<number, Set<number>>();
+    const moves = (species: number) => {
+      let set = cache.get(species);
+      if (!set) {
+        const b = Uint8Array.from(atob(data[species] ?? ""), (c) => c.charCodeAt(0));
+        set = new Set();
+        for (let i = 0; i + 2 <= b.length; i += 2) set.add(b[i] | (b[i + 1] << 8));
+        cache.set(species, set);
+      }
+      return set;
+    };
+    const need = (species: number, move: number) => (species === SMEARGLE || !moves(species).size || moves(species).has(move) ? 1 : 0);
+    return { need, can: (species: number, move: number) => need(species, move) > 0, list: (species: number) => [...moves(species)], eggOnly: () => false, only: SIDE[ext] };
+  });
 }
 
 const MAINLINE = new Set(["pk1", "pk2", "pk3", "pk4", "pk5", "pk6", "pk7", "pk8", "pk9"]);
@@ -120,6 +145,7 @@ export function rngIssue(save: SaveFile, m: Mon): Issue | null {
 const loaded = new Map<number, Promise<Learnsets | null>>();
 
 export function loadLearnsets(save: SaveFile): Promise<Learnsets | null> {
+  if (SIDE[save.monExt]) return sideLearnsets(save.monExt);
   if (!MAINLINE.has(save.monExt)) return Promise.resolve(null);
   const gen = save.gen;
   let hit = loaded.get(gen);
@@ -241,7 +267,7 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
     if (!data) return bad(`Move #${move} is not in this game`);
     if (m.ppUps[i] > 3) bad(`${data.n} has more than 3 PP Ups`);
     else if (m.pp[i] > maxPP(d, move, m.ppUps[i])) odd(`${data.n} has more PP than its maximum`);
-    if (learn && !m.isEgg && move !== SKETCH) {
+    if (learn && !m.isEgg && move !== SKETCH && (!learn.only || learn.only.includes(m.originGame))) {
       const lv = learn.need(m.species, move, gens);
       if (!lv) bad(`${name} cannot learn ${data.n}`);
       else if (lv > m.level && !anyLevel) bad(`${name} only learns ${data.n} at level ${lv}`);

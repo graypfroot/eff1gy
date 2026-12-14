@@ -135,3 +135,27 @@ for (let num = 1; num <= maxSpecies; num++) {
 for (let gen = 1; gen <= 9; gen++) await rm(join(out, `gen${gen}.json`), { force: true });
 await writeFile(join(out, "all.json"), JSON.stringify({ maxMove, sets, egg }));
 console.log(`${maxSpecies} species, moves to ${maxMove}`);
+
+const SIDE = { pb7: ["19"], pb8: ["23"], pa8: ["24"], pa9: ["30", "31"] };
+const sideRaw = new Map(Object.keys(SIDE).map((k) => [k, new Map()]));
+for (const r of await csv("pokemon_moves")) {
+  const key = Object.keys(SIDE).find((k) => SIDE[k].includes(r.version_group_id));
+  const num = key && speciesOf.get(r.pokemon_id);
+  if (!num) continue;
+  const moves = sideRaw.get(key).get(num) ?? new Set();
+  moves.add(+r.move_id);
+  sideRaw.get(key).set(num, moves);
+}
+const side = {};
+for (const [key, raw] of sideRaw) {
+  side[key] = {};
+  for (let num = 1; num <= maxSpecies; num++) {
+    const nums = new Set(family(num).map((id) => Dex.species.get(id).num));
+    const moves = new Set([...nums].flatMap((n) => [...(raw.get(n) ?? [])]));
+    if (!moves.size) continue;
+    const bytes = [...moves].filter((m) => m <= maxMove).sort((a, b) => a - b).flatMap((m) => [m & 0xff, m >> 8]);
+    side[key][num] = Buffer.from(bytes).toString("base64");
+  }
+}
+await writeFile(join(out, "side.json"), JSON.stringify(side));
+console.log(`side games: ${Object.entries(side).map(([k, v]) => `${k} ${Object.keys(v).length} species`).join(", ")}`);

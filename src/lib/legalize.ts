@@ -24,7 +24,8 @@ function today() {
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()];
 }
 
-function fixMoves(save: SaveFile, m: Mon, learn: Learnsets | null) {
+function fixMoves(save: SaveFile, m: Mon, all: Learnsets | null) {
+  const learn = all?.only && !all.only.includes(m.originGame) ? null : all;
   const d = save.data;
   const gens = sourceGens(save, m);
   const anyLevel = movesAnyLevel(save, m);

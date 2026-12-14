@@ -52,8 +52,8 @@ describe("legality checks", () => {
     expect(learn3.can(149, 126)).toBe(true);
     expect(learn3.can(1, 53)).toBe(false);
 
-    expect(await loadLearnsets(await open("pla"))).toBeNull();
-    expect(await loadLearnsets(await open("lgpe"))).toBeNull();
+    expect((await loadLearnsets(await open("pla")))?.only).toEqual([47]);
+    expect((await loadLearnsets(await open("lgpe")))?.only).toEqual([42, 43]);
   });
 
   it("flags impossible values", async () => {
@@ -788,5 +788,19 @@ describe("hatched balls", () => {
     legalize(s, m, null);
     expect(m.ball).toBe(4);
     expect(has()).toBeUndefined();
+  });
+});
+
+describe("side game moves", () => {
+  const cannot = (t: string[]) => t.find((x) => /cannot learn/.test(x));
+  it.each([["bdsp", 387, 48], ["pla", 722, 47], ["lgpe", 25, 42], ["za", 152, 52]])("checks moves in %s", async (kind, species, origin) => {
+    const s = await open(kind as string);
+    const learn = await loadLearnsets(s);
+    const m = make(s, species as number, [33], 30);
+    m.moves = [89, 0, 0, 0];
+    m.originGame = origin as number;
+    expect(cannot(texts(s, m, learn))).toMatch(/cannot learn Earthquake/);
+    m.originGame = 44;
+    expect(cannot(texts(s, m, learn))).toBeUndefined();
   });
 });
