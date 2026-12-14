@@ -106,6 +106,6 @@ GPLv3, see [LICENSE](LICENSE).
 
 ## Credits
 
-Data from [PokeAPI](https://pokeapi.co) and [Pokemon Showdown](https://github.com/smogon/pokemon-showdown), sprites from [PokeAPI/sprites](https://github.com/PokeAPI/sprites). Brilliant Diamond/Shining Pearl location names from [Team Luminescent](https://github.com/TeamLumi/LumiPlat_NuzlockeTracker) (BSD-3-Clause, notice in `scripts/data`). Save format research owes a lot to [PKHeX](https://github.com/kwsch/PKHeX).
+Data from [PokeAPI](https://pokeapi.co) and [Pokemon Showdown](https://github.com/smogon/pokemon-showdown), sprites from [PokeAPI/sprites](https://github.com/PokeAPI/sprites). Brilliant Diamond/Shining Pearl location names from [Team Luminescent](https://github.com/TeamLumi/LumiPlat_NuzlockeTracker) (BSD-3-Clause, notice in `scripts/data`).
 
 Not affiliated with Nintendo, Game Freak or The Pokemon Company.
