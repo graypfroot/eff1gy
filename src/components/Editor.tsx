@@ -45,6 +45,7 @@ interface Props {
   canCreate: boolean;
   canPaste: boolean;
   issues: Issue[];
+  checking?: boolean;
   onChange: () => void;
   onCreate: () => void;
   onPaste: () => void;
@@ -53,7 +54,7 @@ interface Props {
   onMakeLegal: () => void;
 }
 
-export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, onChange, onCreate, onPaste, onCopy, onDelete, onMakeLegal }: Props) {
+export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, checking = true, onChange, onCreate, onPaste, onCopy, onDelete, onMakeLegal }: Props) {
   const [tab, setTab] = useState<Tab>("Main");
   const d = save.data;
   const lists = useLists(d);
@@ -113,10 +114,10 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, onCh
           <div className="pkm-sub">{info.n} · №{String(m.species).padStart(3, "0")} · Lv. {m.level}</div>
           <div className="types">
             {info.t.map((t) => <TypeBadge key={t} type={t} />)}
-            <span className={"verdict " + (issues.some((i) => i.severe) ? "bad" : issues.length ? "odd" : "ok")}>
+            {checking && <span className={"verdict " + (issues.some((i) => i.severe) ? "bad" : issues.length ? "odd" : "ok")}>
               <Icon name={issues.length ? "alert" : "check"} size={12} />
               {issues.length ? `${issues.length} ${issues.length === 1 ? "problem" : "problems"}` : "Passes checks"}
-            </span>
+            </span>}
           </div>
           <div className="exp"><div className="bar"><i style={{ width: `${progress * 100}%` }} /></div></div>
         </div>

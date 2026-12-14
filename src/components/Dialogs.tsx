@@ -116,19 +116,20 @@ interface CheckProps {
   learn: Learnsets | null;
   onJump: (loc: Loc) => void;
   onClose: () => void;
+  seriousOnly?: boolean;
 }
 
-export function CheckDialog({ save, learn, onJump, onClose }: CheckProps) {
+export function CheckDialog({ save, learn, onJump, onClose, seriousOnly }: CheckProps) {
   const { total, rows } = useMemo(() => {
     const found: { m: Mon; loc: Loc; issues: Issue[] }[] = [];
     let n = 0;
     for (const [m, loc] of save.all()) {
       n++;
-      const issues = check(save, m, learn);
+      const issues = check(save, m, learn).filter((i) => i.severe || !seriousOnly);
       if (issues.length) found.push({ m, loc, issues });
     }
     return { total: n, rows: found };
-  }, [save, learn]);
+  }, [save, learn, seriousOnly]);
 
   return (
     <Dialog title="Legality Check" onClose={onClose} wide>

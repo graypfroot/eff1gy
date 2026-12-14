@@ -24,9 +24,9 @@ export interface Desktop {
   pick(exts: string[]): Promise<OpenedFile | null>;
   read(path: string): Promise<OpenedFile>;
   initialFile(): Promise<OpenedFile | null>;
-  write(path: string, data: Uint8Array, keepBackup?: boolean): Promise<boolean>;
-  saveAs(name: string, data: Uint8Array, ext?: string, keepBackup?: boolean): Promise<{ path: string; name: string } | null>;
-  backup(path: string): Promise<boolean>;
+  write(path: string, data: Uint8Array, keepBackups?: number): Promise<boolean>;
+  saveAs(name: string, data: Uint8Array, ext?: string, keepBackups?: number): Promise<{ path: string; name: string } | null>;
+  backup(path: string, keep?: number): Promise<boolean>;
   pathFor(file: File): string;
   info(): Promise<{ version: string; platform: string; packaged: boolean }>;
   official?(): Promise<boolean>;
@@ -42,7 +42,9 @@ export interface Desktop {
   pickFolder?(): Promise<string | null>;
   setDirty(value: boolean): void;
   setTheme(theme: string): void;
+  setAutoUpdate?(on: boolean): void;
   quit(): void;
+  reload?(): void;
   devtools(): void;
 }
 

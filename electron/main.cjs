@@ -30,7 +30,9 @@ async function readSave(file) {
   return { path: file, name: path.basename(file), data: new Uint8Array(await fs.readFile(file)) };
 }
 
-async function backup(file) {
+const keepOf = (keep) => (Number.isInteger(keep) && keep > 0 ? Math.min(keep, 500) : KEEP_BACKUPS);
+
+async function backup(file, keep = KEEP_BACKUPS) {
   try {
     const dir = backupDir();
     await fs.mkdir(dir, { recursive: true });
@@ -43,7 +45,7 @@ async function backup(file) {
     const out = `${name}.${stamp}.bak`;
     await fs.writeFile(path.join(dir, out), current);
     mine.push(out);
-    for (const old of mine.slice(0, Math.max(0, mine.length - KEEP_BACKUPS))) await fs.rm(path.join(dir, old));
+    for (const old of mine.slice(0, Math.max(0, mine.length - keepOf(keep)))) await fs.rm(path.join(dir, old));
     return true;
   } catch (e) {
     if (e.code !== "ENOENT") throw e;
@@ -83,7 +85,7 @@ async function watch(file) {
 
 async function writeSave(file, data, keepBackup) {
   if (watching?.file === file) watching.last = Buffer.from(data);
-  if (keepBackup) await backup(file);
+  if (keepBackup) await backup(file, keepOf(keepBackup));
   const tmp = `${file}.eff1gy-tmp`;
   await fs.writeFile(tmp, data);
   await fs.rename(tmp, file);
@@ -140,6 +142,21 @@ function createWindow() {
 
 let updater = null;
 let status = { state: "idle" };
+let autoUpdate = null;
+let every = null;
+let check = () => {};
+
+function setAuto(on) {
+  autoUpdate = on;
+  if (!updater) return;
+  updater.autoDownload = on && !MAC;
+  updater.autoInstallOnAppQuit = on && (process.platform !== "linux" || !!process.env.APPIMAGE);
+  clearInterval(every);
+  every = null;
+  if (!on) return;
+  check();
+  every = setInterval(check, 4 * 60 * 60 * 1000);
+}
 
 function setStatus(next) {
   status = next;
@@ -153,20 +170,19 @@ function setupUpdater() {
   } catch {
     return;
   }
-  updater.autoDownload = !MAC;
-  updater.autoInstallOnAppQuit = process.platform !== "linux" || !!process.env.APPIMAGE;
+  updater.autoDownload = false;
+  updater.autoInstallOnAppQuit = false;
   updater.on("checking-for-update", () => status.state !== "ready" && setStatus({ state: "checking" }));
   updater.on("update-available", (i) => {
     if (status.state === "ready") return;
-    setStatus(MAC ? { state: "available", version: i.version } : { state: "downloading", version: i.version, percent: 0 });
+    setStatus(updater.autoDownload ? { state: "downloading", version: i.version, percent: 0 } : { state: "available", version: i.version });
   });
   updater.on("download-progress", (p) => setStatus({ state: "downloading", version: status.version, percent: Math.round(p.percent) }));
   updater.on("update-not-available", () => setStatus({ state: "current" }));
   updater.on("update-downloaded", (i) => setStatus({ state: "ready", version: i.version }));
   updater.on("error", (e) => setStatus({ state: "error", message: String(e?.message ?? e).split("\n")[0] }));
-  const check = () => status.state !== "ready" && updater.checkForUpdates().catch(() => {});
-  check();
-  setInterval(check, 4 * 60 * 60 * 1000);
+  check = () => status.state !== "ready" && updater.checkForUpdates().catch(() => {});
+  if (autoUpdate !== null) setAuto(autoUpdate);
 }
 
 ipcMain.handle("file:open", async () => {
@@ -186,16 +202,16 @@ ipcMain.handle("file:initial", async () => {
   pending = null;
   return file ? readSave(file).catch(() => null) : null;
 });
-ipcMain.handle("file:backup", (_e, file) => backup(String(file)));
+ipcMain.handle("file:backup", (_e, file, keep) => backup(String(file), keepOf(keep)));
 ipcMain.handle("file:write", async (_e, file, data, keepBackup) => {
-  await writeSave(String(file), Buffer.from(data), !!keepBackup);
+  await writeSave(String(file), Buffer.from(data), keepBackup ? keepOf(keepBackup) : 0);
   return true;
 });
 ipcMain.handle("file:saveAs", async (_e, name, data, ext, keepBackup) => {
   const filters = ext ? [{ name: `.${ext}`, extensions: [ext] }, { name: "All files", extensions: ["*"] }] : [];
   const r = await dialog.showSaveDialog(win, { defaultPath: String(name), filters });
   if (r.canceled || !r.filePath) return null;
-  await writeSave(r.filePath, Buffer.from(data), !!keepBackup);
+  await writeSave(r.filePath, Buffer.from(data), keepBackup ? keepOf(keepBackup) : 0);
   return { path: r.filePath, name: path.basename(r.filePath) };
 });
 ipcMain.handle("file:pick", async (_e, exts) => {
@@ -236,11 +252,17 @@ ipcMain.handle("update:install", () => {
     shell.openExternal(RELEASES);
     return true;
   }
+  if (status.state === "available") {
+    setStatus({ state: "downloading", version: status.version, percent: 0 });
+    updater.downloadUpdate().catch((e) => setStatus({ state: "error", message: String(e?.message ?? e).split("\n")[0] }));
+    return true;
+  }
   closing = true;
   updater.quitAndInstall(true, true);
   return true;
 });
 ipcMain.on("dirty", (_e, value) => (dirty = !!value));
+ipcMain.on("update:auto", (_e, on) => setAuto(!!on));
 ipcMain.on("theme", (_e, theme) => {
   if (!["system", "light", "dark"].includes(theme)) return;
   nativeTheme.themeSource = theme;
@@ -249,6 +271,7 @@ ipcMain.on("theme", (_e, theme) => {
   }
 });
 ipcMain.on("quit", () => win?.close());
+ipcMain.on("reload", () => win?.webContents.reload());
 ipcMain.on("devtools", () => win?.webContents.openDevTools({ mode: "detach" }));
 
 function macMenu() {

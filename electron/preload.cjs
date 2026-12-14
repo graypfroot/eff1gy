@@ -14,7 +14,7 @@ contextBridge.exposeInMainWorld("desktop", {
   initialFile: () => ipcRenderer.invoke("file:initial"),
   write: (file, data, keepBackup) => ipcRenderer.invoke("file:write", file, data, keepBackup),
   saveAs: (name, data, ext, keepBackup) => ipcRenderer.invoke("file:saveAs", name, data, ext, keepBackup),
-  backup: (file) => ipcRenderer.invoke("file:backup", file),
+  backup: (file, keep) => ipcRenderer.invoke("file:backup", file, keep),
   pathFor: (file) => webUtils.getPathForFile(file),
   info: () => ipcRenderer.invoke("app:info"),
   official: () => ipcRenderer.invoke("app:official"),
@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld("desktop", {
   pickFolder: () => ipcRenderer.invoke("emu:folder"),
   setDirty: (value) => ipcRenderer.send("dirty", value),
   setTheme: (theme) => ipcRenderer.send("theme", theme),
+  setAutoUpdate: (on) => ipcRenderer.send("update:auto", on),
   quit: () => ipcRenderer.send("quit"),
+  reload: () => ipcRenderer.send("reload"),
   devtools: () => ipcRenderer.send("devtools"),
 });

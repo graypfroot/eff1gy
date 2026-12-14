@@ -16,6 +16,9 @@ import { Storage } from "./components/Storage";
 import { Seg } from "./components/controls";
 import { EmuSaves } from "./components/EmuSaves";
 import { OnceNotices, type Notice } from "./components/Notices";
+import { SettingsDialog } from "./components/Settings";
+import { getSettings, setSettings, useSettings } from "./settings";
+import { placeEncounter } from "./lib/encounters";
 
 export const DISCLAIMER =
   "Eff1gy does not approve of cheating in competitive games. Do not use genned pokemon in competitive play.";
@@ -89,10 +92,10 @@ export function App() {
   const [fileOver, setFileOver] = useState(false);
   const [clip, setClip] = useState<{ mon: Mon; from: SaveFile } | null>(null);
   const [learn, setLearn] = useState<Learnsets | null>(null);
-  const [autoBackup, setAutoBackup] = useState<boolean | null>(() => {
-    const v = localStorage.getItem("autoBackup");
-    return v === null ? null : v === "1";
-  });
+  const settings = useSettings();
+  const autoBackup = settings.backups;
+  const [showSettings, setShowSettings] = useState(false);
+  const [noticeKey, setNoticeKey] = useState(0);
   const [askBackup, setAskBackup] = useState(false);
   const backupOn = useRef(autoBackup);
   backupOn.current = autoBackup;
@@ -154,7 +157,10 @@ export function App() {
     setUnsaved(true);
   }, []);
 
-  const issues = useMemo(() => (save && mon ? check(save, mon, learn) : []), [save, mon, learn, rev]);
+  const issues = useMemo(() => {
+    if (!save || !mon || !settings.legality) return [];
+    return check(save, mon, learn).filter((i) => i.severe || !settings.seriousOnly);
+  }, [save, mon, learn, rev, settings.legality, settings.seriousOnly]);
 
   const reportIssue = useCallback(() => {
     const os = { win32: "Windows", darwin: "Mac", linux: "Linux" }[desktop?.platform ?? ""] ?? "Phone or browser";
@@ -168,7 +174,8 @@ export function App() {
     for (const [m, loc] of mons) {
       const before = cloneMon(m);
       const was = check(save, m, learn).filter((i) => i.severe).map((i) => i.text);
-      if (!legalize(save, m, learn)) continue;
+      const s = getSettings();
+      if (!legalize(save, m, learn, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer })) continue;
       const now = new Set(check(save, m, learn).map((i) => i.text));
       fixes.push({ loc, before, after: cloneMon(m), fixed: was.filter((t) => !now.has(t)) });
     }
@@ -185,13 +192,13 @@ export function App() {
   }, [save, changed]);
 
   const flagged = useCallback((m: Mon) => {
-    if (!save) return false;
+    if (!save || !settings.legality || !settings.flagDots) return false;
     const hit = verdicts.current.get(m);
     if (hit && hit.rev === rev && hit.learn === learn) return hit.bad;
     const bad = check(save, m, learn).some((i) => i.severe);
     verdicts.current.set(m, { rev, learn, bad });
     return bad;
-  }, [save, learn, rev]);
+  }, [save, learn, rev, settings.legality, settings.flagDots]);
 
   const load = useCallback(async (file: OpenedFile, emulator?: string) => {
     if (dirty.current && !window.confirm("Discard unsaved changes?")) return;
@@ -215,7 +222,7 @@ export function App() {
       }
       if (desktop && file.path) {
         if (backupOn.current === null) setAskBackup(true);
-        else if (backupOn.current) void desktop.backup(file.path).catch(() => {});
+        else if (backupOn.current) void desktop.backup(file.path, getSettings().keepBackups).catch(() => {});
       }
       if (!next.checksOk) toast("This save has checksum errors", true);
     } catch (e) {
@@ -230,18 +237,20 @@ export function App() {
 
   const write = useCallback(async (saveAs: boolean) => {
     if (!doc) return;
+    const keep = backupOn.current ? getSettings().keepBackups : 0;
+    if (desktop && !saveAs && doc.path && getSettings().confirmSave && !window.confirm(`Overwrite ${doc.path.split(/[\\/]/).pop()}?`)) return;
     try {
       const bytes = doc.save.export();
       let path = doc.path;
       let name = doc.save.fileName || "save.sav";
       if (desktop) {
         if (saveAs || !path) {
-          const where = await desktop.saveAs(path || name, bytes, undefined, !!backupOn.current);
+          const where = await desktop.saveAs(path || name, bytes, undefined, keep);
           if (!where) return;
           path = where.path;
           name = where.name;
         } else {
-          await desktop.write(path, bytes, !!backupOn.current);
+          await desktop.write(path, bytes, keep);
         }
       } else {
         download(name, bytes);
@@ -251,7 +260,8 @@ export function App() {
       setUnsaved(false);
       if (desktop && same && doc.live) {
         written.current = { bytes, before: onDisk.current };
-        setLiveNote("restart");
+        setLiveNote(getSettings().restartReminder ? "restart" : null);
+        if (!getSettings().restartReminder) toast("Saved");
       } else {
         setLiveNote(null);
         toast(desktop ? "Saved" : "Exported");
@@ -274,8 +284,29 @@ export function App() {
 
   useEffect(() => {
     if (!desktop?.watch) return;
-    void desktop.watch(doc?.path || null);
-  }, [doc?.path]);
+    void desktop.watch(settings.liveReload ? doc?.path || null : null);
+  }, [doc?.path, settings.liveReload]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const apply = () => {
+      root.dataset.theme = settings.theme === "system" ? (media.matches ? "light" : "dark") : settings.theme;
+    };
+    apply();
+    desktop?.setTheme(settings.theme);
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [settings.theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.box = settings.boxSize;
+    document.documentElement.dataset.marks = settings.slotMarks ? "on" : "off";
+  }, [settings.boxSize, settings.slotMarks]);
+
+  useEffect(() => {
+    desktop?.setAutoUpdate?.(settings.autoUpdate);
+  }, [settings.autoUpdate]);
 
   useEffect(() => {
     if (!desktop?.onFileChanged) return;
@@ -289,7 +320,8 @@ export function App() {
       }
       void (async () => {
         const w = written.current;
-        const lost = noteRef.current === "restart" && !!w && (await clobbered(w.before, w.bytes, f.data, f.name));
+        const lost = !!w && (await clobbered(w.before, w.bytes, f.data, f.name));
+        if (!lost) written.current = null;
         await reload(f).catch(() => {});
         setLiveNote(lost ? "overwrote" : null);
         if (!lost) toast("The game saved, so this is its latest save");
@@ -302,10 +334,10 @@ export function App() {
     const w = written.current;
     if (!d || !w || !desktop) return;
     const game = onDisk.current;
-    await desktop.write(d.path, w.bytes, !!backupOn.current);
+    await desktop.write(d.path, w.bytes, backupOn.current ? getSettings().keepBackups : 0);
     await reload({ path: d.path, name: d.path.split(/[\\/]/).pop() ?? "", data: w.bytes });
     written.current = { bytes: w.bytes, before: game };
-    setLiveNote("restart");
+    setLiveNote(getSettings().restartReminder ? "restart" : null);
   }, [reload]);
 
   const takeGames = useCallback(async () => {
@@ -348,7 +380,16 @@ export function App() {
 
   const create = useCallback(() => {
     const loc = target();
-    if (save && loc) place(loc, save.blank());
+    if (!save || !loc) return;
+    const m = save.blank();
+    const s = getSettings();
+    if (s.newLevel) {
+      save.setLevel(m, s.newLevel);
+      if (save.has("met") && m.metLevel > m.level) placeEncounter(save, m, true);
+    }
+    if (s.newBall && save.has("ball") && save.lists.balls.some(([v]) => v === s.newBall)) m.ball = s.newBall;
+    if (s.newLanguage && save.has("language") && save.lists.languages.some(([v]) => v === s.newLanguage)) m.language = s.newLanguage;
+    place(loc, m);
   }, [save, target, place]);
 
   const copy = useCallback(() => {
@@ -433,10 +474,9 @@ export function App() {
   }, [readyVersion, toast]);
 
   const chooseBackup = useCallback((on: boolean) => {
-    localStorage.setItem("autoBackup", on ? "1" : "0");
-    setAutoBackup(on);
+    setSettings({ backups: on });
     setAskBackup(false);
-    if (on && doc?.path) void desktop?.backup(doc.path).then((made) => made && toast("Backup saved")).catch(() => {});
+    if (on && doc?.path) void desktop?.backup(doc.path, getSettings().keepBackups).then((made) => made && toast("Backup saved")).catch(() => {});
   }, [doc, toast]);
 
   const menus = useMemo((): MenuDef[] => {
@@ -468,6 +508,8 @@ export function App() {
               ]
             : []),
           { label: "Close", shortcut: "Ctrl+W", disabled: !has, run: closeDoc },
+          null,
+          { label: "Settings…", shortcut: "Ctrl+,", run: () => setShowSettings(true) },
           ...(desktop ? [{ label: "Exit", run: () => desktop!.quit() }] : []),
         ],
       },
@@ -570,7 +612,7 @@ export function App() {
 
   return (
     <div className="app" {...fileDrop}>
-      <TitleBar menus={menus} title={save?.fileName} subtitle={save?.game} unsaved={unsaved} />
+      <TitleBar menus={menus} title={save?.fileName} subtitle={save?.game} unsaved={unsaved} onSettings={() => setShowSettings(true)} />
       {unofficial && (
         <div className="unofficial" role="alert">
           <Icon name="alert" size={18} />
@@ -604,7 +646,7 @@ export function App() {
             <button className="btn primary lg" onClick={() => void openDialog()}><Icon name="folder" size={17} />Open save file</button>
             <span className="hint">or drop one anywhere</span>
           </div>
-          <EmuSaves onOpen={(p, emu) => void desktop!.read(p).then((f) => load(f, emu)).catch(() => toast("Couldn't open that save", true))} />
+          {settings.emuList && <EmuSaves onOpen={(p, emu) => void desktop!.read(p).then((f) => load(f, emu)).catch(() => toast("Couldn't open that save", true))} />}
           <details className="games">
             <summary><Icon name="chevronDown" size={14} />Supported games</summary>
             <dl className="platforms">
@@ -618,6 +660,7 @@ export function App() {
         <div className={"work pane-" + pane}>
           <section className="card">
             <Editor
+              checking={settings.legality}
               save={save}
               mon={mon}
               canCreate={!!target()}
@@ -724,7 +767,7 @@ export function App() {
           }} />
       )}
       {save && dialog === "check" && (
-        <CheckDialog save={save} learn={learn} onClose={() => setDialog(null)}
+        <CheckDialog save={save} learn={learn} seriousOnly={settings.seriousOnly} onClose={() => setDialog(null)}
           onJump={(loc) => {
             setDialog(null);
             setView("Boxes");
@@ -740,7 +783,13 @@ export function App() {
             setTimeout(() => setUpdate({ state: "unavailable" }), 1300);
           }} />
       )}
-      <OnceNotices notices={NOTICES} />
+      <OnceNotices key={noticeKey} notices={NOTICES} />
+      {showSettings && (
+        <SettingsDialog onClose={() => setShowSettings(false)} onNotices={() => {
+          localStorage.removeItem("noticesSeen");
+          setNoticeKey((k) => k + 1);
+        }} />
+      )}
       {askBackup && (
         <div className="scrim">
           <div className="dialog">

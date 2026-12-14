@@ -64,7 +64,13 @@ function fixMoves(save: SaveFile, m: Mon, all: Learnsets | null) {
   });
 }
 
-export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null): boolean {
+export interface LegalizeOptions {
+  shiny?: boolean;
+  ball?: boolean;
+  trainer?: boolean;
+}
+
+export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null, opts: LegalizeOptions = {}): boolean {
   if (m.bad || !save.info(m) || !check(save, m, learn).some((i) => i.severe)) return false;
   const before = sig(m);
   const d = save.data;
@@ -124,17 +130,17 @@ export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null): boole
     if (htLevel && (m.level < htLevel || m.ivs[IV_OF[k.slice(5)]] === 31)) m.x[k] = 0;
   }
 
-  fixShiny(save, m);
+  if (opts.shiny !== false) fixShiny(save, m);
   fixHidden(save, m);
   fixTera(save, m);
-  fixTrainer(save, m);
+  if (opts.trainer !== false) fixTrainer(save, m);
   fixMemories(save, m);
   fixTransfers(save, m);
   fixRng(save, m);
   fixGen5Pid(save, m);
   fixEvents(save, m);
   fixEncounter(save, m);
-  fixBalls(save, m);
+  if (opts.ball !== false) fixBalls(save, m);
   fixPokerus(save, m);
 
   save.fixup(m);

@@ -10,7 +10,7 @@ const BEAST = 26;
 const NATIONAL_PARK = 207;
 const DREAM_PLACES = [75, 30015];
 const SIMPLE = [1, 2, 3, 4, 12];
-const NAMES = ["", "Master Ball", "Ultra Ball", "Great Ball", "Poké Ball", "Safari Ball", "Net Ball", "Dive Ball", "Nest Ball",
+export const BALL_NAMES = ["", "Master Ball", "Ultra Ball", "Great Ball", "Poké Ball", "Safari Ball", "Net Ball", "Dive Ball", "Nest Ball",
   "Repeat Ball", "Timer Ball", "Luxury Ball", "Premier Ball", "Dusk Ball", "Heal Ball", "Quick Ball", "Cherish Ball", "Fast Ball",
   "Level Ball", "Lure Ball", "Heavy Ball", "Love Ball", "Friend Ball", "Moon Ball", "Sport Ball", "Dream Ball", "Beast Ball",
   "Strange Ball", "Poké (Hisui) Ball", "Great (Hisui) Ball", "Ultra (Hisui) Ball", "Feather Ball", "Wing Ball", "Jet Ball",
@@ -36,7 +36,7 @@ export interface BallIssue {
 export function ballIssues(save: SaveFile, m: Mon): BallIssue[] {
   if (m.isEgg || m.bad || !save.has("ball")) return [];
   const out: BallIssue[] = [];
-  const name = (b: number) => save.lists.balls.find(([v]) => v === b)?.[1] ?? NAMES[b] ?? `Ball #${b}`;
+  const name = (b: number) => save.lists.balls.find(([v]) => v === b)?.[1] ?? BALL_NAMES[b] ?? `Ball #${b}`;
   const game = save.lists.games.find(([v]) => v === m.originGame)?.[1] ?? "its game";
   const place = save.lists.locations.find(([v]) => v === m.metLocation)?.[1] ?? "";
   const ball = name(m.ball);
