@@ -1080,3 +1080,23 @@ describe("x/y encounters", () => {
     expect(enc(c.s, c.m)?.text).toBe("Garchomp can't be found where it was met in X");
   });
 });
+
+describe("omega ruby/alpha sapphire encounters", () => {
+  const enc = (s: SaveFile, m: Mon) => check(s, m, null).find((i) => /can't be found|only has it/.test(i.text));
+  const caught = async (species: number, origin: number, at: number, metLevel: number) => {
+    const s = await open("oras");
+    const m = make(s, species, [33], 70);
+    Object.assign(m, { originGame: origin, metLocation: at, metLevel, eggLocation: 0, fateful: false });
+    return { s, m };
+  };
+
+  it("checks hoenn tables and dexnav, with only a level floor", async () => {
+    expect(enc(...Object.values(await caught(570, 27, 204, 2)) as [SaveFile, Mon])).toBeUndefined();
+    expect(enc(...Object.values(await caught(570, 27, 204, 20)) as [SaveFile, Mon])).toBeUndefined();
+    const low = await caught(263, 27, 204, 1);
+    expect(enc(low.s, low.m)?.text).toMatch(/Route 101 only has it at level/);
+    const wrong = await caught(445, 26, 204, 5);
+    expect(enc(wrong.s, wrong.m)?.text).toBe("Garchomp can't be found at Route 101 in Alpha Sapphire");
+    expect(enc(...Object.values(await caught(483, 26, 348, 50)) as [SaveFile, Mon])).toBeUndefined();
+  });
+});

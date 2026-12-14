@@ -6,7 +6,7 @@ const out = join(dirname(fileURLToPath(import.meta.url)), "data", "gen6-encounte
 const dir = process.argv[2];
 if (!dir) throw new Error("usage: node scripts/encounters-gen6.mjs <folder with the decrypted .3ds files>");
 
-const GAMES = { "CTR-P-EKJA": 24, "CTR-P-EK2A": 25 };
+const GAMES = { "CTR-P-EKJA": 24, "CTR-P-EK2A": 25, "CTR-P-ECLA": 26, "CTR-P-ECRA": 27 };
 const SLOTS = 94;
 
 function romfs(file) {
@@ -96,6 +96,14 @@ function lz11(src) {
 }
 
 const games = {};
+const put = (t, at, f, p) => {
+  const sp = f.readUInt16LE(p) & 0x7ff;
+  const [lo, hi] = [f[p + 2], f[p + 3]];
+  if (!sp || !lo) return;
+  const slots = (t[at] ??= []);
+  if (!slots.some(([s, a, b]) => s === sp && a === lo && b === hi)) slots.push([sp, lo, hi]);
+};
+
 for (const name of readdirSync(dir).filter((n) => /\.(3ds|cci)$/i.test(n))) {
   const r = romfs(join(dir, name));
   const game = GAMES[r.code];
@@ -103,22 +111,31 @@ for (const name of readdirSync(dir).filter((n) => /\.(3ds|cci)$/i.test(n))) {
     r.close();
     continue;
   }
+  const t = (games[game] = {});
+  if (game >= 26) {
+    // oras moved every table into one bundle at the end of the zone archive
+    const zones = garc(r.get("a/0/1/3")).map(lz11);
+    const en = zones[zones.length - 1];
+    const off = (k) => en.readUInt32LE(4 + k * 4);
+    for (let z = 0; z < en.readUInt16LE(2); z++) {
+      if (off(z + 1) <= off(z)) continue;
+      const head = zones[z].readUInt32LE(4);
+      const at = zones[z].readUInt16LE(head + 28) & 0x1ff;
+      for (let p = off(z) + 14; p + 4 <= off(z + 1); p += 4) put(t, at, en, p);
+    }
+    r.close();
+    console.log(name, "->", game, Object.keys(t).length, "places");
+    continue;
+  }
   const zones = garc(r.get("a/0/1/2")).map(lz11);
   const list = zones[zones.length - 1];
-  const t = (games[game] = {});
   for (let z = 0; z < zones.length - 1; z++) {
     const f = zones[z];
     if (f.toString("latin1", 0, 2) !== "ZO") continue;
     const start = f.readUInt32LE(16);
     if (f.readUInt32LE(20) - start < 16 + SLOTS * 4) continue;
     const at = list.readUInt16LE(z * 56 + 28) & 0x1ff;
-    for (let k = 0, p = start + 16; k < SLOTS; k++, p += 4) {
-      const sp = f.readUInt16LE(p) & 0x7ff;
-      const [lo, hi] = [f[p + 2], f[p + 3]];
-      if (!sp || !lo) continue;
-      const slots = (t[at] ??= []);
-      if (!slots.some(([s, a, b]) => s === sp && a === lo && b === hi)) slots.push([sp, lo, hi]);
-    }
+    for (let k = 0, p = start + 16; k < SLOTS; k++, p += 4) put(t, at, f, p);
   }
   r.close();
   console.log(name, "->", game, Object.keys(t).length, "places");

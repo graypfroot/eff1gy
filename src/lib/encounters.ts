@@ -65,8 +65,8 @@ export function encounterIssue(save: SaveFile, m: Mon): EncounterIssue | null {
   const game = save.lists.games.find(([v]) => v === m.originGame)?.[1] ?? "its game";
   const name = save.data.species[m.species]?.n ?? "This Pokémon";
   if (!fits.length) return { text: `${name} can't be found ${later ? "where it was met" : `at ${place}`} in ${game}`, severe: true };
-  // sos chains wander a few levels off the listed range, lanakila and blush mountain both do it
-  const [under, over] = GEN_OF[m.originGame] === 7 ? [3, 5] : [0, 0];
+  // sos chains wander a few levels off the listed range, lanakila and blush mountain both do it. dexnav in oras goes way over, so oras only gets a floor
+  const [under, over] = GEN_OF[m.originGame] === 7 ? [3, 5] : m.originGame === 26 || m.originGame === 27 ? [0, 100] : [0, 0];
   if (fits.some(([, lo, hi]) => m.metLevel >= lo - under && m.metLevel <= hi + over)) return null;
   const lo = Math.min(...fits.map((f) => f[1]));
   const hi = Math.max(...fits.map((f) => f[2]));

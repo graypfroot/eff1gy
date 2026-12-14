@@ -484,7 +484,7 @@ const heartgold = repo("pokeheartgold", [
     if (!g || at === undefined || at >= 30000 || !sp) continue;
     add(g, at, sp, Number(lo), Number(hi));
   }
-  const OLDER = { black: [21, "5"], white: [20, "5"], "black-2": [23, "5"], "white-2": [22, "5"], x: [24, "6"], y: [25, "6"] };
+  const OLDER = { black: [21, "5"], white: [20, "5"], "black-2": [23, "5"], "white-2": [22, "5"], x: [24, "6"], y: [25, "6"], "alpha-sapphire": [26, "6"], "omega-ruby": [27, "6"] };
   const older = new Map(versions.map((r) => [r[0], OLDER[r[2]]]));
   const indexOf = { 5: new Map(indices.filter((r) => r[1] === "5").map((r) => [r[0], Number(r[2])])), 6: new Map(indices.filter((r) => r[1] === "6").map((r) => [r[0], Number(r[2])])) };
   for (const [, ver, area, , mon, lo, hi] of rows) {
@@ -597,6 +597,11 @@ const heartgold = repo("pokeheartgold", [
   const at = (name) => Object.keys(L6).filter((k) => L6[k] === name).map(Number);
   const fossils = ["Tyrunt", "Amaura", "Omanyte", "Kabuto", "Aerodactyl", "Lileep", "Anorith", "Cranidos", "Shieldon", "Tirtouga", "Archen"];
   for (const g of [24, 25]) for (const a of at("Ambrette Town")) for (const n of fossils) add(g, a, Dex.species.get(n).num, 20, 20);
+  // soaring covers the sky encounters and every mirage spot legendary, too much to pin down
+  for (const g of [26, 27]) {
+    for (const a of at("Soaring in the sky")) add(g, a, 0, 1, 100);
+    add(g, "*", Dex.species.get("Kecleon").num, 1, 100);
+  }
 }
 
 const prevo = {};
