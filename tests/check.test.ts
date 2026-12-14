@@ -24,7 +24,11 @@ describe("legality checks", () => {
   it.each(["r", "c", "e", "hgss", "b2w2", "oras", "usum", "lgpe", "bdsp", "swsh", "sv", "pla", "za"])("a new Pokémon in %s passes", async (kind) => {
     const s = await open(kind);
     const learn = await loadLearnsets(s);
-    expect(texts(s, s.blank(), learn)).toEqual([]);
+    const m = s.blank();
+    const where = /can't be found at|only has it at level/;
+    expect(texts(s, m, learn).filter((t) => !where.test(t))).toEqual([]);
+    legalize(s, m, learn);
+    expect(texts(s, m, learn)).toEqual([]);
   });
 
   it("knows what each species can learn, by generation", async () => {

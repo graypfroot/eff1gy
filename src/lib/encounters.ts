@@ -5,13 +5,21 @@ type Slot = [number, number, number];
 type Table = Record<string, Slot[]>;
 const DATA = raw as unknown as { prevo: Record<string, number>; games: Record<string, Table> };
 
-const GEN3 = [1, 2, 3, 4, 5];
 const PAL_PARK = 55;
 const POKEWALKER = 233;
+const POKE_TRANSFER = 30001;
+const GEN_OF: Record<number, number> = {
+  1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 7: 4, 8: 4, 10: 4, 11: 4, 12: 4,
+  20: 5, 21: 5, 22: 5, 23: 5, 24: 6, 25: 6, 26: 6, 27: 6, 30: 7, 31: 7, 32: 7, 33: 7,
+};
 const ORDER: Record<number, number[]> = {
   1: [1, 2, 3, 4, 5], 2: [2, 1, 3, 4, 5], 3: [3, 2, 1, 4, 5], 4: [4, 5, 3, 2, 1], 5: [5, 4, 3, 2, 1],
   7: [7, 8, 12, 10, 11], 8: [8, 7, 12, 10, 11], 10: [10, 11, 12, 7, 8], 11: [11, 10, 12, 7, 8], 12: [12, 10, 11, 7, 8],
+  20: [20, 21, 22, 23], 21: [21, 20, 23, 22], 22: [22, 23, 20, 21], 23: [23, 22, 21, 20],
+  24: [24, 25, 26, 27], 25: [25, 24, 27, 26], 26: [26, 27, 24, 25], 27: [27, 26, 25, 24],
+  30: [30, 31, 32, 33], 31: [31, 30, 33, 32], 32: [32, 33, 30, 31], 33: [33, 32, 31, 30],
 };
+const FIRST: Record<number, number> = { 3: 3, 4: 12, 5: 21, 6: 24, 7: 30 };
 
 function family(species: number) {
   const out = [species];
@@ -20,12 +28,12 @@ function family(species: number) {
 }
 
 function checked(save: SaveFile, m: Mon) {
-  if (m.isEgg || m.bad || m.fateful) return null;
+  if (m.isEgg || m.bad || m.fateful || GEN_OF[m.originGame] !== save.gen) return null;
   const table = DATA.games[m.originGame];
   if (!table) return null;
-  if (save.gen === 3 && GEN3.includes(m.originGame)) return m.metLevel > 0 && m.metLocation < 253 ? table : null;
-  if (save.gen === 4 && !GEN3.includes(m.originGame)) return m.eggLocation === 0 && m.metLocation < 2000 && m.metLocation !== POKEWALKER ? table : null;
-  return null;
+  if (save.gen === 3) return m.metLevel > 0 && m.metLocation < 253 ? table : null;
+  if (save.gen === 4) return m.eggLocation === 0 && m.metLocation < 2000 && m.metLocation !== POKEWALKER ? table : null;
+  return m.eggLocation === 0 && m.metLocation < 30000 && table[m.metLocation] ? table : null;
 }
 
 function slots(table: Table, at: number | string, m: Mon) {
@@ -63,30 +71,45 @@ function options(table: Table, m: Mon, prefer: number | null) {
   return out;
 }
 
-export function placeEncounter(save: SaveFile, m: Mon) {
-  const games = ORDER[m.originGame];
-  if (!games || (save.gen === 3) !== GEN3.includes(m.originGame) || save.gen > 4) return;
+function tryGames(games: number[], m: Mon, keepPlace: boolean) {
   for (const game of games) {
     const table = DATA.games[game];
     if (!table) continue;
-    const found = options(table, m, game === m.originGame ? m.metLocation : null);
+    const found = options(table, m, keepPlace && game === m.originGame ? m.metLocation : null);
     if (!found.length) continue;
     const off = ([, a, b]: Slot) => (m.metLevel < a ? a - m.metLevel : m.metLevel > b ? m.metLevel - b : 0);
     const [at, lo, hi] = found.reduce((best, o) => (off(o) < off(best) ? o : best));
     m.originGame = game;
     m.metLocation = at;
     m.metLevel = Math.max(lo, Math.min(hi, m.metLevel, m.level));
-    return;
-  }
-  if (save.gen !== 4) return;
-  for (const game of ORDER[3]) {
-    if (!options(DATA.games[game], m, null).length) continue;
-    m.originGame = game;
-    m.metLocation = PAL_PARK;
-    m.metLevel = m.level;
     m.eggLocation = 0;
+    return true;
+  }
+  return false;
+}
+
+function transfer(games: number[], m: Mon, at: number) {
+  const game = games.find((g) => DATA.games[g] && options(DATA.games[g], m, null).length);
+  if (game === undefined) return false;
+  m.originGame = game;
+  m.metLocation = at;
+  m.metLevel = m.level;
+  m.eggLocation = 0;
+  return true;
+}
+
+export function placeEncounter(save: SaveFile, m: Mon, ownGameOnly = false) {
+  const gen = save.gen;
+  if (gen < 3 || gen > 7) return;
+  if (ownGameOnly) {
+    if (GEN_OF[m.originGame] === gen) tryGames([m.originGame], m, true);
     return;
   }
+  const own = GEN_OF[m.originGame] === gen ? m.originGame : FIRST[gen];
+  if (tryGames(ORDER[own], m, true)) return;
+  for (let g = gen - 1; g >= 5; g--) if (tryGames(ORDER[FIRST[g]], m, false)) return;
+  if (gen === 4) transfer(ORDER[3], m, PAL_PARK);
+  else if (gen >= 5 && !transfer(ORDER[12], m, POKE_TRANSFER)) transfer(ORDER[3], m, POKE_TRANSFER);
 }
 
 export function fixEncounter(save: SaveFile, m: Mon) {

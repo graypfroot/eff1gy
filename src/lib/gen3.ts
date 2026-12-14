@@ -521,7 +521,7 @@ export class SaveGen3 extends SaveFile {
     m.pid = fresh.pid;
     m.ivs = fresh.ivs;
     this.setMove(m, 0, 33);
-    placeEncounter(this, m);
+    placeEncounter(this, m, true);
     return m;
   }
 

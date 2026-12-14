@@ -6,6 +6,7 @@ import { BOX_SIZE, decrypt67, emptySlot, encrypt67, PARTY_SIZE } from "./crypto"
 import { SIGNATURE_SIZE, signTable, verifyTable } from "./memecrypto";
 import { decodeMon, encodePlain, extraFields, HYPER_KEYS, isShiny67, MARK_KEYS, markingWord, packMon, statsOf, type Codec } from "./pkm";
 import { readText, sanitizeText, writeText } from "./text";
+import { placeEncounter } from "../encounters";
 
 const PER_BOX = 30;
 const BOX_NAME_BYTES = 0x22;
@@ -371,6 +372,7 @@ export class Save3DS extends SaveFile {
     m.x.consoleRegion = this.file[st + console];
     this.setAbility(m, 1);
     this.setMove(m, 0, 33);
+    placeEncounter(this, m, true);
     return m;
   }
 
