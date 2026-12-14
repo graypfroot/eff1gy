@@ -14,6 +14,7 @@ const PATHS: Record<string, string> = {
   user: "M12 4a4 4 0 100 8 4 4 0 000-8zM4 20c1.5-4 5-5 8-5s6.5 1 8 5",
   bag: "M6 8h12l1 12H5zM9 8V6a3 3 0 016 0v2",
   sparkle: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z",
+  wand: "M4 20L14.5 9.5M13 8l3 3M17 3v3M15.5 4.5h3M20 8v2M19 9h2M10 4v2M9 5h2",
 };
 
 const FILLED = new Set(["sparkle"]);

@@ -49,9 +49,10 @@ interface Props {
   onPaste: () => void;
   onCopy: () => void;
   onDelete: () => void;
+  onMakeLegal: () => void;
 }
 
-export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, onChange, onCreate, onPaste, onCopy, onDelete }: Props) {
+export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, onChange, onCreate, onPaste, onCopy, onDelete, onMakeLegal }: Props) {
   const [tab, setTab] = useState<Tab>("Main");
   const d = save.data;
   const lists = useLists(d);
@@ -128,6 +129,9 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, onCh
           {issues.map((i) => (
             <div key={i.text} className={i.severe ? "sev" : ""}><Icon name="alert" size={14} />{i.text}</div>
           ))}
+          {issues.some((i) => i.severe) && (
+            <button className="btn sm make-legal" onClick={onMakeLegal}><Icon name="wand" size={13} />Make legal</button>
+          )}
         </div>
       )}
       <Tabs tabs={[...TABS]} value={tab} onChange={setTab} />

@@ -409,6 +409,8 @@ export function App() {
           { label: "Paste", shortcut: "Ctrl+V", disabled: !clip, run: paste },
           ...(pkm ? [null, { label: "Export…", disabled: m.bad, run: () => void exportMon() }] : []),
           null,
+          { label: "Make Legal", disabled: m.bad, run: () => makeLegal([[m, ctx.loc]]) },
+          null,
           { label: "Delete", shortcut: "Delete", disabled: !save.canClear(ctx.loc), run: remove },
         ]
       : [
@@ -416,7 +418,7 @@ export function App() {
           { label: "Paste", shortcut: "Ctrl+V", disabled: !clip, run: paste },
           ...(pkm ? [null, { label: "Import…", run: () => void importMon() }] : []),
         ];
-  }, [save, ctx, clip, copy, paste, exportMon, remove, create, importMon]);
+  }, [save, ctx, clip, copy, paste, exportMon, remove, create, importMon, makeLegal]);
 
   const fileDrop = {
     onDragOver: (e: React.DragEvent) => {
@@ -479,6 +481,7 @@ export function App() {
               onPaste={paste}
               onCopy={copy}
               onDelete={remove}
+              onMakeLegal={() => mon && sel && makeLegal([[mon, sel]])}
             />
           </section>
           <section className="card">
