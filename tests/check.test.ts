@@ -607,3 +607,52 @@ describe("transfers", () => {
     expect(m.ec).toBe(m.pid);
   });
 });
+
+describe("shiny locks", () => {
+  const locked = (s: SaveFile, m: Mon) => check(s, m, null).find((i) => /can't be shiny|never shiny/.test(i.text));
+  const shiny = async (kind: string, species: number, origin: number, at: number, level: number) => {
+    const s = await open(kind);
+    const m = make(s, species, [33], Math.max(level, 50));
+    m.originGame = origin;
+    m.metLocation = at;
+    m.metLevel = level;
+    m.eggLocation = 0;
+    m.fateful = false;
+    s.setShiny(m, true);
+    return { s, m };
+  };
+
+  it("flags a shiny Delta Episode Rayquaza and Make Legal un-shinies it", async () => {
+    const { s, m } = await shiny("oras", 384, 27, 316, 70);
+    expect(locked(s, m)?.text).toBe("Rayquaza from this encounter in Omega Ruby can't be shiny");
+    expect(legalize(s, m, null)).toBe(true);
+    expect(s.isShiny(m)).toBe(false);
+    expect(locked(s, m)).toBeUndefined();
+  });
+
+  it("only locks the exact encounter", async () => {
+    const other = await shiny("oras", 384, 27, 316, 50);
+    expect(locked(other.s, other.m)).toBeUndefined();
+    const event = await shiny("oras", 384, 27, 316, 70);
+    event.m.fateful = true;
+    expect(locked(event.s, event.m)).toBeUndefined();
+  });
+
+  it("locks Galarian birds but not Kanto ones from Dynamax Adventures", async () => {
+    const galar = await shiny("swsh", 144, 44, 6, 70);
+    galar.m.form = 1;
+    expect(locked(galar.s, galar.m)).toBeTruthy();
+    galar.m.form = 0;
+    expect(locked(galar.s, galar.m)).toBeUndefined();
+  });
+
+  it("follows the lock through evolution", async () => {
+    const { s, m } = await shiny("swsh", 892, 44, 6, 10);
+    expect(locked(s, m)?.text).toMatch(/Urshifu from this encounter/);
+  });
+
+  it("knows Dream Radar Pokémon are never shiny", async () => {
+    const { s, m } = await shiny("b2w2", 249, 23, 30015, 5);
+    expect(locked(s, m)?.text).toBe("Pokémon from the Dream Radar are never shiny");
+  });
+});

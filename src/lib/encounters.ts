@@ -23,7 +23,7 @@ const FIRST: Record<number, number> = { 3: 3, 4: 12, 5: 21, 6: 24, 7: 30 };
 // pikachu in emerald only lives in the safari zone and that broke like 3 tests
 const SAFARI_SPOTS: Record<number, number[]> = { 3: [57, 136], 4: [52, 202] };
 
-function family(species: number) {
+export function family(species: number) {
   const out = [species];
   for (let s = DATA.prevo[species]; s; s = DATA.prevo[s]) out.push(s);
   return out;

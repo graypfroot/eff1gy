@@ -9,6 +9,7 @@ import { fixEvents } from "./events";
 import { fixEncounter } from "./encounters";
 import { fixBalls } from "./balls";
 import { fixTransfers } from "./transfers";
+import { fixShiny } from "./shiny";
 import { rand32 } from "./bytes";
 
 const sig = (m: Mon) =>
@@ -115,6 +116,7 @@ export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null): boole
     if (htLevel && (m.level < htLevel || m.ivs[IV_OF[k.slice(5)]] === 31)) m.x[k] = 0;
   }
 
+  fixShiny(save, m);
   fixTransfers(save, m);
   fixRng(save, m);
   fixEvents(save, m);
