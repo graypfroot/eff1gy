@@ -41,6 +41,9 @@ jobs:
         run: npm test
       - run: npm version "$VERSION" --no-git-tag-version
       - run: npm run build
+      - run: node scripts/sign-build.mjs
+        env:
+          EFF1GY_SIGN_KEY: ${{ secrets.EFF1GY_SIGN_KEY }}
       - run: npx electron-builder ${{ matrix.target }} --publish never --config electron-builder.config.cjs 2>&1 | tee build.log
       - uses: actions/upload-artifact@v5
         with:
@@ -59,12 +62,19 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@v5
         with:
           path: out
           merge-multiple: true
-      - run: ls -la out
+      - run: cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: out/*
       - run: gh release create "v$VERSION" out/* --title "v$VERSION" --notes ""
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -301,6 +301,11 @@ button.check { border: 0; background: none; padding: 0; }
 .disclaimer.free { border-color: rgba(242, 190, 60, 0.6); background: rgba(242, 190, 60, 0.12); }
 .disclaimer.free svg { color: #f2be3c; }
 .disclaimer.free b { color: #ffd36b; }
+.unofficial { flex: none; display: flex; align-items: center; gap: 10px; padding: 9px 14px; background: rgba(242, 85, 90, 0.18); border-bottom: 1.5px solid rgba(242, 85, 90, 0.7); font-size: 13px; color: var(--text); }
+.unofficial svg { flex: none; color: var(--bad); }
+.unofficial span { flex: 1; min-width: 0; }
+.unofficial b { color: #ff8a8e; }
+.unofficial .btn { flex: none; }
 .error-line { color: var(--bad); }
 
 .sprite { display: grid; place-items: center; flex: none; }

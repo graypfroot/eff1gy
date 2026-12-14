@@ -22,6 +22,7 @@ export interface Desktop {
   backup(path: string): Promise<boolean>;
   pathFor(file: File): string;
   info(): Promise<{ version: string; platform: string; packaged: boolean }>;
+  official?(): Promise<boolean>;
   openBackups(): Promise<string>;
   checkUpdates(): Promise<UpdateStatus>;
   updateState(): Promise<UpdateStatus>;

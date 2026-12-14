@@ -67,6 +67,16 @@ Open [graypfroot.github.io/eff1gy](https://graypfroot.github.io/eff1gy/) in Chro
 
 You can add it to your home screen and it works offline after the first time.
 
+## Is my copy real?
+
+Eff1gy only comes from this repo. Official builds get signed when they're built here, and the app checks that signature every time it opens. If someone changed or rebuilt your copy, a red bar at the top tells you. On Windows and Mac a changed copy usually won't open at all.
+
+Every release also comes with a `SHA256SUMS.txt` and a signed record of the build. With the [GitHub CLI](https://cli.github.com) you can check a download yourself:
+
+```
+gh attestation verify Eff1gy-Setup.exe --repo graypfroot/eff1gy
+```
+
 ## What it does
 
 - edit party and boxes (species, moves, stats, IVs/EVs, shiny, nature, ability, held item, met info...)

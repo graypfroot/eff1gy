@@ -18,6 +18,9 @@ import { Seg } from "./components/controls";
 export const DISCLAIMER =
   "Eff1gy does not approve of cheating in competitive games. Do not use genned pokemon in competitive play.";
 
+const OFFICIAL_HOSTS = ["graypfroot.github.io", "localhost", "127.0.0.1"];
+const OFFICIAL_URL = "https://github.com/graypfroot/eff1gy";
+
 export const FREE = "If someone sold you Eff1gy, you got scammed. The only real download is github.com/graypfroot/eff1gy.";
 
 type View = "Boxes" | "Trainer" | "Bag";
@@ -51,6 +54,7 @@ export function App() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [update, setUpdate] = useState<UpdateStatus | null>(null);
   const [version, setVersion] = useState("");
+  const [unofficial, setUnofficial] = useState(false);
   const [fileOver, setFileOver] = useState(false);
   const [clip, setClip] = useState<{ mon: Mon; from: SaveFile } | null>(null);
   const [learn, setLearn] = useState<Learnsets | null>(null);
@@ -288,6 +292,11 @@ export function App() {
   useEffect(() => desktop?.setDirty(unsaved), [unsaved]);
 
   useEffect(() => {
+    if (desktop) void desktop.official?.().then((ok) => setUnofficial(!ok));
+    else if (import.meta.env.PROD && !OFFICIAL_HOSTS.includes(location.hostname)) setUnofficial(true);
+  }, []);
+
+  useEffect(() => {
     if (!desktop) {
       const warn = (e: BeforeUnloadEvent) => dirty.current && e.preventDefault();
       window.addEventListener("beforeunload", warn);
@@ -458,6 +467,13 @@ export function App() {
   return (
     <div className="app" {...fileDrop}>
       <TitleBar menus={menus} title={save?.fileName} subtitle={save?.game} unsaved={unsaved} />
+      {unofficial && (
+        <div className="unofficial" role="alert">
+          <Icon name="alert" size={18} />
+          <span><b>This isn't the official Eff1gy.</b> Someone changed or rebuilt this copy, so it might not be safe. The real one is free at github.com/graypfroot/eff1gy.</span>
+          <button className="btn sm" onClick={() => window.open(OFFICIAL_URL, "_blank")}>Get the official version</button>
+        </div>
+      )}
 
       {!save ? (
         <div className="welcome">

@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain, shell, nativeTheme, Menu } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs/promises");
+const { official } = require("./official.cjs");
 
 const DEV = process.argv.includes("--dev");
 const DEV_URL = "http://localhost:5188";
@@ -172,6 +173,8 @@ ipcMain.handle("file:pick", async (_e, exts) => {
   return r.canceled || !r.filePaths[0] ? null : readSave(r.filePaths[0]);
 });
 ipcMain.handle("app:info", () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }));
+let stamp = null;
+ipcMain.handle("app:official", () => (stamp ??= app.isPackaged ? official(path.join(__dirname, ".."), app.getVersion()) : Promise.resolve(true)));
 ipcMain.handle("backups:open", async () => {
   await fs.mkdir(backupDir(), { recursive: true });
   return shell.openPath(backupDir());

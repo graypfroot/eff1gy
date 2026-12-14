@@ -1,6 +1,13 @@
 const config = {
   "appId": "app.eff1gy",
   "productName": "Eff1gy",
+  "electronFuses": {
+    "runAsNode": false,
+    "enableNodeOptionsEnvironmentVariable": false,
+    "enableNodeCliInspectArguments": false,
+    "enableEmbeddedAsarIntegrityValidation": true,
+    "onlyLoadAppFromAsar": true
+  },
   "directories": {
     "output": "release",
     "buildResources": "build"

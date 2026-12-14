@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld("desktop", {
   backup: (file) => ipcRenderer.invoke("file:backup", file),
   pathFor: (file) => webUtils.getPathForFile(file),
   info: () => ipcRenderer.invoke("app:info"),
+  official: () => ipcRenderer.invoke("app:official"),
   openBackups: () => ipcRenderer.invoke("backups:open"),
   checkUpdates: () => ipcRenderer.invoke("update:check"),
   updateState: () => ipcRenderer.invoke("update:state"),
