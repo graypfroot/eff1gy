@@ -881,3 +881,17 @@ describe("trainer", () => {
     expect(has()).toBeUndefined();
   });
 });
+
+describe("memories", () => {
+  it("clears a handler memory on a Pokémon nobody else has handled", async () => {
+    const s = await open("oras");
+    const m = s.blank();
+    m.x.htMemory = 4;
+    m.x.htIntensity = 3;
+    const has = () => check(s, m, null).find((i) => /handler it never had/.test(i.text));
+    expect(has()?.severe).toBe(true);
+    legalize(s, m, null);
+    expect([m.x.htMemory, m.x.htIntensity]).toEqual([0, 0]);
+    expect(has()).toBeUndefined();
+  });
+});

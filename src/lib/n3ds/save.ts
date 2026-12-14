@@ -4,7 +4,7 @@ import { crc16ccitt } from "../hash";
 import { newMon, SaveFile, type Box, type Feature, type Gender, type Mon, type Option, type Pocket, type Trainer } from "../model";
 import { BOX_SIZE, decrypt67, emptySlot, encrypt67, PARTY_SIZE } from "./crypto";
 import { SIGNATURE_SIZE, signTable, verifyTable } from "./memecrypto";
-import { decodeMon, encodePlain, extraFields, HYPER_KEYS, isShiny67, MARK_KEYS, markingWord, packMon, statsOf, type Codec } from "./pkm";
+import { MEMORY_KEYS, decodeMon, encodePlain, extraFields, HYPER_KEYS, isShiny67, MARK_KEYS, markingWord, packMon, statsOf, type Codec } from "./pkm";
 import { readText, sanitizeText, writeText } from "./text";
 import { placeEncounter } from "../encounters";
 
@@ -334,6 +334,7 @@ export class Save3DS extends SaveFile {
   private defaults(): Record<string, number> {
     const x: Record<string, number> = {};
     for (const field of this.extraFields) if (field.kind !== "text") x[field.key] = 0;
+    for (const key of MEMORY_KEYS) x[key] = 0;
     return x;
   }
 

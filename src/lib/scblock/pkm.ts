@@ -448,13 +448,24 @@ export const PK8: PkLayout = {
   read(d, m) {
     m.x.dynamax = d[0x90];
     m.x.gmax = bit(d, 0x16, 4);
+    for (const [key, ofs] of MEMORY8) m.x[key] = d[ofs];
+    m.x.htTextVar = d[0xcc] | (d[0xcd] << 8);
+    m.x.otTextVar = d[0x116] | (d[0x117] << 8);
   },
   write(d, m) {
     d[0x90] = m.x.dynamax ?? 0;
     setBit(d, 0x16, 4, m.x.gmax);
+    for (const [key, ofs] of MEMORY8) d[ofs] = m.x[key] ?? d[ofs];
+    for (const [key, ofs] of [["htTextVar", 0xcc], ["otTextVar", 0x116]] as [string, number][]) {
+      if (m.x[key] === undefined) continue;
+      d[ofs] = m.x[key] & 0xff;
+      d[ofs + 1] = m.x[key] >> 8;
+    }
   },
   init(m) {
     m.x.dynamax = m.x.gmax = 0;
+    for (const [key] of MEMORY8) m.x[key] = 0;
+    m.x.htTextVar = m.x.otTextVar = 0;
   },
   stats: statsMain,
 };
@@ -498,6 +509,10 @@ export const PA8: PkLayout = {
   },
   stats: statsLA,
 };
+
+const MEMORY8: [string, number][] = [
+  ["htIntensity", 0xc9], ["htMemory", 0xca], ["htFeeling", 0xcb], ["otIntensity", 0x113], ["otMemory", 0x114], ["otFeeling", 0x118],
+];
 
 export const TYPE_NAMES = ["Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel",
   "Fire", "Water", "Grass", "Electric", "Psychic", "Ice", "Dragon", "Dark", "Fairy"];

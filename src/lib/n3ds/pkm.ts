@@ -20,7 +20,10 @@ const BYTE_FIELDS: [key: string, offset: number][] = [
   ["htGender", 0x92], ["handler", 0x93], ["htFriendship", 0xa2], ["htAffection", 0xa3], ["otAffection", 0xcb],
   ["country", 0xe0], ["region", 0xe1], ["consoleRegion", 0xe2],
   ["cool", 0x24], ["beauty", 0x25], ["cute", 0x26], ["smart", 0x27], ["tough", 0x28], ["sheen", 0x29],
+  ["htIntensity", 0xa4], ["htMemory", 0xa5], ["htFeeling", 0xa6], ["otIntensity", 0xcc], ["otMemory", 0xcd], ["otFeeling", 0xd0],
 ];
+
+export const MEMORY_KEYS = ["htIntensity", "htMemory", "htFeeling", "htTextVar", "otIntensity", "otMemory", "otFeeling", "otTextVar"];
 
 const HYPER = ["hyperHP", "hyperAtk", "hyperDef", "hyperSpA", "hyperSpD", "hyperSpe"];
 const HYPER_BY_STAT = [0, 1, 2, 5, 3, 4];
@@ -130,6 +133,8 @@ export function decodeMon(c: Codec, bytes: Uint8Array, party: boolean): Mon | nu
   m.originGame = p[0xdf];
   m.language = p[0xe3];
   for (const [key, ofs] of BYTE_FIELDS) m.x[key] = p[ofs];
+  m.x.htTextVar = p[0xa8] | (p[0xa9] << 8);
+  m.x.otTextVar = p[0xce] | (p[0xcf] << 8);
 
   if (c.gen === 6) {
     m.markings = p[0x2a];
@@ -197,6 +202,11 @@ export function encodePlain(c: Codec, m: Mon): Uint8Array {
   p[0xdf] = m.originGame;
   p[0xe3] = m.language;
   for (const [key, ofs] of BYTE_FIELDS) p[ofs] = m.x[key] ?? p[ofs];
+  for (const [key, ofs] of [["htTextVar", 0xa8], ["otTextVar", 0xce]] as [string, number][]) {
+    if (m.x[key] === undefined) continue;
+    p[ofs] = m.x[key] & 0xff;
+    p[ofs + 1] = m.x[key] >> 8;
+  }
 
   if (c.gen === 6) {
     p[0x2a] = m.markings;
