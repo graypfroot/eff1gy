@@ -65,7 +65,7 @@ function maps(dir) {
 
 const games = {};
 const add = (game, sec, sp, lo, hi) => {
-  if (!sp || lo < 1 || lo > 100) return;
+  if (sp === undefined || sp === null || sp < 0 || (!sp && lo !== 1) || lo < 1 || lo > 100 || sec < 0) return;
   const t = (games[game] ??= {});
   const list = (t[sec] ??= []);
   if (!list.some(([s, a, b]) => s === sp && a === lo && b === hi)) list.push([sp, lo, hi]);
@@ -240,6 +240,69 @@ const platinum = repo("pokeplatinum", [
   if (coronet !== undefined) add(PT, coronet, 349, 10, 20);
   for (const sp of [481, 488]) add(PT, "*", sp, 50, 50);
   for (const sp of [144, 145, 146]) add(PT, "*", sp, 60, 60);
+
+  const diamond = repo("pokediamond", [
+    "/files/fielddata/encountdata/d_enc_data/*.bin", "/files/fielddata/encountdata/p_enc_data/*.bin",
+    "/arm9/src/map_header.c", "/include/constants/map_sections.h",
+  ]);
+  const english = JSON.parse(readFileSync(join(platinum, "res/text/location_names.json"), "utf8")).messages.map((m) => m.en_US);
+  const named = (n) => english.indexOf(n);
+  const dpSecs = new Map([...readFileSync(join(diamond, "include/constants/map_sections.h"), "utf8").matchAll(/#define\s+(MAPSEC_\w+)\s+(\d+)/g)].map((x) => [x[1], Number(x[2])]));
+  const decode = (file) => {
+    const b = readFileSync(file);
+    const dv = new DataView(b.buffer, b.byteOffset, b.length);
+    const i32 = (o) => dv.getInt32(o, true);
+    const land = [];
+    for (let k = 0; k < 12; k++) land.push([dv.getInt8(4 + k * 8), i32(8 + k * 8)]);
+    let o = 100;
+    const ints = (n) => Array.from({ length: n }, () => { const v = i32(o); o += 4; return v; });
+    const swarm = ints(2), day = ints(2), night = ints(2), radar = ints(4);
+    ints(6);
+    const dual = ints(10);
+    const water = () => { o += 4; return Array.from({ length: 5 }, () => { const r = [dv.getInt8(o + 1), dv.getInt8(o), i32(o + 4)]; o += 8; return r; }); };
+    const surf = water();
+    water();
+    return { land, swarm, day, night, radar, dual, water: [...surf, ...water(), ...water(), ...water()] };
+  };
+  const headerSrc = readFileSync(join(diamond, "arm9/src/map_header.c"), "utf8");
+  for (const m of headerSrc.matchAll(/ENCDATA\(NARC_d_enc_data_narc_(\d+)_bin,\s*NARC_p_enc_data_narc_(\d+)_bin\),[^,]*,\s*(MAPSEC_\w+)/g)) {
+    const sec = dpSecs.get(m[3]);
+    if (sec === undefined) continue;
+    for (const [game, folder, num] of [[10, "d_enc_data", m[1]], [11, "p_enc_data", m[2]]]) {
+      const e = decode(join(diamond, "files/fielddata/encountdata", folder, `narc_${num}.bin`));
+      e.land.forEach(([level, sp], i) => {
+        const extra = [];
+        if (i < 2) extra.push(e.swarm[i]);
+        if (i === 2 || i === 3) extra.push(e.day[i - 2], e.night[i - 2]);
+        if (i === 4 || i === 5) extra.push(e.radar[i - 4]);
+        if (i === 10 || i === 11) extra.push(e.radar[i - 8]);
+        if (i === 8 || i === 9) for (let g = 0; g < 5; g++) extra.push(e.dual[g * 2 + i - 8]);
+        for (const x of [sp, ...extra]) if (x > 0 && level > 0) add(game, sec, x, level, level);
+      });
+      for (const [lo, hi, sp] of e.water) if (sp > 0 && lo > 0) add(game, sec, sp, lo, hi);
+    }
+  }
+  const ptAt = (sp, lv) => Object.entries(games[PT]).filter(([k, v]) => k !== "*" && v.some(([x, a, b]) => x === sp && a === lv && b === lv)).map(([k]) => Number(k));
+  const DP_STATIC = [
+    [483, 70, 47, [10]], [484, 70, 47, [11]], [480, 50, 50], [482, 50, 50], [485, 50, 50], [486, 1, 70],
+    [491, 50, 40], [492, 30, 30], [493, 80, 80], [479, 20, 15], [442, 25, 25], [425, 15, 22], [133, 20, 5],
+    [138, 20, 20], [140, 20, 20], [142, 20, 20], [345, 20, 20], [347, 20, 20], [408, 20, 20], [410, 20, 20],
+  ];
+  for (const [sp, ptLv, lv, only] of DP_STATIC) {
+    const where = ptAt(sp, ptLv);
+    if (!where.length) console.log("no platinum spot for", sp);
+    for (const game of only ?? [10, 11]) for (const sec of where) add(game, sec, sp, lv, lv);
+  }
+  for (const game of [10, 11]) {
+    add(game, named("Turnback Cave"), 487, 70, 70);
+    for (const sp of [387, 390, 393]) add(game, named("Lake Verity"), sp, 5, 5);
+    for (const sec of new Set(Object.entries(games[PT]).filter(([, v]) => v.some(([x, a, b]) => x === 446 && a === 5 && b === 15)).map(([k]) => Number(k)))) {
+      for (const sp of [...honeyMons.map(species), 266, 268]) add(game, sec, sp, 5, 15);
+    }
+    if (coronet !== undefined) add(game, coronet, 349, 10, 20);
+    for (const sp of [481, 488]) add(game, "*", sp, 50, 50);
+    for (const n of ["Great Marsh", "Trophy Garden"]) add(game, named(n), 0, 1, 100);
+  }
 }
 
 const heartgold = repo("pokeheartgold", [

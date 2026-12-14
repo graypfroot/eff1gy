@@ -480,3 +480,29 @@ describe("heartgold/soulsilver encounters", () => {
     expect(enc()).toBeUndefined();
   });
 });
+
+describe("diamond/pearl encounters", () => {
+  const caught = async (species: number, game: number, at: number, metLevel: number, level = 30) => {
+    const s = await open("dp");
+    const m = make(s, species, [33], level);
+    m.originGame = game;
+    m.metLocation = at;
+    m.metLevel = metLevel;
+    m.eggLocation = 0;
+    m.fateful = false;
+    return { s, m, enc: () => check(s, m, null).find((i) => /can't be found|only has it/.test(i.text)) };
+  };
+
+  it("knows the starters come from Lake Verity", async () => {
+    expect((await caught(387, 10, 76, 5)).enc()).toBeUndefined();
+    expect((await caught(387, 10, 16, 5)).enc()?.severe).toBe(true);
+  });
+
+  it("knows version exclusives and moves them to the right game", async () => {
+    const { s, m, enc } = await caught(431, 10, 33, 30);
+    expect(enc()?.text).toBe("Glameow can't be found at Route 218 in Diamond");
+    expect(legalize(s, m, null)).toBe(true);
+    expect([m.originGame, m.metLocation, m.metLevel]).toEqual([11, 33, 30]);
+    expect(enc()).toBeUndefined();
+  });
+});

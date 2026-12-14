@@ -10,7 +10,7 @@ const PAL_PARK = 55;
 const POKEWALKER = 233;
 const ORDER: Record<number, number[]> = {
   1: [1, 2, 3, 4, 5], 2: [2, 1, 3, 4, 5], 3: [3, 2, 1, 4, 5], 4: [4, 5, 3, 2, 1], 5: [5, 4, 3, 2, 1],
-  7: [7, 8, 12], 8: [8, 7, 12], 12: [12, 7, 8],
+  7: [7, 8, 12, 10, 11], 8: [8, 7, 12, 10, 11], 10: [10, 11, 12, 7, 8], 11: [11, 10, 12, 7, 8], 12: [12, 10, 11, 7, 8],
 };
 
 function family(species: number) {
@@ -30,7 +30,7 @@ function checked(save: SaveFile, m: Mon) {
 
 function slots(table: Table, at: number | string, m: Mon) {
   const fam = family(m.species);
-  return [...(table[at] ?? []), ...(table["*"] ?? [])].filter(([sp]) => fam.includes(sp));
+  return [...(table[at] ?? []), ...(table["*"] ?? [])].filter(([sp]) => sp === 0 || fam.includes(sp));
 }
 
 export interface EncounterIssue {
@@ -54,11 +54,11 @@ export function encounterIssue(save: SaveFile, m: Mon): EncounterIssue | null {
 
 function options(table: Table, m: Mon, prefer: number | null) {
   const out: Slot[] = [];
-  if (prefer !== null) for (const [, lo, hi] of slots(table, prefer, m)) if (lo <= m.level) out.push([prefer, lo, hi]);
+  if (prefer !== null) for (const [sp, lo, hi] of slots(table, prefer, m)) if (sp && lo <= m.level) out.push([prefer, lo, hi]);
   if (out.length) return out;
   for (const at of Object.keys(table)) {
     if (at === "*") continue;
-    for (const [, lo, hi] of slots({ [at]: table[at] }, at, m)) if (lo <= m.level) out.push([Number(at), lo, hi]);
+    for (const [sp, lo, hi] of slots({ [at]: table[at] }, at, m)) if (sp && lo <= m.level) out.push([Number(at), lo, hi]);
   }
   return out;
 }
