@@ -37,5 +37,6 @@
   },
   "description": "Pokémon save editor",
   "author": "Eff1gy",
+  "license": "GPL-3.0-only",
   "main": "electron/main.cjs"
 }

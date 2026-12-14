@@ -88,6 +88,10 @@ npm run app:dev
 
 Every push to main makes a new release (windows, mac, linux) and the app updates itself next time you open it.
 
+## License
+
+GPLv3, see [LICENSE](LICENSE).
+
 ## Credits
 
 Data from [PokeAPI](https://pokeapi.co) and [Pokemon Showdown](https://github.com/smogon/pokemon-showdown), sprites from [PokeAPI/sprites](https://github.com/PokeAPI/sprites). Save format research owes a lot to [PKHeX](https://github.com/kwsch/PKHeX).
