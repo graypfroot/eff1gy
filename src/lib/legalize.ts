@@ -1,0 +1,113 @@
+import {
+  check, hyperKeys, hyperLevel, IV_OF, movesAnyLevel, realDate, SKETCH, sourceGens, wantAbility, wantGender, type Learnsets,
+} from "./check";
+import { expForLevel, maxPP } from "./data";
+import type { Mon, SaveFile } from "./model";
+
+const sig = (m: Mon) =>
+  JSON.stringify([
+    m.form, m.level, m.exp, m.moves, m.pp, m.ppUps, m.ivs, m.evs, m.ability, m.abilityNum, m.genderId, m.otName, m.nickname,
+    m.metLevel, m.item, m.ball, m.originGame, m.metDate, m.eggDate, m.x,
+  ]);
+
+function today() {
+  const d = new Date();
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+}
+
+function fixMoves(save: SaveFile, m: Mon, learn: Learnsets | null) {
+  const d = save.data;
+  const gens = sourceGens(save, m);
+  const anyLevel = movesAnyLevel(save, m);
+  const ok = (move: number) => {
+    if (!d.moves[move]) return false;
+    if (!learn || m.isEgg || move === SKETCH) return true;
+    const lv = learn.need(m.species, move, gens);
+    return lv > 0 && (lv <= m.level || anyLevel);
+  };
+  const keep: [number, number, number][] = [];
+  m.moves.forEach((move, i) => {
+    if (!move || !ok(move) || keep.some(([k]) => k === move)) return;
+    const ups = Math.min(3, m.ppUps[i]);
+    keep.push([move, ups, ups === m.ppUps[i] ? m.pp[i] : Math.min(m.pp[i], maxPP(d, move, ups))]);
+  });
+  if (!keep.length && learn) {
+    for (const move of learn.list(m.species, gens, anyLevel ? 100 : m.level)) {
+      if (keep.length === 4) break;
+      if (d.moves[move]) keep.push([move, 0, Infinity]);
+    }
+  }
+  if (!keep.length) return;
+  m.moves = [0, 0, 0, 0];
+  m.ppUps = [0, 0, 0, 0];
+  m.pp = [0, 0, 0, 0];
+  keep.forEach(([move, ups, pp], i) => {
+    m.moves[i] = move;
+    m.ppUps[i] = ups;
+    m.pp[i] = pp === Infinity ? maxPP(d, move, ups) : pp;
+  });
+}
+
+export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null): boolean {
+  if (m.bad || !save.info(m) || !check(save, m, learn).some((i) => i.severe)) return false;
+  const before = sig(m);
+  const d = save.data;
+
+  const forms = save.formOptions(m);
+  if (forms.length && !forms.some(([v]) => v === m.form)) m.form = forms[0][0];
+
+  const level = Math.max(1, Math.min(100, m.level || 1));
+  if (level !== m.level) save.setLevel(m, level);
+  const floor = expForLevel(d, m.species, m.level);
+  const next = m.level < 100 ? expForLevel(d, m.species, m.level + 1) : Infinity;
+  if (m.exp < floor || m.exp >= next) m.exp = floor;
+
+  fixMoves(save, m, learn);
+
+  m.ivs = m.ivs.map((v) => Math.min(v, save.maxIv));
+  m.evs = m.evs.map((v) => Math.min(v, save.maxEv));
+  if (save.evLimit) {
+    let over = m.evs.reduce((a, b) => a + b, 0) - save.evLimit;
+    while (over > 0) {
+      const i = m.evs.indexOf(Math.max(...m.evs));
+      const cut = Math.min(over, m.evs[i]);
+      m.evs[i] -= cut;
+      over -= cut;
+    }
+  }
+
+  const abilities = save.abilityOptions(m);
+  if (abilities.length && !abilities.some(([v]) => v === save.abilityValue(m))) save.setAbility(m, abilities[0][0]);
+  const ability = wantAbility(save, m);
+  if (ability !== null && m.ability !== ability) m.ability = ability;
+
+  const gender = wantGender(save, m);
+  if (save.gen >= 4 && gender && save.gender(m) !== gender) m.genderId = gender === "M" ? 0 : gender === "F" ? 1 : 2;
+
+  if (!m.otName) m.otName = save.trainer.name;
+  if ((!m.nickname || /�/.test(m.nickname)) && !m.isEgg) {
+    m.nickname = save.defaultName(m.species);
+    m.isNicknamed = false;
+  }
+  if (save.nickLen >= 10 || m.language === 1) {
+    if (m.nickname.length > save.nickLen) m.nickname = m.nickname.slice(0, save.nickLen);
+    if (m.otName.length > save.otLen) m.otName = m.otName.slice(0, save.otLen);
+  }
+
+  if (save.has("met") && !m.isEgg && m.metLevel > m.level) m.metLevel = m.level;
+  if (save.has("origin") && !m.isEgg && m.originGame && save.lists.games.length && !save.lists.games.some(([v]) => v === m.originGame)) {
+    m.originGame = save.blank().originGame;
+  }
+  if (save.has("metDate") && !m.isEgg && !realDate(m.metDate)) m.metDate = today();
+  if (save.has("eggMet") && m.eggDate.some(Boolean) && !realDate(m.eggDate)) m.eggDate = realDate(m.metDate) ? [...m.metDate] : today();
+
+  const htLevel = hyperLevel(save);
+  for (const k of hyperKeys(m)) {
+    if (htLevel && (m.level < htLevel || m.ivs[IV_OF[k.slice(5)]] === 31)) m.x[k] = 0;
+  }
+
+  save.fixup(m);
+  if (sig(m) === before) return false;
+  m.dirty = true;
+  return true;
+}

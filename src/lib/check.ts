@@ -1,5 +1,5 @@
 import { expForLevel, maxPP } from "./data";
-import type { Mon, SaveFile } from "./model";
+import type { Gender, Mon, SaveFile } from "./model";
 
 export interface Issue {
   text: string;
@@ -9,17 +9,18 @@ export interface Issue {
 export interface Learnsets {
   can(species: number, move: number): boolean;
   need(species: number, move: number, gens: number[]): number;
+  list(species: number, gens: number[], level: number): number[];
 }
 
 const MAINLINE = new Set(["pk1", "pk2", "pk3", "pk4", "pk5", "pk6", "pk7", "pk8", "pk9"]);
-const SKETCH = 166;
+export const SKETCH = 166;
 const SMEARGLE = 235;
 const SILCOON = new Set([266, 267]);
 const CASCOON = new Set([268, 269]);
 const AZURILL_LINE = new Set([183, 184, 298]);
-const IV_OF: Record<string, number> = { HP: 0, Atk: 1, Def: 2, Spe: 3, SpA: 4, SpD: 5 };
+export const IV_OF: Record<string, number> = { HP: 0, Atk: 1, Def: 2, Spe: 3, SpA: 4, SpD: 5 };
 
-function originGen(game: number) {
+export function originGen(game: number) {
   if ((game >= 1 && game <= 5) || game === 15) return 3;
   if (game === 7 || game === 8 || (game >= 10 && game <= 12)) return 4;
   if (game >= 20 && game <= 23) return 5;
@@ -32,7 +33,7 @@ const LATER_GEN: Record<number, number> = { 42: 7, 43: 7, 44: 8, 45: 8, 47: 8, 4
 
 const span = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
 
-function sourceGens(save: SaveFile, m: Mon) {
+export function sourceGens(save: SaveFile, m: Mon) {
   const g = save.gen;
   if (g <= 2) return [1, 2];
   if (m.originGame >= 35 && m.originGame <= 41) return [1, 2, ...span(7, g)];
@@ -40,10 +41,39 @@ function sourceGens(save: SaveFile, m: Mon) {
   return span(Math.min(og, g), g);
 }
 
-function realDate([y, mo, d]: number[]) {
+export function realDate([y, mo, d]: number[]) {
   if (!y && !mo && !d) return true;
   if (mo < 1 || mo > 12 || d < 1) return false;
   return d <= new Date(y, mo, 0).getDate();
+}
+
+export function wantGender(save: SaveFile, m: Mon): Gender | null {
+  const info = save.info(m);
+  if (!info || save.gen < 2) return null;
+  if (info.g === 255) return "-";
+  if (info.g === 254) return "F";
+  if (info.g === 0) return "M";
+  const og = originGen(m.originGame);
+  if (save.gen >= 4 && og >= 3 && og <= 5 && !AZURILL_LINE.has(m.species)) return (m.pid & 0xff) >= info.g ? "M" : "F";
+  return null;
+}
+
+export function wantAbility(save: SaveFile, m: Mon): number | null {
+  if (save.gen !== 4 && save.gen !== 5) return null;
+  const info = save.info(m);
+  if (!info || originGen(m.originGame) < 4 || m.x.hiddenAbility) return null;
+  const ai = info.ai ?? [];
+  if (ai.length < 2 || ai[0] === ai[1]) return null;
+  const shift = save.gen === 5 && m.originGame >= 20 ? 16 : 0;
+  return ai[(m.pid >>> shift) & 1];
+}
+
+export const hyperLevel = (save: SaveFile) => (/Scarlet|Violet/.test(save.game) ? 50 : /Z-A|Arceus/.test(save.game) ? 0 : 100);
+export const hyperKeys = (m: Mon) => Object.keys(m.x).filter((k) => k.startsWith("hyper") && m.x[k] && k.slice(5) in IV_OF);
+
+export function movesAnyLevel(save: SaveFile, m: Mon) {
+  const hatched = (save.gen === 3 && m.metLevel === 0) || m.eggLocation > 0 || m.eggDate.some(Boolean);
+  return hatched || (originGen(m.originGame) === 3 && save.gen > 3);
 }
 
 const loaded = new Map<number, Promise<Learnsets | null>>();
@@ -87,8 +117,21 @@ export function loadLearnsets(save: SaveFile): Promise<Learnsets | null> {
         }
         return best;
       };
+      const list = (species: number, gens: number[], level: number) => {
+        const scored: [number, number][] = [];
+        for (const [move, per] of table(species)) {
+          let score = 0;
+          for (const g of gens) {
+            const lv = per[g] ?? 0;
+            if (lv === 1) score = Math.max(score, 1);
+            else if (lv && lv <= level) score = Math.max(score, lv);
+          }
+          if (score) scored.push([move, score]);
+        }
+        return scored.sort((a, b) => b[1] - a[1]).map(([move]) => move);
+      };
       const reach = gen <= 2 ? [1, 2] : span(3, gen);
-      return { need, can: (species: number, move: number) => need(species, move, reach) > 0 };
+      return { need, list, can: (species: number, move: number) => need(species, move, reach) > 0 };
     }).catch(() => null);
     loaded.set(gen, hit);
   }

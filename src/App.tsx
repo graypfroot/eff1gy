@@ -3,6 +3,7 @@ import { desktop, download, pickInBrowser, type OpenedFile, type UpdateStatus } 
 import { cloneMon, FORMATS, openSave, PARTY, type Loc, type Mon, type SaveFile } from "./lib";
 import { check, loadLearnsets, type Learnsets } from "./lib/check";
 import { History } from "./lib/history";
+import { legalize } from "./lib/legalize";
 import { adopt } from "./lib/transfer";
 import { BatchDialog, CheckDialog, UpdateDialog } from "./components/Dialogs";
 import { NATURES } from "./lib/data";
@@ -106,6 +107,16 @@ export function App() {
   }, []);
 
   const issues = useMemo(() => (save && mon ? check(save, mon, learn) : []), [save, mon, learn, rev]);
+
+  const makeLegal = useCallback((mons: Mon[]) => {
+    if (!save) return;
+    let fixed = 0;
+    for (const m of mons) if (legalize(save, m, learn)) fixed++;
+    const left = mons.filter((m) => m.bad || check(save, m, learn).some((i) => i.severe)).length;
+    if (fixed) changed();
+    if (!fixed) toast(left ? `${left} Pokémon can't be fixed automatically` : "Nothing to fix");
+    else toast(`Fixed ${fixed} Pokémon${left ? `, ${left} still need a look` : ""}`);
+  }, [save, learn, changed, toast]);
 
   const flagged = useCallback((m: Mon) => {
     if (!save) return false;
@@ -354,6 +365,8 @@ export function App() {
         items: [
           { label: "Batch Edit…", shortcut: "Ctrl+B", disabled: !has, run: () => setDialog("batch") },
           { label: "Check Legality…", shortcut: "Ctrl+L", disabled: !has, run: () => setDialog("check") },
+          { label: "Make Selected Pokémon Legal", disabled: !mon || mon.bad, run: () => mon && makeLegal([mon]) },
+          { label: "Make All Pokémon Legal", disabled: !has, run: () => save && makeLegal([...save.all()].map(([m]) => m)) },
           null,
           { label: "Sort Box", disabled: !has, run: () => { save!.sortBox(box); changed(); } },
           { label: "Sort All Boxes", disabled: !has, run: () => { save!.boxes.forEach((_, i) => save!.sortBox(i)); changed(); } },
@@ -369,7 +382,7 @@ export function App() {
         ],
       },
     ];
-  }, [save, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast]);
+  }, [save, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal]);
 
   useShortcuts(menus);
 

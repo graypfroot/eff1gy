@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { openSave, PARTY, type Mon, type SaveFile } from "../src/lib";
 import { applyBatch } from "../src/lib/batch";
 import { check, loadLearnsets } from "../src/lib/check";
+import { legalize } from "../src/lib/legalize";
 import { BUILDERS } from "./all-fixtures";
 
 const open = (kind: string) => openSave(BUILDERS[kind](), `${kind}.sav`);
@@ -175,5 +176,59 @@ describe("pid, origin and training rules", () => {
     expect(texts(sv, n, null).filter((t) => t.startsWith("Hyper"))).toEqual([]);
     sv.setLevel(n, 40);
     expect(texts(sv, n, null)).toContain("Hyper Trained below level 50");
+  });
+});
+
+describe("make legal", () => {
+  const severe = (s: SaveFile, m: Mon, learn: Awaited<ReturnType<typeof loadLearnsets>>) => check(s, m, learn).filter((i) => i.severe).map((i) => i.text);
+
+  it("leaves legal Pokémon alone", async () => {
+    const s = await open("hgss");
+    const learn = await loadLearnsets(s);
+    expect(legalize(s, make(s, 25, [84], 30), learn)).toBe(false);
+  });
+
+  it("fixes a pile of problems at once and keeps them fixed after saving", async () => {
+    const s = await open("hgss");
+    const learn = await loadLearnsets(s);
+    const m = make(s, 403, [33], 20);
+    m.moves = [33, 33, 452, 0];
+    m.pid = 0x00010011;
+    m.genderId = 0;
+    m.ability = s.info(m)!.ai![0];
+    m.evs = [255, 255, 255, 0, 0, 0];
+    m.exp += 999999;
+    m.metLevel = 80;
+    m.otName = "";
+    m.metDate = [2020, 2, 30];
+    m.eggLocation = 0;
+    m.eggDate = [0, 0, 0];
+    expect(severe(s, m, learn).length).toBeGreaterThan(5);
+    expect(legalize(s, m, learn)).toBe(true);
+    expect(severe(s, m, learn)).toEqual([]);
+    expect(m.moves.filter(Boolean)).toEqual([33]);
+
+    s.set({ box: 0, index: 0 }, m);
+    const again = await openSave(s.export(), "x.sav");
+    const back = again.get({ box: 0, index: 0 })!;
+    expect(severe(again, back, learn)).toEqual([]);
+  });
+
+  it("makes a male Mewtwo genderless", async () => {
+    const s = await open("za");
+    const m = make(s, 150, [94], 100);
+    m.genderId = 0;
+    expect(severe(s, m, null)).toContain("Mewtwo is genderless");
+    expect(legalize(s, m, null)).toBe(true);
+    expect(s.gender(m)).toBe("-");
+  });
+
+  it("clears Hyper Training that couldn't have happened", async () => {
+    const s = await open("swsh");
+    const m = make(s, 25, [84], 60);
+    m.x.hyperAtk = 1;
+    m.ivs[1] = 31;
+    expect(legalize(s, m, await loadLearnsets(s))).toBe(true);
+    expect(m.x.hyperAtk).toBe(0);
   });
 });
