@@ -450,7 +450,7 @@ describe("platinum encounters", () => {
     expect(enc()).toBeUndefined();
     m.metLevel = 40;
     expect(enc()?.severe).toBe(true);
-    const zig = make(s, 252, [33], 20);
+    const zig = make(s, 360, [33], 20);
     zig.originGame = 12;
     zig.metLocation = 16;
     zig.metLevel = 2;
@@ -459,5 +459,24 @@ describe("platinum encounters", () => {
     expect(check(s, zig, null).find((i) => /can't be found/.test(i.text))?.severe).toBe(true);
     expect(legalize(s, zig, null)).toBe(true);
     expect([zig.originGame, zig.metLocation, zig.metLevel]).toEqual([3, 55, 20]);
+  });
+});
+
+describe("heartgold/soulsilver encounters", () => {
+  it("flags a starter met in the wrong place and puts it back in New Bark Town", async () => {
+    const s = await open("hgss");
+    const m = make(s, 153, [33], 20);
+    m.originGame = 7;
+    m.metLocation = 177;
+    m.metLevel = 3;
+    m.eggLocation = 0;
+    m.fateful = false;
+    const enc = () => check(s, m, null).find((i) => /can't be found|only has it/.test(i.text));
+    expect(enc()?.text).toBe("Bayleef can't be found at Route 29 in HeartGold");
+    expect(legalize(s, m, null)).toBe(true);
+    expect([m.originGame, m.metLocation, m.metLevel]).toEqual([7, 126, 5]);
+    expect(enc()).toBeUndefined();
+    m.metLocation = 233;
+    expect(enc()).toBeUndefined();
   });
 });

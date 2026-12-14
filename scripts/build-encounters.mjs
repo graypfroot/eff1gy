@@ -242,6 +242,109 @@ const platinum = repo("pokeplatinum", [
   for (const sp of [144, 145, 146]) add(PT, "*", sp, 60, 60);
 }
 
+const heartgold = repo("pokeheartgold", [
+  "/files/fielddata/encountdata/gs_enc_data.json", "/files/arc/headbutt.json", "/files/arc/safari_enc.json",
+  "/files/data/mushi/mushi_encount.csv", "/src/data/map_headers.h", "/include/constants/map_sections.h",
+  "/files/fielddata/script/scr_seq/*.s",
+]);
+{
+  const VER = { HEARTGOLD: 7, SOULSILVER: 8 };
+  const ALT = { HEARTGOLD: "gold", SOULSILVER: "silver" };
+  const pick = (v, ver) => (v && typeof v === "object" && !Array.isArray(v) && (ver in v || ALT[ver] in v) ? v[ver] ?? v[ALT[ver]] : v);
+  const secs = new Map([...readFileSync(join(heartgold, "include/constants/map_sections.h"), "utf8").matchAll(/#define\s+(MAPSEC_\w+)\s+(\d+)/g)].map((x) => [x[1], Number(x[2])]));
+  const headers = readFileSync(join(heartgold, "src/data/map_headers.h"), "utf8").split(/\n\s*\[MAP_/).slice(1);
+  const encAt = new Map();
+  const codeAt = new Map();
+  for (const h of headers) {
+    const sec = secs.get(h.match(/\.mapsec\s*=\s*(MAPSEC_\w+)/)?.[1]);
+    if (sec === undefined) continue;
+    const enc = h.match(/wildEncounterBank\s*=\s*ENCDATA_(\w+)/)?.[1];
+    if (enc && enc !== "NA") encAt.set(enc, [...(encAt.get(enc) ?? []), sec]);
+    const code = h.match(/scriptsBank\s*=\s*scr_seq_\d+_(\w+?)_bin/)?.[1];
+    if (code) codeAt.set(code, [...(codeAt.get(code) ?? []), sec]);
+  }
+  const at = (code) => [...new Set([...(encAt.get(code) ?? []), ...(codeAt.get(code) ?? [])])];
+  const read = (f) => JSON.parse(readFileSync(join(heartgold, f), "utf8"));
+  for (const [ver, game] of Object.entries(VER)) {
+    const put = (secList, c, lo, hi) => {
+      if (typeof c !== "string" || typeof lo !== "number" || typeof hi !== "number") throw new Error(`odd entry ${JSON.stringify([c, lo, hi])}`);
+      for (const sec of secList) add(game, sec, species(c), lo, hi);
+    };
+    for (const e of read("files/fielddata/encountdata/gs_enc_data.json").encounters) {
+      const where = at(e.map);
+      if (!where.length) continue;
+      (e.land?.mons ?? []).forEach((slot, i) => {
+        const level = pick(slot.level, ver);
+        const names = Object.values(slot.species).map((x) => pick(x, ver));
+        if (i < 2) names.push(pick(e.landSwarm, ver));
+        if (i >= 2 && i <= 5) names.push(pick(e.hoenn?.[i < 4 ? 0 : 1], ver), pick(e.sinnoh?.[i < 4 ? 0 : 1], ver));
+        for (const c of names) if (c) put(where, c, level, level);
+      });
+      const ranged = (slot, extra = []) => {
+        const lv = pick(slot.level, ver);
+        for (const c of [pick(slot.species, ver), ...extra]) if (c && c !== "SPECIES_NONE") put(where, c, pick(lv.min, ver), pick(lv.max, ver));
+      };
+      (e.surf?.mons ?? []).forEach((slot, i) => ranged(slot, i === 0 ? [pick(e.surfSwarm, ver)] : []));
+      (e.rock_smash?.mons ?? []).forEach((slot) => ranged(slot));
+      const swarmSlots = { old_rod: [2], good_rod: [0, 2, 3], super_rod: [0, 1, 2, 3, 4] };
+      const nightSlot = { good_rod: 3, super_rod: 1 };
+      for (const rod of ["old_rod", "good_rod", "super_rod"]) {
+        (e.fishing?.[rod]?.mons ?? []).forEach((slot, i) => {
+          const extra = [];
+          if (swarmSlots[rod].includes(i)) extra.push(pick(e.fishSwarm, ver));
+          if (nightSlot[rod] === i) extra.push(pick(e.nightFish, ver));
+          ranged(slot, extra);
+        });
+      }
+    }
+    for (const t of read("files/arc/headbutt.json").tables) {
+      const where = at(t.Map);
+      for (const mon of [...t.CommonMons, ...t.RareMons, ...t.SecretMons]) put(where, pick(mon.species, ver), pick(mon.minLevel, ver), pick(mon.maxLevel, ver));
+    }
+    const safari = new Map();
+    const walk = (x) => {
+      if (Array.isArray(x)) return x.forEach(walk);
+      if (!x || typeof x !== "object") return;
+      if (typeof x.species === "string" && typeof x.level === "number") {
+        const [lo, hi] = safari.get(x.species) ?? [x.level, x.level];
+        safari.set(x.species, [Math.min(lo, x.level), Math.max(hi, x.level)]);
+      }
+      Object.values(x).forEach(walk);
+    };
+    walk(read("files/arc/safari_enc.json"));
+    for (const [c, [lo, hi]] of safari) put([secs.get("MAPSEC_SAFARI_ZONE")], c, lo, hi);
+    for (const row of readFileSync(join(heartgold, "files/data/mushi/mushi_encount.csv"), "utf8").split(/\r?\n/).slice(1)) {
+      const [c, lo, hi] = row.split(",");
+      if (c?.startsWith("SPECIES_")) put([secs.get("MAPSEC_NATIONAL_PARK")], c, Number(lo), Number(hi));
+    }
+    const dir = join(heartgold, "files/fielddata/script/scr_seq");
+    for (const f of readdirSync(dir)) {
+      const code = f.match(/^scr_seq_\d+_(\w+)\.s$/)?.[1];
+      const where = code ? codeAt.get(code) ?? [] : [];
+      if (!where.length) continue;
+      const src = readFileSync(join(dir, f), "utf8");
+      if (!/GiveMon|WildBattle|RocketTrapBattle/.test(src)) continue;
+      const values = new Map();
+      for (const m of src.matchAll(/(?:SetVar|SetOrCopyVar)\s+(VAR_\w+),\s*(SPECIES_\w+|\d+)/g)) {
+        values.set(m[1], [...(values.get(m[1]) ?? []), m[2]]);
+      }
+      const sp = (x) => (x.startsWith("SPECIES_") ? [species(x)] : /^\d+$/.test(x) ? [Number(x)]
+        : x === "VAR_UNK_407F" || /Fossil/.test(src) && x.startsWith("VAR_") && !values.has(x) ? [138, 140, 142, 345, 347, 408, 410]
+        : (values.get(x) ?? []).map((v) => (v.startsWith("SPECIES_") ? species(v) : Number(v))));
+      const lv = (x) => (/^\d+$/.test(x) ? [Number(x)] : (values.get(x) ?? []).filter((v) => /^\d+$/.test(v)).map(Number));
+      for (const m of src.matchAll(/^\s+(GiveMon|WildBattle|RocketTrapBattle)\s+(\w+),\s*(\w+)/gm)) {
+        for (const s of sp(m[2])) for (const l of lv(m[3])) if (s > 0 && s <= 493) for (const sec of where) add(game, sec, s, l, l);
+      }
+    }
+    for (const s of [152, 155, 158]) add(game, secs.get("MAPSEC_NEW_BARK_TOWN"), s, 5, 5);
+    for (const s of [243, 244]) add(game, "*", s, 40, 40);
+    for (const s of [380, 381]) add(game, "*", s, 35, 35);
+    add(game, secs.get("MAPSEC_ILEX_FOREST"), 172, 30, 30);
+    add(game, secs.get("MAPSEC_ROUTE_35"), 21, 20, 20);
+    add(game, secs.get("MAPSEC_CIANWOOD_CITY"), 213, 20, 20);
+  }
+}
+
 const prevo = {};
 for (const s of Dex.species.all()) {
   if (s.num < 1 || s.forme || !s.prevo) continue;

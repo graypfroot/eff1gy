@@ -7,9 +7,10 @@ const DATA = raw as unknown as { prevo: Record<string, number>; games: Record<st
 
 const GEN3 = [1, 2, 3, 4, 5];
 const PAL_PARK = 55;
+const POKEWALKER = 233;
 const ORDER: Record<number, number[]> = {
   1: [1, 2, 3, 4, 5], 2: [2, 1, 3, 4, 5], 3: [3, 2, 1, 4, 5], 4: [4, 5, 3, 2, 1], 5: [5, 4, 3, 2, 1],
-  12: [12],
+  7: [7, 8, 12], 8: [8, 7, 12], 12: [12, 7, 8],
 };
 
 function family(species: number) {
@@ -23,7 +24,7 @@ function checked(save: SaveFile, m: Mon) {
   const table = DATA.games[m.originGame];
   if (!table) return null;
   if (save.gen === 3 && GEN3.includes(m.originGame)) return m.metLevel > 0 && m.metLocation < 253 ? table : null;
-  if (save.gen === 4 && !GEN3.includes(m.originGame)) return m.eggLocation === 0 && m.metLocation < 2000 ? table : null;
+  if (save.gen === 4 && !GEN3.includes(m.originGame)) return m.eggLocation === 0 && m.metLocation < 2000 && m.metLocation !== POKEWALKER ? table : null;
   return null;
 }
 
