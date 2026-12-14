@@ -2,6 +2,7 @@ import type { Mon, SaveFile } from "./model";
 import { originGen } from "./check";
 
 const PAL_PARK = 55;
+// gen 6 labels 30001 as link trade npc but its poke transfer, dont trust the label
 const POKE_TRANSFER = 30001;
 
 export interface TransferIssue {

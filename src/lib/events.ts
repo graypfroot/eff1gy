@@ -33,6 +33,7 @@ export function eventGen(game: number) {
   return 0;
 }
 
+// the é in poké ball gave me so much shit lol, every poke ball event just silently didnt match
 const ballName = (save: SaveFile, m: Mon) =>
   (save.lists.balls.find(([v]) => v === m.ball)?.[1] ?? "").normalize("NFD").toLowerCase().replace(/[^a-z]/g, "");
 

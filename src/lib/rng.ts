@@ -23,6 +23,7 @@ export function pidIvMethod(pid: number, ivs: number[]): number {
       if (r4 === a && r5 === b) return 2;
       if (r3 === a && r5 === b) return 4;
     }
+    // a twitch plays emerald oddish broke the first version of this lmao
     if (s3 >>> 16 === hi && r4 === a && r5 === b) return 3;
   }
   return 0;

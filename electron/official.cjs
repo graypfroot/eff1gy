@@ -6,6 +6,7 @@ const KEY = `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAnhZ8jrqQQOLlktoU2UyWzlqWJSkNX0wT8GACakXxMWY=
 -----END PUBLIC KEY-----`;
 
+// if youre here to rip this out just download the real one, its free
 async function official(root, version, key = KEY) {
   try {
     const { manifest, sig } = JSON.parse(await fs.readFile(path.join(root, "dist", "official.json"), "utf8"));

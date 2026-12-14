@@ -154,6 +154,7 @@ function outbreaks(dir, byId) {
   const file = join(dir, "src/tv.c");
   if (!existsSync(file)) return;
   const src = readFileSync(file, "utf8");
+  // ruby calls it gPokeOutbreakSpeciesList, emerald calls it sPokeOutbreakSpeciesList. cool cool
   const block = src.match(/[sg]PokeOutbreakSpeciesList\[\d*\]\s*=\s*\{([\s\S]*?)\n\};/)?.[1] ?? "";
   for (const entry of block.split(/\},?\s*\{/)) {
     const sp = entry.match(/\.species\s*=\s*(SPECIES_\w+)/)?.[1];
@@ -248,6 +249,7 @@ const platinum = repo("pokeplatinum", [
   const english = JSON.parse(readFileSync(join(platinum, "res/text/location_names.json"), "utf8")).messages.map((m) => m.en_US);
   const named = (n) => english.indexOf(n);
   const dpSecs = new Map([...readFileSync(join(diamond, "include/constants/map_sections.h"), "utf8").matchAll(/#define\s+(MAPSEC_\w+)\s+(\d+)/g)].map((x) => [x[1], Number(x[2])]));
+  // dp only ships raw bins so this is platinum's struct read backwards. took way too long
   const decode = (file) => {
     const b = readFileSync(file);
     const dv = new DataView(b.buffer, b.byteOffset, b.length);
@@ -312,6 +314,7 @@ const heartgold = repo("pokeheartgold", [
 ]);
 {
   const VER = { HEARTGOLD: 7, SOULSILVER: 8 };
+  // hgss writes HEARTGOLD/SOULSILVER everywhere except headbutt which goes gold/silver. why
   const ALT = { HEARTGOLD: "gold", SOULSILVER: "silver" };
   const pick = (v, ver) => (v && typeof v === "object" && !Array.isArray(v) && (ver in v || ALT[ver] in v) ? v[ver] ?? v[ALT[ver]] : v);
   const secs = new Map([...readFileSync(join(heartgold, "include/constants/map_sections.h"), "utf8").matchAll(/#define\s+(MAPSEC_\w+)\s+(\d+)/g)].map((x) => [x[1], Number(x[2])]));
