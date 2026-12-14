@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { encounterIssue } from "../src/lib/encounters";
 import { PA8 } from "../src/lib/scblock/pkm";
 import { isPLA } from "../src/lib/pla/detect";
 import { open } from "../src/lib/pla";
@@ -106,6 +107,17 @@ describe("Legends: Arceus: specifics", () => {
     s.setNature(pikachu, 0);
     Object.assign(pikachu.x, { gvHP: 0, gvAtk: 0, gvDef: 0, gvSpe: 0, gvSpA: 0, gvSpD: 0 });
     expect(s.stats(pikachu)).toEqual([131, 99, 78, 151, 86, 86]);
+  });
+
+  it("checks which area a Pokémon was caught in", () => {
+    const s = open(blankPLA());
+    const m = s.blank();
+    s.setSpecies(m, 431);
+    Object.assign(m, { originGame: 47, metLocation: 7, metLevel: 20, eggLocation: 0, fateful: false });
+    expect(s.lists.locations.find(([v]) => v === 7)?.[1]).toBe("Obsidian Fieldlands");
+    expect(encounterIssue(s, m)?.text).toMatch(/can't be found at Obsidian Fieldlands/);
+    m.metLocation = 9;
+    expect(encounterIssue(s, m)).toBeNull();
   });
 
   it("knows Hisuian forms", () => {
