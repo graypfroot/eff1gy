@@ -4,7 +4,7 @@ import { repair4 } from "./gen4";
 import { reseal5 } from "./gen5";
 import { t } from "./i18n";
 import { openSave } from "./index";
-import type { SaveFile } from "./model";
+import type { Mon, SaveFile } from "./model";
 
 export interface RecoveryNote {
   kind: "fixed" | "lost" | "info";
@@ -58,24 +58,54 @@ function repairs(bytes: Uint8Array) {
   return out;
 }
 
-const score = (s: SaveFile, bytes: Uint8Array) =>
-  s.checks.filter((c) => !c.ok).length * 100 + [...s.all()].filter(([m]) => m.bad).length + (SIZES.some((size) => bytes.length < size && size - bytes.length <= SLACK) ? 0.5 : 0);
+const shortPad = (bytes: Uint8Array) => SIZES.some((size) => bytes.length < size && size - bytes.length <= SLACK);
+
+interface Candidate {
+  save: SaveFile;
+  notes: RecoveryNote[];
+  before: number;
+  failed: number;
+  good: number;
+  bad: number;
+  padded: boolean;
+}
+
+const better = (a: Candidate, b: Candidate) =>
+  a.failed !== b.failed ? a.failed < b.failed : a.good !== b.good ? a.good > b.good : a.bad !== b.bad ? a.bad < b.bad : !a.padded && b.padded;
+
+// salvaging forces the checksum, so random junk can pass as a pokemon. only keep ones that look real
+function plausible(save: SaveFile, m: Mon) {
+  const d = save.data;
+  const text = /[\u0000-\u001f\ufffd]/;
+  return !!d.species[m.species] && m.level >= 1 && m.level <= 100 && m.moves.every((mv) => !mv || !!d.moves[mv]) &&
+    (!m.item || !d.items.size || d.items.has(m.item)) && !text.test(m.nickname) && !text.test(m.otName);
+}
 
 export async function recover(file: Uint8Array, name: string): Promise<Recovered> {
-  let best: { save: SaveFile; notes: RecoveryNote[]; score: number } | null = null;
-  let lastError = "";
+  let best: Candidate | null = null;
+  let firstError = "";
   for (const v of variants(file)) {
     for (const r of repairs(v.bytes)) {
       try {
-        const save = await openSave(r.bytes, name);
-        const sc = score(save, r.bytes);
-        if (!best || sc < best.score) best = { save, notes: [...v.notes, ...r.notes], score: sc };
+        const opened = await openSave(r.bytes, name);
+        const save = await openSave(opened.reseal(), name);
+        const mons = [...save.all()].map(([m]) => m);
+        const c: Candidate = {
+          save,
+          notes: [...v.notes, ...r.notes],
+          before: opened.checks.filter((x) => !x.ok).length,
+          failed: save.checks.filter((x) => !x.ok).length,
+          good: mons.filter((m) => !m.bad).length,
+          bad: mons.filter((m) => m.bad).length,
+          padded: shortPad(r.bytes),
+        };
+        if (!best || better(c, best)) best = c;
       } catch (e) {
-        lastError = e instanceof Error ? e.message : String(e);
+        firstError ||= e instanceof Error ? e.message : String(e);
       }
     }
   }
-  if (!best) return { save: null, bytes: null, notes: [{ kind: "lost", text: lastError || t("Couldn't find a Pokémon save in this file") }] };
+  if (!best) return { save: null, bytes: null, notes: [{ kind: "lost", text: firstError || t("Couldn't find a Pokémon save in this file") }] };
 
   const { save } = best;
   const notes = [...best.notes];
@@ -84,18 +114,18 @@ export async function recover(file: Uint8Array, name: string): Promise<Recovered
   for (const [m, loc] of save.all()) {
     if (!m.bad) continue;
     const fixed = save.salvage(m);
-    if (fixed) {
+    if (fixed && plausible(save, fixed)) {
       save.set(loc, fixed);
       salvaged++;
     } else unreadable++;
   }
   if (salvaged) notes.push({ kind: "fixed", text: t("Recovered {n} Pokémon that wouldn't read", { n: salvaged }) });
 
-  const badChecks = save.checks.filter((c) => !c.ok).length;
   const bytes = save.export();
   const final = await openSave(bytes, name);
-  const fixedChecks = badChecks - final.checks.filter((c) => !c.ok).length;
-  if (fixedChecks > 0) notes.push({ kind: "fixed", text: t("Fixed {n} checksums", { n: fixedChecks }) });
+  const still = final.checks.filter((c) => !c.ok).length;
+  if (best.before > still) notes.push({ kind: "fixed", text: t("Fixed {n} checksums", { n: best.before - still }) });
+  if (still) notes.push({ kind: "lost", text: t("{n} checksums still don't match", { n: still }) });
   if (unreadable) notes.push({ kind: "lost", text: t("{n} Pokémon still couldn't be read, they're left as they were", { n: unreadable }) });
   if (!notes.length) notes.push({ kind: "info", text: t("Nothing was wrong with this save") });
   return { save: final, bytes, notes };

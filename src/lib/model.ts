@@ -231,6 +231,9 @@ export abstract class SaveFile {
   packRaw(): Uint8Array | null {
     return null;
   }
+  reseal(): Uint8Array {
+    return this.packRaw() ?? this.export();
+  }
   salvage(_m: Mon): Mon | null {
     return null;
   }

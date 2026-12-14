@@ -734,9 +734,13 @@ export class SaveGen2 extends SaveGB {
     return this.seal(d);
   }
 
-  private seal(d: Uint8Array) {
+  override reseal() {
+    return this.seal(this.file.slice(), true);
+  }
+
+  private seal(d: Uint8Array, force = false) {
     const { O } = this;
-    if (!same(d.subarray(TID2, O.sum1), this.file.subarray(TID2, O.sum1))) {
+    if (force || !same(d.subarray(TID2, O.sum1), this.file.subarray(TID2, O.sum1))) {
       const sum = sum16(d, TID2, O.sumEnd);
       for (const o of [O.sum1, O.sum2]) {
         d[o] = sum & 0xff;

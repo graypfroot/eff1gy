@@ -536,6 +536,7 @@
   "{n} Pokémon can't be fixed automatically": "{n}匹のポケモンは自動で修正できません",
   "{n} Pokémon still couldn't be read, they're left as they were": "{n}匹のポケモンはまだ読めないため、そのままにしてあります",
   "{n} can never be shiny, so they're left out": "{n}匹は色違いになれないため除外しました",
+  "{n} checksums still don't match": "{n}個のチェックサムがまだ一致しません",
   "{n} couldn't be made legal": "{n}匹は正規にできませんでした",
   "{n} days left": "残り{n}日",
   "{n} events": "{n}件のイベント",

@@ -693,9 +693,8 @@ export function rebuild3(file: Uint8Array): { file: Uint8Array; mixed: boolean; 
   if (best.some((b) => !b)) return null;
   const chosen = best as { ofs: number; ok: boolean; sig: boolean; count: number }[];
   const top = Math.max(...chosen.map((b) => (b.count === 0xffffffff ? 0 : b.count)));
-  const out = new Uint8Array(Math.max(file.length, 2 * MAIN));
-  out.set(file);
-  for (let s = 0; s < 2; s++) {
+  const out = file.slice();
+  for (let s = 0; s < slots; s++) {
     for (let i = 0; i < SECTORS; i++) {
       const ofs = s * MAIN + i * SECTOR;
       out.set(file.subarray(chosen[i].ofs, chosen[i].ofs + SECTOR), ofs);

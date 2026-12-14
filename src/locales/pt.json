@@ -536,6 +536,7 @@
   "{n} Pokémon can't be fixed automatically": "{n} Pokémon não podem ser corrigidos automaticamente",
   "{n} Pokémon still couldn't be read, they're left as they were": "{n} Pokémon ainda não podem ser lidos e foram deixados como estavam",
   "{n} can never be shiny, so they're left out": "{n} nunca podem ser shiny, então ficaram de fora",
+  "{n} checksums still don't match": "{n} checksums ainda não batem",
   "{n} couldn't be made legal": "{n} não puderam ser legalizados",
   "{n} days left": "{n} dias restantes",
   "{n} events": "{n} eventos",

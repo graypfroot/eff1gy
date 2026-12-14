@@ -536,6 +536,7 @@
   "{n} Pokémon can't be fixed automatically": "{n} Pokémon kan ikke fikses automatisk",
   "{n} Pokémon still couldn't be read, they're left as they were": "{n} Pokémon kan fortsatt ikke leses, de ble latt være som de var",
   "{n} can never be shiny, so they're left out": "{n} kan aldri være shiny, så de er utelatt",
+  "{n} checksums still don't match": "{n} sjekksummer stemmer fortsatt ikke",
   "{n} couldn't be made legal": "{n} kunne ikke gjøres lovlige",
   "{n} days left": "{n} dager igjen",
   "{n} events": "{n} eventer",

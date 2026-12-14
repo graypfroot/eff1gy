@@ -536,6 +536,7 @@
   "{n} Pokémon can't be fixed automatically": "Pokémoneja, joita ei voi korjata automaattisesti: {n}",
   "{n} Pokémon still couldn't be read, they're left as they were": "Edelleen lukukelvottomia Pokémoneja: {n}, ne jätettiin ennalleen",
   "{n} can never be shiny, so they're left out": "{n} ei voi koskaan olla shiny, joten ne jätettiin pois",
+  "{n} checksums still don't match": "Tarkistussummia ei vieläkään täsmää: {n}",
   "{n} couldn't be made legal": "Ei voitu laillistaa: {n}",
   "{n} days left": "{n} päivää jäljellä",
   "{n} events": "Tapahtumia: {n}",

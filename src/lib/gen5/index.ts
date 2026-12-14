@@ -233,10 +233,18 @@ export function open(file: Uint8Array): SaveFile {
 }
 
 export function reseal5(file: Uint8Array): Uint8Array | null {
-  for (const kind of ["B2W2", "BW"] as Kind5[]) {
+  const intact = (kind: Kind5) => {
     const B = LAYOUT[kind].blocks;
     const table = B[B.length - 1];
-    if (table.at + table.length + 0x10 > file.length) continue;
+    if (table.at + table.length + 0x10 > file.length) return 0;
+    const blocks = B.filter((b) => b !== table);
+    const good = blocks.filter((b) => crc16ccitt(file.subarray(b.at, b.at + b.length)) === u16le(file, b.at + b.length + 2)).length;
+    return good * 2 >= blocks.length ? good : 0;
+  };
+  const kinds = (["BW", "B2W2"] as Kind5[]).filter((k) => intact(k)).sort((a, b) => intact(b) - intact(a));
+  for (const kind of kinds) {
+    const B = LAYOUT[kind].blocks;
+    const table = B[B.length - 1];
     const out = file.slice();
     B.forEach((block, i) => {
       if (block === table) return;
