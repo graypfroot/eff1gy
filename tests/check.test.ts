@@ -768,6 +768,17 @@ describe("sword/shield encounters", () => {
     expect(enc(s, m)).toBeUndefined();
   });
 
+  it("knows the Max Lair line-up and only warns at a den for raid-only events", async () => {
+    const lair = await caught("swsh", 41, 44, 244, 65);
+    expect(enc(lair.s, lair.m)?.severe).toBe(true);
+    const legend = await caught("swsh", 250, 44, 244, 70);
+    expect(enc(legend.s, legend.m)).toBeUndefined();
+    const event = await caught("swsh", 2, 45, 124, 50);
+    expect(enc(event.s, event.m)).toMatchObject({ text: "Ivysaur can't be found at Dappled Grove in Shield", severe: false });
+    const low = await caught("swsh", 887, 44, 122, 5);
+    expect(enc(low.s, low.m)?.severe).toBe(true);
+  });
+
   it("keeps checking after they move to Scarlet/Violet", async () => {
     const { s, m } = await caught("sv", 887, 44, 12, 3);
     expect(enc(s, m)?.text).toBe("Dragapult can't be found where it was met in Sword");

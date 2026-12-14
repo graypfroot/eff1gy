@@ -439,6 +439,7 @@ const heartgold = repo("pokeheartgold", [
   }
 }
 
+const denSpots = {};
 {
   const csv = async (name) => {
     const res = await fetch(`https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/${name}.csv`);
@@ -456,7 +457,11 @@ const heartgold = repo("pokeheartgold", [
   const ours = Object.entries(JSON.parse(readFileSync(join(dirname(out), "swsh.json"), "utf8")).locations);
   const byName = new Map(locs.map((r) => [r[0], ours.find(([, v]) => flat(v) === flat(r[2]))?.[0]]));
   const methodOf = new Map(slotRows.map((r) => [r[0], methods.find((x) => x[0] === r[2])?.[1]]));
-  const dens = new Set([244]);
+  const dumped = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "data", "swsh-encounters.json"), "utf8"));
+  const covered = new Set(dumped.covered);
+  const WILD = new Set(["walk", "overworld", "overworld-water", "overworld-flying", "overworld-dirt"]);
+  const dens = new Set();
+  denSpots[44] = denSpots[45] = [];
   const game = new Map(versions.map((r) => [r[0], GAME[r[2]]]));
   const areaLoc = new Map(areas.map((r) => [r[0], r[1]]));
   const index = new Map(indices.filter((r) => r[1] === "8").map((r) => [r[0], Number(r[2])]));
@@ -467,10 +472,19 @@ const heartgold = repo("pokeheartgold", [
     const at = g && index.get(areaLoc.get(area));
     const sp = speciesOf.get(mon);
     if (!g || at === undefined || at >= 30000 || !sp) continue;
-    if (methodOf.get(slot) === "max-raid" || methodOf.get(slot) === "dynamax-adventure") dens.add(at);
+    const how = methodOf.get(slot);
+    if (how === "max-raid") dens.add(at);
+    if (how === "max-raid" || how === "dynamax-adventure" || (WILD.has(how) && covered.has(at))) continue;
     add(g, at, sp, Number(lo), Number(hi));
   }
-  for (const g of [44, 45]) for (const at of dens) add(g, at, 0, 1, 100);
+  for (const g of [44, 45]) {
+    for (const [at, list] of Object.entries(dumped[g])) for (const [sp, lo, hi] of list) add(g, Number(at), sp, lo, hi);
+    for (const v of [44, 45]) for (const [sp, lo, hi] of dumped.lair[v]) add(g, 244, sp, lo, hi);
+    for (const at of dens) if (at !== 244) for (const sp of dumped.raids[g]) add(g, at, sp, 15, 70);
+    denSpots[g] = [...dens].filter((at) => at !== 244).sort((a, b) => a - b);
+    for (const sp of [144, 145, 146]) add(g, "*", sp, 70, 70);
+    add(g, 210, 486, 100, 100);
+  }
   add(44, 8, 888, 70, 70);
   add(45, 8, 889, 70, 70);
   // pokeapi only lists binacle in galar mine 2 for sword. its in shield too. so anything thats not an exclusive gets shared
@@ -612,7 +626,7 @@ for (const s of Dex.species.all()) {
 }
 
 for (const t of Object.values(games)) for (const list of Object.values(t)) list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-await writeFile(out, JSON.stringify({ prevo, outbreaks: outbreakList, games }));
+await writeFile(out, JSON.stringify({ prevo, outbreaks: outbreakList, games, dens: denSpots }));
 const count = Object.values(games).reduce((n, t) => n + Object.values(t).reduce((k, l) => k + l.length, 0), 0);
 console.log(`${count} encounter entries for games ${Object.keys(games).join(", ")}`);
 if (missing.size) console.log("unknown species:", [...missing].join(" "));

@@ -4,7 +4,7 @@ import type { Mon, SaveFile } from "./model";
 
 type Slot = [number, number, number];
 type Table = Record<string, Slot[]>;
-const DATA = raw as unknown as { prevo: Record<string, number>; outbreaks: number[][]; games: Record<string, Table> };
+const DATA = raw as unknown as { prevo: Record<string, number>; outbreaks: number[][]; games: Record<string, Table>; dens?: Record<string, number[]> };
 
 const PAL_PARK = 55;
 const POKEWALKER = 233;
@@ -65,7 +65,9 @@ export function encounterIssue(save: SaveFile, m: Mon): EncounterIssue | null {
   const place = save.lists.locations.find(([v]) => v === m.metLocation)?.[1] ?? `location ${m.metLocation}`;
   const game = save.lists.games.find(([v]) => v === m.originGame)?.[1] ?? "its game";
   const name = save.data.species[m.species]?.n ?? "This Pokémon";
-  if (!fits.length) return { text: later ? t("{name} can't be found where it was met in {game}", { name, game }) : t("{name} can't be found at {place} in {game}", { name, place, game }), severe: true };
+  // event raids came over the internet and arent in the game files, so a den spot only gets a soft warning
+  const den = !!DATA.dens?.[m.originGame]?.includes(m.metLocation);
+  if (!fits.length) return { text: later ? t("{name} can't be found where it was met in {game}", { name, game }) : t("{name} can't be found at {place} in {game}", { name, place, game }), severe: !den };
   // sos chains wander a few levels off the listed range, lanakila and blush mountain both do it. dexnav in oras goes way over, so oras only gets a floor. let's go spawns one over the top of every range
   const [under, over] = m.originGame >= 30 && m.originGame <= 33 ? [3, 5] : m.originGame === 26 || m.originGame === 27 ? [0, 100] : m.originGame === 42 || m.originGame === 43 ? [0, 1] : [0, 0];
   if (fits.some(([, lo, hi]) => m.metLevel >= lo - under && m.metLevel <= hi + over)) return null;
