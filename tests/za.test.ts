@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { encounterIssue, placeEncounter } from "../src/lib/encounters";
 import { PARTY } from "../src/lib/model";
 import { decryptPk, PA9 } from "../src/lib/scblock/pkm";
 import { isPLA } from "../src/lib/pla/detect";
@@ -102,6 +103,24 @@ describe("Legends: Z-A: specifics", () => {
     expect(names(26)).toEqual(["", "Alola", "Mega-X", "Mega-Y"]);
     expect(names(105)).toEqual(["", "Alola", null]);
     expect(names(25).filter((f) => f !== null)).toEqual([""]);
+  });
+
+  it("checks where wild Pokémon were caught", () => {
+    const s = open(blankZA());
+    const m = s.blank();
+    s.setSpecies(m, 16);
+    Object.assign(m, { originGame: 52, metLocation: 194, metLevel: 10, eggLocation: 0, fateful: false });
+    expect(s.lists.locations.find(([v]) => v === 194)?.[1]).toBe("Wild Zone 1");
+    expect(encounterIssue(s, m)).toBeNull();
+    m.metLevel = 40;
+    expect(encounterIssue(s, m)?.text).toMatch(/only has it at level/);
+    s.setSpecies(m, 443);
+    s.setLevel(m, 40);
+    m.metLevel = 30;
+    expect(encounterIssue(s, m)?.text).toMatch(/can't be found at Wild Zone 1/);
+    placeEncounter(s, m);
+    expect(m.metLocation).not.toBe(194);
+    expect(encounterIssue(s, m)).toBeNull();
   });
 
   it("keeps play time as one running total of seconds", () => {
