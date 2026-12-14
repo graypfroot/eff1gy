@@ -1,32 +1,72 @@
 import { Dex } from "@pkmn/dex";
-import { mkdir, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const out = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "data", "learn");
+const here = dirname(fileURLToPath(import.meta.url));
+const out = join(here, "..", "src", "data", "learn");
+const cacheDir = join(here, ".cache");
 await mkdir(out, { recursive: true });
+await mkdir(cacheDir, { recursive: true });
 
-function reachable(gen) {
-  if (gen <= 2) return [1, 2];
-  return Array.from({ length: gen - 2 }, (_, i) => i + 3);
+async function csv(name) {
+  const file = join(cacheDir, `${name}.csv`);
+  if (!existsSync(file)) {
+    const res = await fetch(`https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/${name}.csv`);
+    if (!res.ok) throw new Error(`${name}: ${res.status}`);
+    await writeFile(file, await res.text());
+  }
+  const [head, ...rows] = (await readFile(file, "utf8")).trim().split(/\r?\n/);
+  const keys = head.split(",");
+  return rows.map((r) => Object.fromEntries(r.split(",").map((v, i) => [keys[i], v])));
+}
+
+const groupGen = new Map((await csv("version_groups")).filter((g) => !g.identifier.startsWith("lets-go")).map((g) => [g.id, +g.generation_id]));
+const speciesOf = new Map((await csv("pokemon")).map((p) => [p.id, +p.species_id]));
+const api = new Map();
+for (const r of await csv("pokemon_moves")) {
+  const gen = groupGen.get(r.version_group_id);
+  if (!gen || gen < 3 || gen > 7) continue;
+  const num = speciesOf.get(r.pokemon_id);
+  if (!num) continue;
+  const level = r.pokemon_move_method_id === "1" && +r.level > 1 ? +r.level : 1;
+  const moves = api.get(num) ?? new Map();
+  const per = moves.get(+r.move_id) ?? new Map();
+  per.set(gen, Math.min(per.get(gen) ?? 255, level));
+  moves.set(+r.move_id, per);
+  api.set(num, moves);
 }
 
 const all = Dex.species.all().filter((s) => s.num >= 1);
-async function collect(dex) {
+
+async function collect(dex, gens) {
   const out = new Map();
   for (const s of all) {
     const data = await dex.learnsets.get(s.id);
     const moves = new Map();
     for (const [id, how] of Object.entries(data.learnset ?? {})) {
       const num = Dex.moves.get(id).num;
-      if (num >= 1) moves.set(num, new Set(how.map((h) => parseInt(h, 10))));
+      if (num < 1) continue;
+      for (const h of how) {
+        const m = /^(\d)([A-Z])(\d*)$/.exec(h);
+        if (!m || m[2] === "V") continue;
+        const gen = +m[1];
+        if (!gens.includes(gen)) continue;
+        const level = m[2] === "L" && gen >= 3 && gen <= 7 && +m[3] > 1 ? +m[3] : 1;
+        const per = moves.get(num) ?? new Map();
+        const was = per.get(gen);
+        per.set(gen, was === undefined ? level : Math.min(was, level));
+        moves.set(num, per);
+      }
     }
     out.set(s.id, moves);
   }
   return out;
 }
-const modern = await collect(Dex);
-const classic = await collect(Dex.forGen(2));
+
+const classic = await collect(Dex.forGen(2), [1, 2]);
+const modern = await collect(Dex, [3, 4, 5, 6, 7, 8, 9]);
 
 function family(num) {
   const ids = new Set();
@@ -36,23 +76,30 @@ function family(num) {
   return [...ids];
 }
 
-for (let gen = 1; gen <= 9; gen++) {
-  const dex = Dex.forGen(gen);
-  const maxSpecies = Math.max(...dex.species.all().filter((s) => s.gen <= gen && s.num > 0).map((s) => s.num));
-  const maxMove = Math.max(...dex.moves.all().filter((m) => m.gen <= gen && m.num > 0).map((m) => m.num));
-  const ok = reachable(gen);
-  const bytes = Math.ceil((maxMove + 1) / 8);
-  const sets = {};
-  for (let num = 1; num <= maxSpecies; num++) {
-    const bits = new Uint8Array(bytes);
-    for (const id of family(num)) {
-      for (const [move, gens] of (gen <= 2 ? classic : modern).get(id) ?? []) {
-        if (move > maxMove) continue;
-        if (ok.some((g) => gens.has(g))) bits[move >> 3] |= 1 << (move & 7);
-      }
-    }
-    sets[num] = Buffer.from(bits).toString("base64");
+const maxSpecies = Math.max(...all.map((s) => s.num));
+const maxMove = Math.max(...Dex.moves.all().filter((m) => m.num > 0).map((m) => m.num));
+const sets = {};
+for (let num = 1; num <= maxSpecies; num++) {
+  const merged = new Map();
+  const add = (move, per) => {
+    if (move < 1 || move > maxMove) return;
+    const into = merged.get(move) ?? new Map();
+    for (const [gen, level] of per) into.set(gen, Math.min(into.get(gen) ?? 255, level));
+    merged.set(move, into);
+  };
+  const ids = family(num);
+  for (const id of ids) for (const src of [classic, modern]) for (const [move, per] of src.get(id) ?? []) add(move, per);
+  for (const n of new Set(ids.map((id) => Dex.species.get(id).num))) for (const [move, per] of api.get(n) ?? []) add(move, per);
+  const bytes = [];
+  for (const [move, per] of [...merged].sort((a, b) => a[0] - b[0])) {
+    let mask = 0;
+    for (const gen of per.keys()) mask |= 1 << (gen - 1);
+    bytes.push(move & 0xff, move >> 8, mask & 0xff, mask >> 8);
+    for (let gen = 1; gen <= 9; gen++) if (per.has(gen)) bytes.push(per.get(gen));
   }
-  await writeFile(join(out, `gen${gen}.json`), JSON.stringify({ maxMove, sets }));
-  console.log(`gen ${gen}: ${maxSpecies} species, moves to ${maxMove}`);
+  sets[num] = Buffer.from(bytes).toString("base64");
 }
+
+for (let gen = 1; gen <= 9; gen++) await rm(join(out, `gen${gen}.json`), { force: true });
+await writeFile(join(out, "all.json"), JSON.stringify({ maxMove, sets }));
+console.log(`${maxSpecies} species, moves to ${maxMove}`);

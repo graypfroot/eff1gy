@@ -8,6 +8,7 @@ export interface Issue {
 
 export interface Learnsets {
   can(species: number, move: number): boolean;
+  need(species: number, move: number, gens: number[]): number;
 }
 
 const MAINLINE = new Set(["pk1", "pk2", "pk3", "pk4", "pk5", "pk6", "pk7", "pk8", "pk9"]);
@@ -27,6 +28,18 @@ function originGen(game: number) {
   return 0;
 }
 
+const LATER_GEN: Record<number, number> = { 42: 7, 43: 7, 44: 8, 45: 8, 47: 8, 48: 8, 49: 8, 50: 9, 51: 9, 52: 9 };
+
+const span = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
+
+function sourceGens(save: SaveFile, m: Mon) {
+  const g = save.gen;
+  if (g <= 2) return [1, 2];
+  if (m.originGame >= 35 && m.originGame <= 41) return [1, 2, ...span(7, g)];
+  const og = originGen(m.originGame) || LATER_GEN[m.originGame] || 3;
+  return span(Math.min(og, g), g);
+}
+
 function realDate([y, mo, d]: number[]) {
   if (!y && !mo && !d) return true;
   if (mo < 1 || mo > 12 || d < 1) return false;
@@ -40,25 +53,42 @@ export function loadLearnsets(save: SaveFile): Promise<Learnsets | null> {
   const gen = save.gen;
   let hit = loaded.get(gen);
   if (!hit) {
-    hit = import(`../data/learn/gen${gen}.json`).then((mod: { default: { maxMove: number; sets: Record<string, string> } }) => {
+    hit = import("../data/learn/all.json").then((mod: { default: { maxMove: number; sets: Record<string, string> } }) => {
       const { maxMove, sets } = mod.default;
-      const cache = new Map<number, Uint8Array>();
-      const bits = (species: number) => {
-        let b = cache.get(species);
-        if (!b) {
-          const text = atob(sets[species] ?? "");
-          b = Uint8Array.from(text, (c) => c.charCodeAt(0));
-          cache.set(species, b);
+      const cache = new Map<number, Map<number, number[]>>();
+      const table = (species: number) => {
+        let t = cache.get(species);
+        if (!t) {
+          t = new Map();
+          const b = Uint8Array.from(atob(sets[species] ?? ""), (c) => c.charCodeAt(0));
+          for (let i = 0; i + 4 <= b.length; ) {
+            const move = b[i] | (b[i + 1] << 8);
+            const mask = b[i + 2] | (b[i + 3] << 8);
+            i += 4;
+            const per = new Array<number>(10).fill(0);
+            for (let g = 1; g <= 9; g++) if (mask & (1 << (g - 1))) per[g] = b[i++];
+            t.set(move, per);
+          }
+          cache.set(species, t);
         }
-        return b;
+        return t;
       };
-      return {
-        can(species: number, move: number) {
-          if (species === SMEARGLE || move > maxMove) return true;
-          const b = bits(species);
-          return b.length === 0 || ((b[move >> 3] >> (move & 7)) & 1) === 1;
-        },
+      const need = (species: number, move: number, gens: number[]) => {
+        if (species === SMEARGLE || move > maxMove) return 1;
+        const t = table(species);
+        if (!t.size) return 1;
+        const per = t.get(move);
+        if (!per) return 0;
+        let best = 0;
+        for (const g of gens) {
+          const lv = per[g] ?? 0;
+          if (lv === 1) return 1;
+          if (lv && (!best || lv < best)) best = lv;
+        }
+        return best;
       };
+      const reach = gen <= 2 ? [1, 2] : span(3, gen);
+      return { need, can: (species: number, move: number) => need(species, move, reach) > 0 };
     }).catch(() => null);
     loaded.set(gen, hit);
   }
@@ -91,6 +121,10 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
     if (m.exp < floor || m.exp >= next) bad("Experience does not match the level");
   }
 
+  const gens = sourceGens(save, m);
+  const og = originGen(m.originGame);
+  const hatched = (save.gen === 3 && m.metLevel === 0) || m.eggLocation > 0 || m.eggDate.some(Boolean);
+  const anyLevel = hatched || (og === 3 && save.gen > 3);
   const known = m.moves.filter(Boolean);
   if (!known.length) bad("Has no moves");
   if (new Set(known).size !== known.length) bad("Knows the same move twice");
@@ -101,7 +135,11 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
     if (!data) return bad(`Move #${move} is not in this game`);
     if (m.ppUps[i] > 3) bad(`${data.n} has more than 3 PP Ups`);
     else if (m.pp[i] > maxPP(d, move, m.ppUps[i])) odd(`${data.n} has more PP than its maximum`);
-    if (learn && !m.isEgg && move !== SKETCH && !learn.can(m.species, move)) bad(`${name} cannot learn ${data.n}`);
+    if (learn && !m.isEgg && move !== SKETCH) {
+      const lv = learn.need(m.species, move, gens);
+      if (!lv) bad(`${name} cannot learn ${data.n}`);
+      else if (lv > m.level && !anyLevel) bad(`${name} only learns ${data.n} at level ${lv}`);
+    }
   });
 
   const gb = save.has("gbStats");
@@ -141,7 +179,6 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
     else bad("Came from a game that can't send Pokémon here");
   }
 
-  const og = originGen(m.originGame);
   if (save.gen >= 4 && og >= 3 && og <= 5 && info.g > 0 && info.g < 254 && !AZURILL_LINE.has(m.species)) {
     const want = (m.pid & 0xff) >= info.g ? "M" : "F";
     if (save.gender(m) !== want) bad("Gender doesn't match its PID");

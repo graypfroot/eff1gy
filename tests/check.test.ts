@@ -147,6 +147,20 @@ describe("pid, origin and training rules", () => {
     expect(texts(h, n, null)).toContain("Met date isn't a real date");
   });
 
+  it("knows when a move is only learned by leveling up", async () => {
+    const s = await open("hgss");
+    const learn = await loadLearnsets(s);
+    const m = make(s, 459, [452], 20);
+    m.eggLocation = 0;
+    m.eggDate = [0, 0, 0];
+    expect(texts(s, m, learn)).toContain("Snover only learns Wood Hammer at level 36");
+    s.setLevel(m, 40);
+    expect(texts(s, m, learn).filter((t) => t.includes("Wood Hammer"))).toEqual([]);
+    s.setLevel(m, 20);
+    m.eggLocation = 2000;
+    expect(texts(s, m, learn).filter((t) => t.includes("Wood Hammer"))).toEqual([]);
+  });
+
   it("knows Hyper Training needs level 100, or 50 in Scarlet and Violet", async () => {
     const sw = await open("swsh");
     const m = make(sw, 25, [84], 60);
