@@ -804,3 +804,32 @@ describe("side game moves", () => {
     expect(cannot(texts(s, m, learn))).toBeUndefined();
   });
 });
+
+describe("gift shiny locks", () => {
+  const locked = (s: SaveFile, m: Mon) => check(s, m, null).find((i) => /can't be shiny/.test(i.text));
+  it("locks the Postwick starters but not wild ones", async () => {
+    const s = await open("swsh");
+    const m = make(s, 810, [33], 20);
+    m.originGame = 44;
+    m.metLocation = 6;
+    m.metLevel = 5;
+    m.eggLocation = 0;
+    m.fateful = false;
+    s.setShiny(m, true);
+    expect(locked(s, m)).toBeTruthy();
+    m.metLocation = 12;
+    expect(locked(s, m)).toBeUndefined();
+  });
+
+  it("locks Let's Go partners by form", async () => {
+    const s = await open("lgpe");
+    const m = make(s, 133, [33], 20);
+    m.originGame = 43;
+    m.fateful = false;
+    s.setShiny(m, true);
+    m.form = 1;
+    expect(locked(s, m)).toBeTruthy();
+    m.form = 0;
+    expect(locked(s, m)).toBeUndefined();
+  });
+});

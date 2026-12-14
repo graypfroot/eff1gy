@@ -51,6 +51,31 @@ const LOCKS: Lock[] = [
   ...lock([150, 716, 717, 720, 801, 802, 382, 383, 384, 485, 491, 647, 648, 649], ZA),
 ];
 
+interface Gift {
+  species?: number[];
+  games?: number[];
+  levels?: number[];
+  places?: number[];
+  form?: number;
+  label?: RegExp;
+}
+
+const GIFTS: Gift[] = [
+  { species: [570], games: BW, levels: [10], places: [8] },
+  { species: [571], games: BW, levels: [25], places: [72] },
+  { species: [133], games: B2W2, levels: [10], places: [8] },
+  { species: [585], games: B2W2, levels: [30], places: [19, 94] },
+  { species: [570], games: B2W2, levels: [25], places: [10, 77] },
+  { species: [25], games: ORAS, label: /Rock-Star|Belle|Pop-Star|PhD|Libre|Cosplay/ },
+  { games: [32, 33], label: /Totem/ },
+  { species: [25, 133], games: [42, 43], label: /Partner/ },
+  { species: [4, 810, 813, 816], games: SWSH, places: [6] },
+  { species: [79], games: SWSH, form: 1, places: [14] },
+  { species: [1, 7, 137], games: SWSH, places: [196] },
+  { species: [58], games: SV, form: 1, places: [134] },
+  { species: [670], label: /Eternal/ },
+];
+
 export function shinyIssue(save: SaveFile, m: Mon) {
   if (m.isEgg || m.bad || m.fateful || !save.isShiny(m)) return null;
   if (m.eggLocation > 0 && m.eggLocation !== 0xffff) return null;
@@ -66,7 +91,15 @@ export function shinyIssue(save: SaveFile, m: Mon) {
     (!l.levels || l.levels.includes(m.metLevel)) &&
     (l.form === undefined || m.form === l.form) &&
     (l.place === undefined || m.metLocation === l.place));
-  if (!hit) return null;
+  const formName = save.formOptions(m).find(([v]) => v === m.form)?.[1] ?? "";
+  const gift = !hit && GIFTS.find((g) =>
+    (!g.species || g.species.some((sp) => fam.includes(sp))) &&
+    (!g.games || g.games.includes(m.originGame)) &&
+    (!g.levels || g.levels.includes(m.metLevel)) &&
+    (!g.places || g.places.includes(m.metLocation)) &&
+    (g.form === undefined || m.form === g.form) &&
+    (!g.label || g.label.test(formName)));
+  if (!hit && !gift) return null;
   return { text: `${name} from this encounter in ${game} can't be shiny`, severe: true };
 }
 
