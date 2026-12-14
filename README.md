@@ -16,6 +16,7 @@ Pokemon save editor for Windows, Mac, Linux and your phone. Opens saves from eve
 | Any other Linux | [Eff1gy-linux.AppImage](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-linux.AppImage) |
 | Phone or any browser | [graypfroot.github.io/eff1gy](https://graypfroot.github.io/eff1gy/) |
 | 3DS (homebrew, see [Eff1gy Link](../../wiki/Eff1gy-Link)) | scan the QR below with FBI, or [Eff1gy-Link.cia](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-Link.cia) / [Eff1gy-Link.3dsx](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-Link.3dsx) |
+| Switch (homebrew, see [Eff1gy Link](../../wiki/Eff1gy-Link)) | [Eff1gy-Link.nro](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-Link.nro) |
 
 <img src="public/link-qr.png" width="140" alt="QR code for Eff1gy Link"> On a 3DS with custom firmware: open FBI, Remote Install, Scan QR Code.
 
@@ -90,7 +91,7 @@ gh attestation verify Eff1gy-Setup.exe --repo graypfroot/eff1gy
 - legality check and make legal (moves, stats, encounters, balls, shiny locks, events, pid/iv rng, ribbons, pokerus and more)
 - import/export single pokemon files (.pk1 to .pk9, .pb7, .pb8, .pa8, .pa9)
 - keeps a backup every time it overwrites a save
-- 3ds: eff1gy link, a small homebrew app, sends your x/y to ultra moon save to eff1gy over wifi and takes your edits back. needs a 3ds with custom firmware
+- eff1gy link, a small homebrew app for 3ds and switch, sends your save to eff1gy over wifi and takes your edits back (3ds: x/y to ultra moon plus diamond/pearl/platinum carts, switch: every pokemon game). needs custom firmware on the console
 - desktop app finds your emulator saves (mGBA, melonDS, DeSmuME, RetroArch, Azahar/Citra, Ryujinx, yuzu forks) and reloads when the game saves
 
 ## Running from source

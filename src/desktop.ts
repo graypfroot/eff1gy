@@ -22,6 +22,8 @@ export interface LinkSave {
   media: number;
   size: number;
   name: string;
+  user?: string;
+  file?: string;
 }
 
 export interface UpdateStatus {

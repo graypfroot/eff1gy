@@ -6,6 +6,7 @@ export interface LinkTarget extends LinkConsole {
   id: string;
   media: number;
   game: string;
+  file?: string;
 }
 
 const GAMES: Record<string, string> = {
@@ -21,8 +22,8 @@ const GAMES: Record<string, string> = {
 
 const DS: Record<string, string> = { ADA: "Diamond", APA: "Pearl", CPU: "Platinum" };
 const KEY = "linkHosts";
-const nameOf = (s: LinkSave) => (s.media === 3 ? DS[s.id.slice(0, 3)] : GAMES[s.id.toUpperCase()]) ?? s.name.replace(/^Pokemon /, "");
-const mediaOf = (s: LinkSave) => (s.media === 3 ? "DS game card" : s.media === 2 ? "game card" : "SD card");
+const nameOf = (s: LinkSave) => (s.media === 3 ? DS[s.id.slice(0, 3)] : GAMES[s.id.toUpperCase()]) ?? s.name.replace(/^Pok[eé]mon:? /, "");
+const mediaOf = (s: LinkSave) => (s.media === 4 ? s.user || "save" : s.media === 3 ? "DS game card" : s.media === 2 ? "game card" : "SD card");
 
 export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void }) {
   const [found, setFound] = useState<{ console: LinkConsole; saves: LinkSave[] }[] | null>(null);
@@ -72,19 +73,20 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
           <img src="./link-qr.png" alt="QR code that installs Eff1gy Link" />
           <div>
             <b>Install Eff1gy Link</b>
-            <p>On your 3DS open FBI, then Remote Install, then Scan QR Code.</p>
-            <p className="muted">Needs a 3DS with custom firmware.</p>
+            <p>3DS: open FBI, then Remote Install, then Scan QR Code.</p>
+            <p>Switch: put Eff1gy-Link.nro from the latest release in the switch folder on your SD card.</p>
+            <p className="muted">Needs custom firmware on the console.</p>
           </div>
         </div>
       )}
       {found === null ? (
         <div className="emu-empty">Looking…</div>
       ) : !rows.length ? (
-        <div className="emu-empty">None found. Open Eff1gy Link on your 3DS.</div>
+        <div className="emu-empty">None found. Open Eff1gy Link on your 3DS or Switch.</div>
       ) : (
         <div className="emu-list">
           {rows.map(({ c, s }) => (
-            <button key={`${c.host}-${s.id}-${s.media}`} className="emu-row" onClick={() => onOpen({ ...c, id: s.id, media: s.media, game: nameOf(s) })}>
+            <button key={`${c.host}-${s.id}-${s.media}`} className="emu-row" onClick={() => onOpen({ ...c, id: s.id, media: s.media, game: nameOf(s), file: s.file })}>
               <span className="emu-lead"><Icon name="box" size={18} /></span>
               <span className="emu-name">
                 <b>{nameOf(s)}</b>
@@ -95,7 +97,7 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
         </div>
       )}
       <form className="link-ip" onSubmit={(e) => { e.preventDefault(); if (ip.trim()) void search([ip.trim()]); }}>
-        <input className="field" value={ip} placeholder="IP shown on your 3DS" spellCheck={false} onChange={(e) => setIp(e.target.value)} />
+        <input className="field" value={ip} placeholder="IP shown on your 3DS or Switch" spellCheck={false} onChange={(e) => setIp(e.target.value)} />
         <button className="btn sm" disabled={busy || !ip.trim()}>Connect</button>
       </form>
     </section>

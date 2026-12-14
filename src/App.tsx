@@ -661,7 +661,7 @@ export function App() {
           <ConsoleSaves onOpen={(t) => void desktop!.linkGet!(t.host, t.port, t.id, t.media)
             .then(async (data) => {
               if (getSettings().backups !== false) await desktop!.linkKeep?.(`${t.game} ${t.console}`, data).catch(() => {});
-              await load({ path: "", name: t.media === 3 ? "save.sav" : "main", data }, undefined, t);
+              await load({ path: "", name: t.file ?? (t.media === 3 ? "save.sav" : "main"), data }, undefined, t);
             })
             .catch((e) => toast(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(e), true))} />
           {settings.emuList && <EmuSaves onOpen={(p, emu) => void desktop!.read(p).then((f) => load(f, emu)).catch(() => toast("Couldn't open that save", true))} />}
