@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VERSION: 0.2.${{ github.run_number }}
+  MINOR_START: 41
 
 jobs:
   build:
@@ -31,6 +31,7 @@ jobs:
       run:
         shell: bash
     steps:
+      - run: echo "VERSION=0.3.$(( ${{ github.run_number }} - MINOR_START ))" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
@@ -67,6 +68,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - run: echo "VERSION=0.3.$(( ${{ github.run_number }} - MINOR_START ))" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v5
         with:
           path: out
