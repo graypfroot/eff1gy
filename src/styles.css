@@ -272,8 +272,16 @@ button.check { border: 0; background: none; padding: 0; }
   transition: border-color 0.15s, background 0.15s;
 }
 .hero img { width: 72px; height: 72px; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45)); }
-.hero h1 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
-.hero h1 i { font-style: normal; color: var(--accent); }
+
+.hero { perspective: 700px; }
+.plaque { margin: 4px 0 2px; font-size: 46px; font-weight: 800; letter-spacing: -0.01em; line-height: 1; display: flex; transform-style: preserve-3d; transform: rotateX(var(--rx, -10deg)) rotateY(var(--ry, 18deg)); transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); cursor: default; user-select: none; }
+.plaque .ch { position: relative; display: inline-block; transform-style: preserve-3d; }
+.plaque .ch i { position: absolute; left: 0; top: 0; font-style: normal; }
+.plaque .ch b { position: relative; display: inline-block; font-weight: inherit; color: var(--text); filter: brightness(var(--lit, 1)); }
+.plaque .one b { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) {
+  .plaque { transition: none; }
+}
 .hero .hint { color: var(--text-3); margin-top: -6px; }
 .games { width: min(560px, 100%); flex: none; }
 .games summary { display: flex; align-items: center; gap: 6px; width: fit-content; margin: 0 auto; padding: 4px 10px; border-radius: 6px; list-style: none; cursor: pointer; user-select: none; color: var(--text-3); font-size: 12.5px; }

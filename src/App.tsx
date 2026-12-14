@@ -7,6 +7,7 @@ import { adopt } from "./lib/transfer";
 import { BatchDialog, CheckDialog, UpdateDialog } from "./components/Dialogs";
 import { NATURES } from "./lib/data";
 import { Editor } from "./components/Editor";
+import { Plaque } from "./components/Plaque";
 import { Icon } from "./components/Icon";
 import { MenuPanel, TitleBar, useShortcuts, type MenuDef, type MenuEntry } from "./components/Menu";
 import { BagPanel, TrainerPanel } from "./components/Panels";
@@ -423,7 +424,7 @@ export function App() {
         <div className="welcome">
           <div className="hero">
             <img src="./icon.png" alt="" />
-            <h1>Eff<i>1</i>gy</h1>
+            <Plaque word="Eff1gy" />
             <button className="btn primary lg" onClick={() => void openDialog()}><Icon name="folder" size={17} />Open save file</button>
             <span className="hint">or drop one anywhere</span>
           </div>
