@@ -460,7 +460,8 @@ button.check { border: 0; background: none; padding: 0; }
 .member.sel { background: var(--accent-soft); border-color: var(--accent-ring); }
 .member.drop { border-color: var(--accent-ring); border-style: dashed; }
 .member.empty { border: 1px dashed var(--border); height: 54px; justify-content: center; color: var(--text-3); }
-.member .sprite { width: 48px; height: 48px; }
+.member .sprite { width: 48px; height: 48px; overflow: hidden; }
+.member .sprite img { max-width: 48px; max-height: 48px; object-fit: contain; }
 .member .who { min-width: 0; flex: 1; }
 .member .nm { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .member .lv { display: block; color: var(--text-3); font-size: 12px; }
