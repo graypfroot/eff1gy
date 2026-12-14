@@ -7,12 +7,13 @@ import { BUILDERS } from "./all-fixtures";
 type Console = { host: string; port: number; console: string };
 const link = createRequire(import.meta.url)("../electron/link.cjs") as {
   find(o: { hosts?: string[]; wait?: number; port?: number }): Promise<Console[]>;
-  list(host: string, port: number): Promise<{ id: string; media: number; size: number; name: string }[]>;
-  get(host: string, port: number, id: string, media: number): Promise<Buffer>;
-  put(host: string, port: number, id: string, media: number, data: Buffer): Promise<boolean>;
+  list(host: string, port: number, code?: string): Promise<{ id: string; media: number; size: number; name: string }[]>;
+  get(host: string, port: number, id: string, media: number, code?: string): Promise<Buffer>;
+  put(host: string, port: number, id: string, media: number, data: Buffer, code?: string): Promise<boolean>;
 };
 
 const ID = "00040000001B5000";
+const CODE = "482913";
 let save = Buffer.from(BUILDERS.usum());
 const tcp = createServer((sock) => {
   let buf = Buffer.alloc(0);
@@ -25,7 +26,9 @@ const tcp = createServer((sock) => {
       head = buf.subarray(0, nl).toString();
       buf = buf.subarray(nl + 1);
     }
-    const [cmd, id, , size] = head.split(" ");
+    const [given, cmd, id, , size] = head.split(" ");
+    if (given !== CODE) return void sock.end("ERR wrong code\n");
+    if (cmd === "HUGE") return void sock.end("OK 999999999999\n");
     if (cmd === "LIST") {
       const json = JSON.stringify([{ id: ID, media: 2, size: save.length, name: "Pokemon Ultra Sun" }]);
       sock.end(`OK ${json.length}\n${json}`);
@@ -61,19 +64,30 @@ describe("eff1gy link", () => {
   it("finds the console, lists, pulls and pushes a save", async () => {
     const [c] = await link.find({ hosts: ["127.0.0.1"], port: udpPort, wait: 400 });
     expect(c).toEqual({ host: "127.0.0.1", port: tcpPort, console: "3DS" });
-    const saves = await link.list(c.host, c.port);
+    const saves = await link.list(c.host, c.port, CODE);
     expect(saves).toEqual([{ id: ID, media: 2, size: save.length, name: "Pokemon Ultra Sun" }]);
-    const got = await link.get(c.host, c.port, ID, 2);
+    const got = await link.get(c.host, c.port, ID, 2, CODE);
     expect(got.equals(save)).toBe(true);
     const edited = Buffer.from(got);
     edited[0x100] ^= 0xff;
-    await link.put(c.host, c.port, ID, 2, edited);
+    await link.put(c.host, c.port, ID, 2, edited, CODE);
     expect(save.equals(edited)).toBe(true);
   });
 
   it("passes the console's refusals along", async () => {
-    await expect(link.put("127.0.0.1", tcpPort, ID, 2, Buffer.alloc(16))).rejects.toThrow("The console said: that save is the wrong size for this game");
-    await expect(link.get("127.0.0.1", tcpPort, "0004000000055D00", 1)).rejects.toThrow("The console said: can't read that save");
+    await expect(link.put("127.0.0.1", tcpPort, ID, 2, Buffer.alloc(16), CODE)).rejects.toThrow("The console said: that save is the wrong size for this game");
+    await expect(link.get("127.0.0.1", tcpPort, "0004000000055D00", 1, CODE)).rejects.toThrow("The console said: can't read that save");
+    await expect(link.list("127.0.0.1", tcpPort, "000000")).rejects.toThrow("The console said: wrong code");
+    await expect(link.list("127.0.0.1", tcpPort)).rejects.toThrow("The console said: wrong code");
     await expect(link.list("127.0.0.1", 1)).rejects.toThrow("Eff1gy Link isn't open on the console");
+  });
+});
+
+describe("replies", () => {
+  it("won't take a reply too big to be a save", async () => {
+    const big = createServer((sock) => sock.end("OK 999999999999\n"));
+    await new Promise<void>((r) => big.listen(0, "127.0.0.1", r));
+    await expect(link.list("127.0.0.1", (big.address() as AddressInfo).port, CODE)).rejects.toThrow("too big to be a save");
+    big.close();
   });
 });

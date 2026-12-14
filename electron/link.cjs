@@ -4,6 +4,7 @@ const os = require("node:os");
 
 const TCP_PORT = 48230;
 const UDP_PORT = 48231;
+const MAX_REPLY = 64 * 1024 * 1024;
 
 function broadcasts() {
   const out = new Set(["255.255.255.255"]);
@@ -66,30 +67,34 @@ function request(host, port, head, body, wait = 15000) {
       data = Buffer.concat([data, chunk]);
       if (need < 0) {
         const nl = data.indexOf(10);
-        if (nl < 0) return;
+        if (nl < 0) return data.length > 512 ? done(new Error("The console sent something unexpected")) : undefined;
         const line = data.subarray(0, nl).toString();
         if (line.startsWith("ERR ")) return done(new Error(`The console said: ${line.slice(4)}`));
         const m = /^OK (\d+)$/.exec(line);
         if (!m) return done(new Error("The console sent something unexpected"));
         need = Number(m[1]);
+        if (need > MAX_REPLY) return done(new Error("The console sent something too big to be a save"));
         start = nl + 1;
       }
-      if (data.length - start >= need) done(null, data.subarray(start, start + need));
+      if (data.length - start > need) return done(new Error("The console sent something unexpected"));
+      if (data.length - start === need) done(null, data.subarray(start, start + need));
     });
     sock.on("close", () => need < 0 || data.length - start < need ? done(new Error("The connection dropped")) : null);
   });
 }
 
-async function list(host, port = TCP_PORT) {
-  return JSON.parse((await request(host, port, "LIST")).toString());
+const clean = (code) => String(code ?? "").replace(/\D/g, "").slice(0, 6) || "-";
+
+async function list(host, port = TCP_PORT, code = "") {
+  return JSON.parse((await request(host, port, `${clean(code)} LIST`)).toString());
 }
 
-function get(host, port, id, media) {
-  return request(host, port, `GET ${id} ${media}`);
+function get(host, port, id, media, code = "") {
+  return request(host, port, `${clean(code)} GET ${id} ${media}`);
 }
 
-async function put(host, port, id, media, data) {
-  await request(host, port, `PUT ${id} ${media} ${data.length}`, data, 180000);
+async function put(host, port, id, media, data, code = "") {
+  await request(host, port, `${clean(code)} PUT ${id} ${media} ${data.length}`, data, 180000);
   return true;
 }
 

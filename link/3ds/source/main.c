@@ -292,13 +292,52 @@ static void backup(Found *f, const u8 *data, u32 size) {
 	fclose(out);
 }
 
+static char code[8];
+
+static void loadCode(void) {
+	FILE *in = fopen("sdmc:/eff1gy/link-code.txt", "r");
+	if (in) {
+		int ok = fscanf(in, "%6s", code) == 1 && strlen(code) == 6;
+		fclose(in);
+		if (ok) return;
+	}
+	u32 r = 0;
+	if (R_SUCCEEDED(psInit())) {
+		PS_GenerateRandomBytes(&r, sizeof(r));
+		psExit();
+	}
+	if (!r) r = (u32)svcGetSystemTick();
+	snprintf(code, sizeof(code), "%06lu", (unsigned long)(r % 1000000));
+	mkdir("sdmc:/eff1gy", 0777);
+	FILE *out = fopen("sdmc:/eff1gy/link-code.txt", "w");
+	if (out) {
+		fputs(code, out);
+		fclose(out);
+	}
+}
+
+static const char *paired(char *line) {
+	char given[8] = {0};
+	int off = 0;
+	if (sscanf(line, "%7s %n", given, &off) < 1 || strcmp(given, code)) {
+		svcSleepThread(1000000000LL);
+		return NULL;
+	}
+	return line + off;
+}
+
 static void handle(int sock) {
 	char line[128], hex[24];
 	int media = 0;
 	unsigned long size = 0;
 	if (recvLine(sock, line, sizeof(line)) < 0) return;
+	const char *cmd = paired(line);
+	if (!cmd) {
+		snprintf(status, sizeof(status), "Someone tried a wrong code");
+		return reply(sock, "wrong code", NULL, 0);
+	}
 
-	if (!strcmp(line, "LIST")) {
+	if (!strcmp(cmd, "LIST")) {
 		scan();
 		char *json = (char *)buf;
 		int n = snprintf(json, MAX_SAVE, "[");
@@ -315,7 +354,7 @@ static void handle(int sock) {
 		return;
 	}
 
-	if (sscanf(line, "GET %20s %d", hex, &media) == 2) {
+	if (sscanf(cmd, "GET %20s %d", hex, &media) == 2) {
 		Found *f = lookup(hex, media);
 		u32 got = 0;
 		if (f && (int)f->media == DS_CARD) {
@@ -327,7 +366,7 @@ static void handle(int sock) {
 		return;
 	}
 
-	if (sscanf(line, "PUT %20s %d %lu", hex, &media, &size) == 3) {
+	if (sscanf(cmd, "PUT %20s %d %lu", hex, &media, &size) == 3) {
 		Found *f = lookup(hex, media);
 		u32 now = 0;
 		if (!f || size == 0 || size > MAX_SAVE) return reply(sock, "unknown save", NULL, 0);
@@ -393,7 +432,8 @@ static void draw(u32 ip) {
 	} else {
 		struct in_addr a = {ip};
 		printf("Open Eff1gy on your PC, it finds\nthis 3DS on its own.\n\n");
-		printf("This 3DS: %s\n\n", inet_ntoa(a));
+		printf("This 3DS: %s\n", inet_ntoa(a));
+		printf("Code: %s\n\n", code);
 	}
 	printf("Saves:\n");
 	if (!foundCount) printf("  none found\n");
@@ -434,6 +474,7 @@ int main(void) {
 		if (udp >= 0 && !bind(udp, (struct sockaddr *)&addr, sizeof(addr))) nonblocking(udp);
 	}
 
+	loadCode();
 	scan();
 	char shown[96] = "";
 	int lastCount = -1;

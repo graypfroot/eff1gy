@@ -7,6 +7,7 @@ export interface LinkTarget extends LinkConsole {
   media: number;
   game: string;
   file?: string;
+  code?: string;
 }
 
 const GAMES: Record<string, string> = {
@@ -22,6 +23,14 @@ const GAMES: Record<string, string> = {
 
 const DS: Record<string, string> = { ADA: "Diamond", APA: "Pearl", CPU: "Platinum" };
 const KEY = "linkHosts";
+const CODES = "linkCodes";
+const codes = (): Record<string, string> => {
+  try {
+    return JSON.parse(localStorage.getItem(CODES) ?? "{}") as Record<string, string>;
+  } catch {
+    return {};
+  }
+};
 const nameOf = (s: LinkSave) => (s.media === 3 ? DS[s.id.slice(0, 3)] : GAMES[s.id.toUpperCase()]) ?? s.name.replace(/^Pok[eé]mon:? /, "");
 const mediaOf = (s: LinkSave) => (s.media === 4 ? s.user || "save" : s.media === 3 ? "DS game card" : s.media === 2 ? "game card" : "SD card");
 
@@ -30,6 +39,8 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
   const [ip, setIp] = useState("");
   const [busy, setBusy] = useState(false);
   const [install, setInstall] = useState(false);
+  const [locked, setLocked] = useState<LinkConsole[]>([]);
+  const [typed, setTyped] = useState<Record<string, string>>({});
 
   const search = useCallback(async (extra: string[] = []) => {
     if (!desktop?.linkFind) return;
@@ -40,12 +51,17 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
     const consoles = lists.flat();
     const unique = consoles.filter((c, i) => consoles.findIndex((d) => d.host === c.host) === i);
     const out: { console: LinkConsole; saves: LinkSave[] }[] = [];
+    const needCode: LinkConsole[] = [];
     for (const c of unique) {
-      const saves = await desktop.linkList!(c.host, c.port).catch(() => null);
+      const saves = await desktop.linkList!(c.host, c.port, codes()[c.host]).catch((e: unknown) => {
+        if (String(e).includes("wrong code")) needCode.push(c);
+        return null;
+      });
       if (saves) out.push({ console: c, saves });
     }
+    setLocked(needCode);
     for (const host of extra) {
-      if (!out.some((o) => o.console.host === host)) continue;
+      if (!out.some((o) => o.console.host === host) && !needCode.some((c) => c.host === host)) continue;
       localStorage.setItem(KEY, JSON.stringify([host, ...remembered.filter((h) => h !== host)].slice(0, 4)));
     }
     setFound(out);
@@ -79,14 +95,25 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
           </div>
         </div>
       )}
+      {locked.map((c) => (
+        <form key={c.host} className="link-ip" onSubmit={(e) => {
+          e.preventDefault();
+          localStorage.setItem(CODES, JSON.stringify({ ...codes(), [c.host]: (typed[c.host] ?? "").trim() }));
+          void search([c.host]);
+        }}>
+          <input className="field" inputMode="numeric" maxLength={6} value={typed[c.host] ?? ""} spellCheck={false}
+            placeholder={`Code shown on the ${c.console} at ${c.host}`} onChange={(e) => setTyped({ ...typed, [c.host]: e.target.value })} />
+          <button className="btn sm" disabled={busy || (typed[c.host] ?? "").trim().length !== 6}>Pair</button>
+        </form>
+      ))}
       {found === null ? (
         <div className="emu-empty">Looking…</div>
       ) : !rows.length ? (
-        <div className="emu-empty">None found. Open Eff1gy Link on your 3DS or Switch.</div>
+        locked.length ? null : <div className="emu-empty">None found. Open Eff1gy Link on your 3DS or Switch.</div>
       ) : (
         <div className="emu-list">
           {rows.map(({ c, s }) => (
-            <button key={`${c.host}-${s.id}-${s.media}`} className="emu-row" onClick={() => onOpen({ ...c, id: s.id, media: s.media, game: nameOf(s), file: s.file })}>
+            <button key={`${c.host}-${s.id}-${s.media}`} className="emu-row" onClick={() => onOpen({ ...c, id: s.id, media: s.media, game: nameOf(s), file: s.file, code: codes()[c.host] })}>
               <span className="emu-lead"><Icon name="box" size={18} /></span>
               <span className="emu-name">
                 <b>{nameOf(s)}</b>

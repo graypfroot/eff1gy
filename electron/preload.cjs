@@ -15,7 +15,11 @@ contextBridge.exposeInMainWorld("desktop", {
   write: (file, data, keepBackup) => ipcRenderer.invoke("file:write", file, data, keepBackup),
   saveAs: (name, data, ext, keepBackup) => ipcRenderer.invoke("file:saveAs", name, data, ext, keepBackup),
   backup: (file, keep) => ipcRenderer.invoke("file:backup", file, keep),
-  pathFor: (file) => webUtils.getPathForFile(file),
+  pathFor: (file) => {
+    const p = webUtils.getPathForFile(file);
+    if (p) ipcRenderer.sendSync("file:dropped", p);
+    return p;
+  },
   info: () => ipcRenderer.invoke("app:info"),
   official: () => ipcRenderer.invoke("app:official"),
   openBackups: () => ipcRenderer.invoke("backups:open"),
@@ -29,9 +33,9 @@ contextBridge.exposeInMainWorld("desktop", {
   scanEmulators: (extra) => ipcRenderer.invoke("emu:scan", extra),
   pickFolder: () => ipcRenderer.invoke("emu:folder"),
   linkFind: (hosts) => ipcRenderer.invoke("link:find", hosts),
-  linkList: (host, port) => ipcRenderer.invoke("link:list", host, port),
-  linkGet: (host, port, id, media) => ipcRenderer.invoke("link:get", host, port, id, media),
-  linkPut: (host, port, id, media, data) => ipcRenderer.invoke("link:put", host, port, id, media, data),
+  linkList: (host, port, code) => ipcRenderer.invoke("link:list", host, port, code),
+  linkGet: (host, port, id, media, code) => ipcRenderer.invoke("link:get", host, port, id, media, code),
+  linkPut: (host, port, id, media, data, code) => ipcRenderer.invoke("link:put", host, port, id, media, data, code),
   linkKeep: (name, data) => ipcRenderer.invoke("link:keep", name, data),
   setDirty: (value) => ipcRenderer.send("dirty", value),
   setTheme: (theme) => ipcRenderer.send("theme", theme),

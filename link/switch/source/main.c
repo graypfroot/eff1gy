@@ -219,13 +219,48 @@ static void backup(Found *f, const u8 *data, u32 size) {
 	fclose(out);
 }
 
+static char code[8];
+
+static void loadCode(void) {
+	FILE *in = fopen("sdmc:/eff1gy/link-code.txt", "r");
+	if (in) {
+		int ok = fscanf(in, "%6s", code) == 1 && strlen(code) == 6;
+		fclose(in);
+		if (ok) return;
+	}
+	u32 r = 0;
+	randomGet(&r, sizeof(r));
+	snprintf(code, sizeof(code), "%06lu", (unsigned long)(r % 1000000));
+	mkdir("sdmc:/eff1gy", 0777);
+	FILE *out = fopen("sdmc:/eff1gy/link-code.txt", "w");
+	if (out) {
+		fputs(code, out);
+		fclose(out);
+	}
+}
+
+static const char *paired(char *line) {
+	char given[8] = {0};
+	int off = 0;
+	if (sscanf(line, "%7s %n", given, &off) < 1 || strcmp(given, code)) {
+		svcSleepThread(1000000000LL);
+		return NULL;
+	}
+	return line + off;
+}
+
 static void handle(int sock) {
 	char line[160], id[64];
 	int media = 0;
 	unsigned long size = 0;
 	if (recvLine(sock, line, sizeof(line)) < 0) return;
+	const char *cmd = paired(line);
+	if (!cmd) {
+		snprintf(status, sizeof(status), "Someone tried a wrong code");
+		return reply(sock, "wrong code", NULL, 0);
+	}
 
-	if (!strcmp(line, "LIST")) {
+	if (!strcmp(cmd, "LIST")) {
 		scan();
 		int n = snprintf(json, 64 * MAX_FOUND * 4, "[");
 		for (int i = 0; i < foundCount; i++) {
@@ -242,7 +277,7 @@ static void handle(int sock) {
 		return;
 	}
 
-	if (sscanf(line, "GET %63s %d", id, &media) == 2) {
+	if (sscanf(cmd, "GET %63s %d", id, &media) == 2) {
 		Found *f = lookup(id);
 		u32 got = 0;
 		if (!f || readFile(f, buf, &got)) return reply(sock, "can't read that save, close the game first", NULL, 0);
@@ -251,7 +286,7 @@ static void handle(int sock) {
 		return;
 	}
 
-	if (sscanf(line, "PUT %63s %d %lu", id, &media, &size) == 3) {
+	if (sscanf(cmd, "PUT %63s %d %lu", id, &media, &size) == 3) {
 		Found *f = lookup(id);
 		u32 now = 0;
 		if (!f || size == 0 || size > MAX_SAVE) return reply(sock, "unknown save", NULL, 0);
@@ -298,7 +333,8 @@ static void draw(u32 ip) {
 	} else {
 		struct in_addr a = {ip};
 		printf("Open Eff1gy on your PC, it finds this Switch on its own.\n\n");
-		printf("This Switch: %s\n\n", inet_ntoa(a));
+		printf("This Switch: %s\n", inet_ntoa(a));
+		printf("Code: %s\n\n", code);
 	}
 	printf("Saves:\n");
 	if (!foundCount) printf("  none found\n");
@@ -346,6 +382,7 @@ int main(int argc, char **argv) {
 	}
 
 	if (!buf || !old || !json) snprintf(status, sizeof(status), "Not enough memory, open Eff1gy Link from a game instead of the album");
+	loadCode();
 	scan();
 	char shown[128] = "";
 	int lastCount = -1;

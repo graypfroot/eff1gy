@@ -4,6 +4,7 @@ const fs = require("node:fs/promises");
 const { official } = require("./official.cjs");
 const { findSaves } = require("./emulators.cjs");
 const link = require("./link.cjs");
+const { createGrants } = require("./grants.cjs");
 const { watchFile, unwatchFile } = require("node:fs");
 
 const DEV = process.argv.includes("--dev");
@@ -23,6 +24,19 @@ const backupDir = () => path.join(app.getPath("userData"), "backups");
 
 function fileFromArgs(argv) {
   return argv.slice(app.isPackaged ? 1 : 2).find((a) => !a.startsWith("-") && path.isAbsolute(a)) ?? null;
+}
+
+let grants = null;
+const allowed = () => (grants ??= createGrants(path.join(app.getPath("userData"), "granted.json")));
+const NOT_PICKED = "Eff1gy can only open files you picked";
+const mustBePicked = (file) => {
+  if (!allowed().hasFile(file)) throw new Error(NOT_PICKED);
+  return String(file);
+};
+
+async function openPicked(file) {
+  allowed().file(file);
+  return readSave(file);
 }
 
 async function readSave(file) {
@@ -194,24 +208,29 @@ ipcMain.handle("file:open", async () => {
       { name: "All files", extensions: ["*"] },
     ],
   });
-  return r.canceled || !r.filePaths[0] ? null : readSave(r.filePaths[0]);
+  return r.canceled || !r.filePaths[0] ? null : openPicked(r.filePaths[0]);
 });
-ipcMain.handle("file:read", (_e, file) => readSave(String(file)));
+ipcMain.handle("file:read", (_e, file) => readSave(mustBePicked(file)));
+ipcMain.on("file:dropped", (e, file) => {
+  if (typeof file === "string" && file && path.isAbsolute(file)) allowed().file(file);
+  e.returnValue = true;
+});
 ipcMain.handle("file:initial", async () => {
   booted = true;
   const file = pending ?? fileFromArgs(process.argv);
   pending = null;
-  return file ? readSave(file).catch(() => null) : null;
+  return file ? openPicked(file).catch(() => null) : null;
 });
-ipcMain.handle("file:backup", (_e, file, keep) => backup(String(file), keepOf(keep)));
+ipcMain.handle("file:backup", (_e, file, keep) => backup(mustBePicked(file), keepOf(keep)));
 ipcMain.handle("file:write", async (_e, file, data, keepBackup) => {
-  await writeSave(String(file), Buffer.from(data), keepBackup ? keepOf(keepBackup) : 0);
+  await writeSave(mustBePicked(file), Buffer.from(data), keepBackup ? keepOf(keepBackup) : 0);
   return true;
 });
 ipcMain.handle("file:saveAs", async (_e, name, data, ext, keepBackup) => {
   const filters = ext ? [{ name: `.${ext}`, extensions: [ext] }, { name: "All files", extensions: ["*"] }] : [];
   const r = await dialog.showSaveDialog(win, { defaultPath: String(name), filters });
   if (r.canceled || !r.filePath) return null;
+  allowed().file(r.filePath);
   await writeSave(r.filePath, Buffer.from(data), keepBackup ? keepOf(keepBackup) : 0);
   return { path: r.filePath, name: path.basename(r.filePath) };
 });
@@ -220,19 +239,27 @@ ipcMain.handle("file:pick", async (_e, exts) => {
     properties: ["openFile"],
     filters: [{ name: "Pokémon files", extensions: exts?.length ? exts : ["*"] }, { name: "All files", extensions: ["*"] }],
   });
-  return r.canceled || !r.filePaths[0] ? null : readSave(r.filePaths[0]);
+  return r.canceled || !r.filePaths[0] ? null : openPicked(r.filePaths[0]);
 });
-ipcMain.handle("file:watch", (_e, file) => watch(file ? String(file) : null));
-ipcMain.handle("emu:scan", (_e, extra) =>
-  findSaves({ home: app.getPath("home"), appData: app.getPath("appData"), extra: Array.isArray(extra) ? extra.map(String) : [] }));
+ipcMain.handle("file:watch", (_e, file) => watch(file ? mustBePicked(file) : null));
+ipcMain.handle("emu:scan", async (_e, extra) => {
+  const dirs = Array.isArray(extra) ? extra.map(String).filter((d) => allowed().hasDir(d)) : [];
+  const found = await findSaves({ home: app.getPath("home"), appData: app.getPath("appData"), extra: dirs });
+  for (const f of found) allowed().file(f.path);
+  return found;
+});
 ipcMain.handle("emu:folder", async () => {
   const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"] });
-  return r.canceled ? null : r.filePaths[0] ?? null;
+  if (r.canceled || !r.filePaths[0]) return null;
+  allowed().dir(r.filePaths[0]);
+  return r.filePaths[0];
 });
 ipcMain.handle("link:find", (_e, hosts) => link.find({ hosts: Array.isArray(hosts) ? hosts.map(String) : [] }));
-ipcMain.handle("link:list", (_e, host, port) => link.list(String(host), Number(port)));
-ipcMain.handle("link:get", async (_e, host, port, id, media) => new Uint8Array(await link.get(String(host), Number(port), String(id), Number(media))));
-ipcMain.handle("link:put", (_e, host, port, id, media, data) => link.put(String(host), Number(port), String(id), Number(media), Buffer.from(data)));
+ipcMain.handle("link:list", (_e, host, port, code) => link.list(String(host), Number(port), String(code ?? "")));
+ipcMain.handle("link:get", async (_e, host, port, id, media, code) =>
+  new Uint8Array(await link.get(String(host), Number(port), String(id), Number(media), String(code ?? ""))));
+ipcMain.handle("link:put", (_e, host, port, id, media, data, code) =>
+  link.put(String(host), Number(port), String(id), Number(media), Buffer.from(data), String(code ?? "")));
 ipcMain.handle("link:keep", async (_e, name, data) => {
   const dir = backupDir();
   await fs.mkdir(dir, { recursive: true });
@@ -303,7 +330,7 @@ function macMenu() {
 app.on("open-file", (e, file) => {
   e.preventDefault();
   if (!booted) pending = file;
-  else readSave(file).then((f) => send("file:opened", f)).catch(() => {});
+  else openPicked(file).then((f) => send("file:opened", f)).catch(() => {});
 });
 
 if (!app.requestSingleInstanceLock()) {
@@ -314,7 +341,7 @@ if (!app.requestSingleInstanceLock()) {
     if (win.isMinimized()) win.restore();
     win.focus();
     const file = fileFromArgs(argv);
-    if (file) readSave(file).then((f) => send("file:opened", f)).catch(() => {});
+    if (file) openPicked(file).then((f) => send("file:opened", f)).catch(() => {});
   });
   app.whenReady().then(() => {
     Menu.setApplicationMenu(MAC ? macMenu() : null);

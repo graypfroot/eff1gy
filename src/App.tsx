@@ -246,7 +246,7 @@ export function App() {
       const bytes = doc.save.export();
       if (desktop?.linkPut && doc.link && !saveAs) {
         const l = doc.link;
-        await desktop.linkPut(l.host, l.port, l.id, l.media, bytes);
+        await desktop.linkPut(l.host, l.port, l.id, l.media, bytes, l.code);
         setDoc({ save: await openSave(bytes, doc.save.fileName || "main"), path: "", link: l });
         setUnsaved(false);
         toast(`Saved to your ${l.console}. Start the game to see your changes.`);
@@ -658,7 +658,7 @@ export function App() {
             <button className="btn primary lg" onClick={() => void openDialog()}><Icon name="folder" size={17} />Open save file</button>
             <span className="hint">or drop one anywhere</span>
           </div>
-          <ConsoleSaves onOpen={(t) => void desktop!.linkGet!(t.host, t.port, t.id, t.media)
+          <ConsoleSaves onOpen={(t) => void desktop!.linkGet!(t.host, t.port, t.id, t.media, t.code)
             .then(async (data) => {
               if (getSettings().backups !== false) await desktop!.linkKeep?.(`${t.game} ${t.console}`, data).catch(() => {});
               await load({ path: "", name: t.file ?? (t.media === 3 ? "save.sav" : "main"), data }, undefined, t);

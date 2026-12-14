@@ -56,9 +56,9 @@ export interface Desktop {
   scanEmulators?(extra: string[]): Promise<EmuSave[]>;
   pickFolder?(): Promise<string | null>;
   linkFind?(hosts?: string[]): Promise<LinkConsole[]>;
-  linkList?(host: string, port: number): Promise<LinkSave[]>;
-  linkGet?(host: string, port: number, id: string, media: number): Promise<Uint8Array>;
-  linkPut?(host: string, port: number, id: string, media: number, data: Uint8Array): Promise<boolean>;
+  linkList?(host: string, port: number, code?: string): Promise<LinkSave[]>;
+  linkGet?(host: string, port: number, id: string, media: number, code?: string): Promise<Uint8Array>;
+  linkPut?(host: string, port: number, id: string, media: number, data: Uint8Array, code?: string): Promise<boolean>;
   linkKeep?(name: string, data: Uint8Array): Promise<boolean>;
   setDirty(value: boolean): void;
   setTheme(theme: string): void;
