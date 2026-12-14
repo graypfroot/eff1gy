@@ -1,0 +1,10 @@
+name: Idea
+description: Something you want Eff1gy to do
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should Eff1gy do?
+    validations:
+      required: true

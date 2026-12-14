@@ -1,0 +1,33 @@
+name: Something's wrong
+description: Eff1gy broke, read something wrong, or flagged a Pokémon it shouldn't have
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what Eff1gy did instead.
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game
+      placeholder: Emerald, Platinum, Scarlet...
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where are you running it?
+      options:
+        - Windows
+        - Mac
+        - Linux
+        - Phone or browser
+  - type: input
+    id: version
+    attributes:
+      label: Eff1gy version
+      description: Bottom right corner of the app.
+  - type: markdown
+    attributes:
+      value: If it's about a specific save, attaching the save file (zip it first) makes it way easier to fix.

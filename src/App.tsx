@@ -111,6 +111,12 @@ export function App() {
 
   const issues = useMemo(() => (save && mon ? check(save, mon, learn) : []), [save, mon, learn, rev]);
 
+  const reportIssue = useCallback(() => {
+    const os = { win32: "Windows", darwin: "Mac", linux: "Linux" }[desktop?.platform ?? ""] ?? "Phone or browser";
+    const q = new URLSearchParams({ template: "bug.yml", platform: os, version: version || "web", game: save?.game ?? "" });
+    window.open(`https://github.com/graypfroot/eff1gy/issues/new?${q}`, "_blank");
+  }, [save, version]);
+
   const makeLegal = useCallback((mons: [Mon, Loc][]) => {
     if (!save) return;
     const fixes: LegalFix[] = [];
@@ -393,11 +399,12 @@ export function App() {
         label: "Help",
         items: [
           { label: "Check for Updates…", run: () => setDialog("update") },
+          { label: "Report an Issue…", run: reportIssue },
           { label: "About Eff1gy", run: () => setAbout(true) },
         ],
       },
     ];
-  }, [save, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal]);
+  }, [save, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue]);
 
   useShortcuts(menus);
 
@@ -630,7 +637,10 @@ export function App() {
                 <path d="M12 21s-7.500-4.600-9.800-9.300C.600 8.200 2.500 4.500 6.200 4.500c2.100 0 3.800 1.100 5.800 3.400 2-2.300 3.700-3.400 5.800-3.400 3.700 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" />
               </svg>
             </p>
-            <div className="actions"><button className="btn primary" autoFocus onClick={() => setAbout(false)}>Close</button></div>
+            <div className="actions">
+              <button className="btn" onClick={reportIssue}>Report an issue</button>
+              <button className="btn primary" autoFocus onClick={() => setAbout(false)}>Close</button>
+            </div>
           </div>
         </div>
       )}
