@@ -58,6 +58,7 @@ img { -webkit-user-drag: none; }
   align-items: center;
   gap: 2px;
   padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--border);
   -webkit-app-region: drag;
 }
 .titlebar.win { padding-right: 146px; }
@@ -527,6 +528,10 @@ button.check { border: 0; background: none; padding: 0; }
 .report-row small { color: var(--text-3); font-size: 11.5px; }
 .report-row .why { display: flex; flex-direction: column; gap: 1px; color: var(--text-2); font-size: 12.5px; }
 .report-row .why .sev { color: var(--text); }
+.fix-row { grid-template-columns: 214px minmax(0, 1fr) auto; padding-right: 6px; }
+.fix-row .jump { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.fix-row .jump .sprite { width: 44px; height: 44px; flex: none; }
+.fix-row.off .jump, .fix-row.off .why { opacity: 0.4; }
 
 .updater { width: 360px; }
 .update-state { width: 100%; min-height: 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--text-2); }

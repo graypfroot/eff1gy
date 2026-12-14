@@ -144,6 +144,75 @@ export function CheckDialog({ save, learn, onJump, onClose }: CheckProps) {
   );
 }
 
+export interface LegalFix {
+  loc: Loc;
+  before: Mon;
+  after: Mon;
+  fixed: string[];
+}
+
+interface LegalProps {
+  save: SaveFile;
+  fixes: LegalFix[];
+  left: number;
+  onRevert: (fix: LegalFix, undo: boolean) => void;
+  onJump: (loc: Loc) => void;
+  onClose: () => void;
+}
+
+export function LegalizeDialog({ save, fixes, left, onRevert, onJump, onClose }: LegalProps) {
+  const [undone, setUndone] = useState<Set<LegalFix>>(new Set());
+  const toggle = (fix: LegalFix) => {
+    const undo = !undone.has(fix);
+    onRevert(fix, undo);
+    setUndone((s) => {
+      const next = new Set(s);
+      if (undo) next.add(fix);
+      else next.delete(fix);
+      return next;
+    });
+  };
+  const kept = fixes.length - undone.size;
+  const where = (loc: Loc) => `${loc.box === PARTY ? "Party" : save.boxes[loc.box].name.trim() || `Box ${loc.box + 1}`} · slot ${loc.index + 1}`;
+
+  return (
+    <Dialog title="Make Legal" onClose={onClose} wide>
+      <div className="verdict-line ok">
+        <Icon name="check" size={16} />
+        {kept === fixes.length ? `Fixed ${kept} Pokémon` : `Fixed ${kept} of ${fixes.length} Pokémon`}
+      </div>
+      <div className="report">
+        {fixes.map((fix) => {
+          const m = fix.after;
+          const off = undone.has(fix);
+          return (
+            <div key={`${fix.loc.box}-${fix.loc.index}`} className={"report-row fix-row" + (off ? " off" : "")}>
+              <button className="jump" onClick={() => onJump(fix.loc)}>
+                <Sprite species={m.species} form={formName(save, m)} shiny={save.isShiny(m)} egg={m.isEgg} />
+                <span className="who">
+                  <b>{m.nickname || save.data.species[m.species]?.n}</b>
+                  <small>{where(fix.loc)}</small>
+                </span>
+              </button>
+              <span className="why">
+                {fix.fixed.map((t) => <span key={t}>{t}</span>)}
+              </span>
+              <button className="btn sm" onClick={() => toggle(fix)}>{off ? "Redo" : "Undo"}</button>
+            </div>
+          );
+        })}
+      </div>
+      <footer>
+        <span className="count">{left > 0 ? `${left} couldn't be fixed automatically` : ""}</span>
+        {undone.size < fixes.length && (
+          <button className="btn" onClick={() => fixes.filter((f) => !undone.has(f)).forEach(toggle)}>Undo all</button>
+        )}
+        <button className="btn primary" onClick={onClose}>Done</button>
+      </footer>
+    </Dialog>
+  );
+}
+
 interface UpdateProps {
   status: UpdateStatus | null;
   version: string;

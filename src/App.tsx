@@ -5,7 +5,7 @@ import { check, loadLearnsets, type Learnsets } from "./lib/check";
 import { History } from "./lib/history";
 import { legalize } from "./lib/legalize";
 import { adopt } from "./lib/transfer";
-import { BatchDialog, CheckDialog, UpdateDialog } from "./components/Dialogs";
+import { BatchDialog, CheckDialog, LegalizeDialog, UpdateDialog, type LegalFix } from "./components/Dialogs";
 import { NATURES } from "./lib/data";
 import { Editor } from "./components/Editor";
 import { Plaque } from "./components/Plaque";
@@ -58,6 +58,7 @@ export function App() {
   const backupOn = useRef(autoBackup);
   backupOn.current = autoBackup;
   const [dialog, setDialog] = useState<"batch" | "check" | "update" | null>(null);
+  const [legal, setLegal] = useState<{ fixes: LegalFix[]; left: number } | null>(null);
   const history = useRef<History | null>(null);
   const verdicts = useRef(new Map<Mon, { rev: number; learn: Learnsets | null; bad: boolean }>());
   const [recent, setRecent] = useState<string[]>(() => {
@@ -108,15 +109,27 @@ export function App() {
 
   const issues = useMemo(() => (save && mon ? check(save, mon, learn) : []), [save, mon, learn, rev]);
 
-  const makeLegal = useCallback((mons: Mon[]) => {
+  const makeLegal = useCallback((mons: [Mon, Loc][]) => {
     if (!save) return;
-    let fixed = 0;
-    for (const m of mons) if (legalize(save, m, learn)) fixed++;
-    const left = mons.filter((m) => m.bad || check(save, m, learn).some((i) => i.severe)).length;
-    if (fixed) changed();
-    if (!fixed) toast(left ? `${left} Pokémon can't be fixed automatically` : "Nothing to fix");
-    else toast(`Fixed ${fixed} Pokémon${left ? `, ${left} still need a look` : ""}`);
+    const fixes: LegalFix[] = [];
+    for (const [m, loc] of mons) {
+      const before = cloneMon(m);
+      const was = check(save, m, learn).filter((i) => i.severe).map((i) => i.text);
+      if (!legalize(save, m, learn)) continue;
+      const now = new Set(check(save, m, learn).map((i) => i.text));
+      fixes.push({ loc, before, after: cloneMon(m), fixed: was.filter((t) => !now.has(t)) });
+    }
+    const left = mons.filter(([m]) => m.bad || check(save, m, learn).some((i) => i.severe)).length;
+    if (!fixes.length) return toast(left ? `${left} Pokémon can't be fixed automatically` : "Nothing to fix");
+    changed();
+    setLegal({ fixes, left });
   }, [save, learn, changed, toast]);
+
+  const revertFix = useCallback((fix: LegalFix, undo: boolean) => {
+    if (!save) return;
+    save.set(fix.loc, cloneMon(undo ? fix.before : fix.after));
+    changed();
+  }, [save, changed]);
 
   const flagged = useCallback((m: Mon) => {
     if (!save) return false;
@@ -365,8 +378,8 @@ export function App() {
         items: [
           { label: "Batch Edit…", shortcut: "Ctrl+B", disabled: !has, run: () => setDialog("batch") },
           { label: "Check Legality…", shortcut: "Ctrl+L", disabled: !has, run: () => setDialog("check") },
-          { label: "Make Selected Pokémon Legal", disabled: !mon || mon.bad, run: () => mon && makeLegal([mon]) },
-          { label: "Make All Pokémon Legal", disabled: !has, run: () => save && makeLegal([...save.all()].map(([m]) => m)) },
+          { label: "Make Selected Pokémon Legal", disabled: !mon || !sel || mon.bad, run: () => mon && sel && makeLegal([[mon, sel]]) },
+          { label: "Make All Pokémon Legal", disabled: !has, run: () => save && makeLegal([...save.all()]) },
           null,
           { label: "Sort Box", disabled: !has, run: () => { save!.sortBox(box); changed(); } },
           { label: "Sort All Boxes", disabled: !has, run: () => { save!.boxes.forEach((_, i) => save!.sortBox(i)); changed(); } },
@@ -542,6 +555,15 @@ export function App() {
             setDialog(null);
             if (count) changed();
             toast(`Edited ${count} Pokémon`);
+          }} />
+      )}
+      {save && legal && (
+        <LegalizeDialog save={save} fixes={legal.fixes} left={legal.left} onRevert={revertFix} onClose={() => setLegal(null)}
+          onJump={(loc) => {
+            setLegal(null);
+            setView("Boxes");
+            if (loc.box !== PARTY) setBox(loc.box);
+            setSel(loc);
           }} />
       )}
       {save && dialog === "check" && (
