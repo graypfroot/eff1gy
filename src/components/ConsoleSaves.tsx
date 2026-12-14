@@ -19,8 +19,10 @@ const GAMES: Record<string, string> = {
   "00040000001B5100": "Ultra Moon",
 };
 
+const DS: Record<string, string> = { ADA: "Diamond", APA: "Pearl", CPU: "Platinum" };
 const KEY = "linkHosts";
-const nameOf = (s: LinkSave) => GAMES[s.id.toUpperCase()] ?? s.name.replace(/^Pokemon /, "");
+const nameOf = (s: LinkSave) => (s.media === 3 ? DS[s.id.slice(0, 3)] : GAMES[s.id.toUpperCase()]) ?? s.name.replace(/^Pokemon /, "");
+const mediaOf = (s: LinkSave) => (s.media === 3 ? "DS game card" : s.media === 2 ? "game card" : "SD card");
 
 export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void }) {
   const [found, setFound] = useState<{ console: LinkConsole; saves: LinkSave[] }[] | null>(null);
@@ -86,7 +88,7 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
               <span className="emu-lead"><Icon name="box" size={18} /></span>
               <span className="emu-name">
                 <b>{nameOf(s)}</b>
-                <span>{c.console} · {s.media === 2 ? "game card" : "SD card"} · {c.host}</span>
+                <span>{c.console} · {mediaOf(s)} · {c.host}</span>
               </span>
             </button>
           ))}

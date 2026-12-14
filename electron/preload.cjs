@@ -32,6 +32,7 @@ contextBridge.exposeInMainWorld("desktop", {
   linkList: (host, port) => ipcRenderer.invoke("link:list", host, port),
   linkGet: (host, port, id, media) => ipcRenderer.invoke("link:get", host, port, id, media),
   linkPut: (host, port, id, media, data) => ipcRenderer.invoke("link:put", host, port, id, media, data),
+  linkKeep: (name, data) => ipcRenderer.invoke("link:keep", name, data),
   setDirty: (value) => ipcRenderer.send("dirty", value),
   setTheme: (theme) => ipcRenderer.send("theme", theme),
   setAutoUpdate: (on) => ipcRenderer.send("update:auto", on),

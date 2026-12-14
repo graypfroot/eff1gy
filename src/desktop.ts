@@ -57,6 +57,7 @@ export interface Desktop {
   linkList?(host: string, port: number): Promise<LinkSave[]>;
   linkGet?(host: string, port: number, id: string, media: number): Promise<Uint8Array>;
   linkPut?(host: string, port: number, id: string, media: number, data: Uint8Array): Promise<boolean>;
+  linkKeep?(name: string, data: Uint8Array): Promise<boolean>;
   setDirty(value: boolean): void;
   setTheme(theme: string): void;
   setAutoUpdate?(on: boolean): void;

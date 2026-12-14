@@ -17,6 +17,10 @@
 #define SOC_SIZE 0x100000
 #define MAX_SAVE (2 * 1024 * 1024)
 #define MAX_FOUND 16
+#define DS_CARD 3
+#define DS_SAVE 0x80000
+#define DS_SECTOR 0x10000
+#define DS_PAGE 0x100
 
 typedef struct {
 	u64 id;
@@ -41,11 +45,26 @@ static const Game GAMES[] = {
 	{0x00040000001B5100ULL, "Pokemon Ultra Moon"},
 };
 
+typedef struct {
+	const char *prefix;
+	const char *name;
+} DsGame;
+
+static const DsGame DS_GAMES[] = {
+	{"ADA", "Pokemon Diamond"},
+	{"APA", "Pokemon Pearl"},
+	{"CPU", "Pokemon Platinum"},
+};
+
 static Found found[MAX_FOUND];
+static char cardCode[5];
+static u32 shownIp;
 static int foundCount;
 static u8 *buf;
 static u8 *old;
 static char status[96] = "Waiting for Eff1gy";
+
+static void show(const char *msg);
 
 static Result openSave(u64 id, FS_MediaType media, FS_Archive *archive) {
 	u32 path[3] = {media, (u32)id, (u32)(id >> 32)};
@@ -87,8 +106,86 @@ static int writeSave(u64 id, FS_MediaType media, const u8 *data, u32 size) {
 	return R_SUCCEEDED(res) && done == size ? 0 : -1;
 }
 
+static Result spi(const u8 *cmd, u32 cmdSize, void *in, u32 inSize, const void *out, u32 outSize) {
+	u8 opt = pxiDevMakeTransferOption(BAUDRATE_4MHZ, BUSMODE_1BIT);
+	u64 wait = pxiDevMakeWaitOperation(WAIT_NONE, DEASSERT_NONE, 0);
+	PXIDEV_SPIBuffer head = {(void *)cmd, cmdSize, opt, wait};
+	PXIDEV_SPIBuffer w1 = {(void *)out, out ? outSize : 0, opt, wait};
+	PXIDEV_SPIBuffer r1 = {in, in ? inSize : 0, opt, wait};
+	PXIDEV_SPIBuffer w2 = {NULL, 0, opt, wait};
+	PXIDEV_SPIBuffer r2 = {NULL, 0, opt, wait};
+	PXIDEV_SPIBuffer foot = {NULL, 0, opt, wait};
+	return PXIDEV_SPIMultiWriteRead(&head, &w1, &r1, &w2, &r2, &foot);
+}
+
+static int cardRead(u8 *into) {
+	for (u32 a = 0; a < DS_SAVE; a += 0x1000) {
+		u8 cmd[4] = {0x03, a >> 16, a >> 8, a};
+		if (R_FAILED(spi(cmd, 4, into + a, 0x1000, NULL, 0))) return -1;
+	}
+	return 0;
+}
+
+static int cardIdle(u32 ms) {
+	for (u32 t = 0; t < ms; t++) {
+		u8 cmd = 0x05, sr = 0xff;
+		if (R_FAILED(spi(&cmd, 1, &sr, 1, NULL, 0))) return -1;
+		if (!(sr & 1)) return 0;
+		svcSleepThread(1000000LL);
+	}
+	return -1;
+}
+
+static int cardEnable(void) {
+	u8 cmd = 0x06;
+	return R_FAILED(spi(&cmd, 1, NULL, 0, NULL, 0)) ? -1 : 0;
+}
+
+static int cardIsFlash(void) {
+	u8 cmd = 0x9F, id[3] = {0};
+	if (R_FAILED(spi(&cmd, 1, id, 3, NULL, 0))) return 0;
+	return id[0] != 0xff && id[0] != 0x00 && id[2] == 0x13;
+}
+
+static int cardWrite(const u8 *data, const u8 *now) {
+	for (u32 s = 0; s < DS_SAVE; s += DS_SECTOR) {
+		if (!memcmp(data + s, now + s, DS_SECTOR)) continue;
+		u8 erase[4] = {0xD8, s >> 16, s >> 8, s};
+		if (cardEnable() || R_FAILED(spi(erase, 4, NULL, 0, NULL, 0)) || cardIdle(5000)) return -1;
+		for (u32 a = s; a < s + DS_SECTOR; a += DS_PAGE) {
+			int blank = 1;
+			for (u32 i = 0; i < DS_PAGE && blank; i++) blank = data[a + i] == 0xff;
+			if (blank) continue;
+			u8 program[4] = {0x02, a >> 16, a >> 8, a};
+			if (cardEnable() || R_FAILED(spi(program, 4, NULL, 0, data + a, DS_PAGE)) || cardIdle(100)) return -1;
+		}
+	}
+	return 0;
+}
+
+static const char *cardGame(void) {
+	bool inserted = false;
+	FS_CardType type;
+	cardCode[0] = 0;
+	if (R_FAILED(FSUSER_CardSlotIsInserted(&inserted)) || !inserted) return NULL;
+	if (R_FAILED(FSUSER_GetCardType(&type)) || type != CARD_TWL) return NULL;
+	u8 *header = malloc(0x3B4);
+	if (!header) return NULL;
+	const char *name = NULL;
+	if (R_SUCCEEDED(FSUSER_GetLegacyRomHeader(MEDIATYPE_GAME_CARD, 0, header))) {
+		memcpy(cardCode, header + 0x0C, 4);
+		cardCode[4] = 0;
+		for (size_t g = 0; g < sizeof(DS_GAMES) / sizeof(DS_GAMES[0]); g++)
+			if (!strncmp(cardCode, DS_GAMES[g].prefix, 3)) name = DS_GAMES[g].name;
+	}
+	free(header);
+	return name;
+}
+
 static void scan(void) {
 	foundCount = 0;
+	const char *ds = cardGame();
+	if (ds) found[foundCount++] = (Found){0, DS_CARD, ds, DS_SAVE};
 	FS_MediaType medias[2] = {MEDIATYPE_SD, MEDIATYPE_GAME_CARD};
 	for (int m = 0; m < 2; m++) {
 		u32 count = 0, read = 0;
@@ -154,6 +251,11 @@ static void reply(int sock, const char *head, const void *data, u32 size) {
 }
 
 static Found *lookup(const char *hex, int media) {
+	if (media == DS_CARD) {
+		for (int i = 0; i < foundCount; i++)
+			if ((int)found[i].media == DS_CARD && !strcmp(hex, cardCode)) return &found[i];
+		return NULL;
+	}
 	u64 id = strtoull(hex, NULL, 16);
 	for (int i = 0; i < foundCount; i++)
 		if (found[i].id == id && (int)found[i].media == media) return &found[i];
@@ -166,9 +268,10 @@ static void backup(Found *f, const u8 *data, u32 size) {
 	struct tm *t = gmtime(&now);
 	mkdir("sdmc:/eff1gy", 0777);
 	mkdir("sdmc:/eff1gy/backups", 0777);
-	snprintf(dir, sizeof(dir), "sdmc:/eff1gy/backups/%016llX", (unsigned long long)f->id);
+	if ((int)f->media == DS_CARD) snprintf(dir, sizeof(dir), "sdmc:/eff1gy/backups/%s", cardCode);
+	else snprintf(dir, sizeof(dir), "sdmc:/eff1gy/backups/%016llX", (unsigned long long)f->id);
 	mkdir(dir, 0777);
-	snprintf(path, sizeof(path), "%s/%04d%02d%02d-%02d%02d%02d.main", dir, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+	snprintf(path, sizeof(path), "%s/%04d%02d%02d-%02d%02d%02d.%s", dir, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec, (int)f->media == DS_CARD ? "sav" : "main");
 	FILE *out = fopen(path, "wb");
 	if (!out) return;
 	fwrite(data, 1, size, out);
@@ -186,6 +289,10 @@ static void handle(int sock) {
 		char *json = (char *)buf;
 		int n = snprintf(json, MAX_SAVE, "[");
 		for (int i = 0; i < foundCount; i++)
+			if ((int)found[i].media == DS_CARD)
+			n += snprintf(json + n, MAX_SAVE - n, "%s{\"id\":\"%s\",\"media\":%d,\"size\":%lu,\"name\":\"%s\"}", i ? "," : "",
+				cardCode, DS_CARD, (unsigned long)found[i].size, found[i].name);
+		else
 			n += snprintf(json + n, MAX_SAVE - n, "%s{\"id\":\"%016llX\",\"media\":%d,\"size\":%lu,\"name\":\"%s\"}", i ? "," : "",
 				(unsigned long long)found[i].id, (int)found[i].media, (unsigned long)found[i].size, found[i].name);
 		n += snprintf(json + n, MAX_SAVE - n, "]");
@@ -197,7 +304,10 @@ static void handle(int sock) {
 	if (sscanf(line, "GET %20s %d", hex, &media) == 2) {
 		Found *f = lookup(hex, media);
 		u32 got = 0;
-		if (!f || readSave(f->id, f->media, buf, &got)) return reply(sock, "can't read that save", NULL, 0);
+		if (f && (int)f->media == DS_CARD) {
+			if (cardRead(buf)) return reply(sock, "can't read the cartridge", NULL, 0);
+			got = DS_SAVE;
+		} else if (!f || readSave(f->id, f->media, buf, &got)) return reply(sock, "can't read that save", NULL, 0);
 		reply(sock, NULL, buf, got);
 		snprintf(status, sizeof(status), "Sent %s to Eff1gy", f->name);
 		return;
@@ -208,6 +318,27 @@ static void handle(int sock) {
 		u32 now = 0;
 		if (!f || size == 0 || size > MAX_SAVE) return reply(sock, "unknown save", NULL, 0);
 		if (recvAll(sock, buf, size)) return;
+		if ((int)f->media == DS_CARD) {
+			if (size != DS_SAVE) return reply(sock, "that save is the wrong size for this game", NULL, 0);
+			if (!cardIsFlash()) return reply(sock, "this cartridge has a save chip Eff1gy Link doesn't know, nothing was written", NULL, 0);
+			if (cardRead(old)) return reply(sock, "can't read the cartridge", NULL, 0);
+			backup(f, old, DS_SAVE);
+			show("Writing to the cartridge. Don't take it out.");
+			int bad = cardWrite(buf, old);
+			u8 *check = bad ? NULL : malloc(DS_SAVE);
+			if (!bad) bad = !check || cardRead(check) || memcmp(check, buf, DS_SAVE);
+			free(check);
+			if (bad) {
+				u8 *again = malloc(DS_SAVE);
+				int lost = !again || cardRead(again) || cardWrite(old, again);
+				free(again);
+				snprintf(status, sizeof(status), lost ? "Cartridge write failed. Backup is on the SD card." : "Cartridge write failed, old save put back.");
+				return reply(sock, lost ? "the cartridge write failed, the old save is in sd:/eff1gy/backups" : "the cartridge write failed, the old save was put back", NULL, 0);
+			}
+			reply(sock, NULL, NULL, 0);
+			snprintf(status, sizeof(status), "Saved %s. Old save backed up.", f->name);
+			return;
+		}
 		if (readSave(f->id, f->media, old, &now)) return reply(sock, "can't read the current save", NULL, 0);
 		if (now != size) return reply(sock, "that save is the wrong size for this game", NULL, 0);
 		backup(f, old, now);
@@ -233,6 +364,13 @@ static void answerFind(int udp) {
 	sendto(udp, out, k, 0, (struct sockaddr *)&from, len);
 }
 
+static void draw(u32 ip);
+
+static void show(const char *msg) {
+	snprintf(status, sizeof(status), "%s", msg);
+	draw(shownIp);
+}
+
 static void draw(u32 ip) {
 	consoleClear();
 	printf("\x1b[1;1HEff1gy Link\n\n");
@@ -245,7 +383,8 @@ static void draw(u32 ip) {
 	}
 	printf("Saves:\n");
 	if (!foundCount) printf("  none found\n");
-	for (int i = 0; i < foundCount; i++) printf("  %s%s\n", found[i].name, found[i].media == MEDIATYPE_GAME_CARD ? " (card)" : "");
+	for (int i = 0; i < foundCount; i++)
+		printf("  %s%s\n", found[i].name, (int)found[i].media == DS_CARD ? " (DS card)" : found[i].media == MEDIATYPE_GAME_CARD ? " (card)" : "");
 	printf("\n%s\n", status);
 	printf("\x1b[29;1HSTART: exit");
 }
@@ -258,12 +397,14 @@ int main(void) {
 	gfxInitDefault();
 	consoleInit(GFX_TOP, NULL);
 	amInit();
+	pxiDevInit();
 	buf = malloc(MAX_SAVE);
 	old = malloc(MAX_SAVE);
 	u32 *socBuf = memalign(0x1000, SOC_SIZE);
 	int net = socBuf && R_SUCCEEDED(socInit(socBuf, SOC_SIZE));
 	u32 ip = net ? gethostid() : 0;
 	if (ip == 0x7F000001 || ip == 0x0100007F) ip = 0;
+	shownIp = ip;
 	int tcp = -1, udp = -1;
 
 	if (net && ip) {
@@ -310,6 +451,7 @@ int main(void) {
 	free(socBuf);
 	free(buf);
 	free(old);
+	pxiDevExit();
 	amExit();
 	gfxExit();
 	return 0;

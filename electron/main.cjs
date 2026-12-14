@@ -233,6 +233,16 @@ ipcMain.handle("link:find", (_e, hosts) => link.find({ hosts: Array.isArray(host
 ipcMain.handle("link:list", (_e, host, port) => link.list(String(host), Number(port)));
 ipcMain.handle("link:get", async (_e, host, port, id, media) => new Uint8Array(await link.get(String(host), Number(port), String(id), Number(media))));
 ipcMain.handle("link:put", (_e, host, port, id, media, data) => link.put(String(host), Number(port), String(id), Number(media), Buffer.from(data)));
+ipcMain.handle("link:keep", async (_e, name, data) => {
+  const dir = backupDir();
+  await fs.mkdir(dir, { recursive: true });
+  const safe = String(name).replace(/[^A-Za-z0-9 _-]/g, "").trim().slice(0, 40) || "console";
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  await fs.writeFile(path.join(dir, `${safe}.${stamp}.bak`), Buffer.from(data));
+  const mine = (await fs.readdir(dir)).filter((f) => f.startsWith(`${safe}.`) && f.endsWith(".bak")).sort();
+  for (const old of mine.slice(0, Math.max(0, mine.length - KEEP_BACKUPS))) await fs.rm(path.join(dir, old));
+  return true;
+});
 ipcMain.handle("app:info", () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }));
 let stamp = null;
 ipcMain.handle("app:official", () => (stamp ??= app.isPackaged ? official(path.join(__dirname, ".."), app.getVersion()) : Promise.resolve(true)));
