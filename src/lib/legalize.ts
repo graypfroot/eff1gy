@@ -1,5 +1,5 @@
 import {
-  check, eggMovesBanned, giftMove, rngIssue, hyperKeys, hyperLevel, IV_OF, movesAnyLevel, realDate, SKETCH, sourceGens, wantAbility, wantGender, type Learnsets,
+  check, eggMovesBanned, gen5PidIssue, giftMove, rngIssue, hyperKeys, hyperLevel, IV_OF, movesAnyLevel, realDate, SKETCH, sourceGens, wantAbility, wantGender, type Learnsets,
 } from "./check";
 import { expForLevel, maxPP } from "./data";
 import type { Mon, SaveFile } from "./model";
@@ -130,6 +130,7 @@ export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null): boole
   fixMemories(save, m);
   fixTransfers(save, m);
   fixRng(save, m);
+  fixGen5Pid(save, m);
   fixEvents(save, m);
   fixEncounter(save, m);
   fixBalls(save, m);
@@ -161,4 +162,15 @@ function fixRng(save: SaveFile, m: Mon) {
   m.pid = hit.pid;
   m.ivs = hit.ivs;
   if (save.gen >= 4 && randomGender) m.genderId = gender === "M" ? 0 : 1;
+}
+
+function fixGen5Pid(save: SaveFile, m: Mon) {
+  if (!gen5PidIssue(save, m)) return;
+  const g = save.info(m)?.g ?? 255;
+  const genderOf = (pid: number) => (g === 0 || g >= 254 ? g : (pid & 0xff) >= g ? 0 : 1);
+  const shinyOf = (pid: number) => ((m.tid ^ m.sid ^ (pid >>> 16) ^ (pid & 0xffff)) & 0xffff) < 8;
+  const low = (m.pid ^ 1) >>> 0;
+  const high = (m.pid ^ 0x80000000) >>> 0;
+  if (genderOf(low) === genderOf(m.pid)) m.pid = low;
+  else if (shinyOf(high) === shinyOf(m.pid) && (m.species < 265 || m.species > 269)) m.pid = high;
 }

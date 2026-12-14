@@ -1,7 +1,7 @@
 import { expForLevel, maxPP } from "./data";
 import type { Gender, Mon, SaveFile } from "./model";
 import { ribbonIssues } from "./ribbons";
-import { pidIvMethod } from "./rng";
+import { gen5PidChecked, gen5PidOk, pidIvMethod } from "./rng";
 import { eventIssues } from "./events";
 import { encounterIssue, family, fromOutbreak } from "./encounters";
 import { ballIssues } from "./balls";
@@ -123,6 +123,12 @@ export function eggMovesBanned(save: SaveFile, m: Mon) {
   if (og === 3 && (save.gen > 3 || m.metLocation >= 253 || fromOutbreak(m))) return false;
   if (save.gen === og && og === 4 && (m.metLocation >= 2000 || m.metLocation === 233)) return false;
   return true;
+}
+
+export function gen5PidIssue(save: SaveFile, m: Mon): Issue | null {
+  if (save.gen !== 5 || originGen(m.originGame) !== 5 || m.isEgg || m.fateful) return null;
+  if ((m.eggLocation > 0 && m.eggLocation !== 0xffff) || m.eggDate.some(Boolean) || !gen5PidChecked(m)) return null;
+  return gen5PidOk(m) ? null : { text: "PID doesn't match how Gen 5 games make wild Pokémon", severe: true };
 }
 
 export function movesAnyLevel(save: SaveFile, m: Mon) {
@@ -332,7 +338,7 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   if (save.has("eggMet") && m.eggDate.some(Boolean) && !realDate(m.eggDate)) bad("Egg date isn't a real date");
 
   for (const r of ribbonIssues(save, m)) issues.push({ text: r.text, severe: r.severe });
-  const rng = rngIssue(save, m);
+  const rng = rngIssue(save, m) ?? gen5PidIssue(save, m);
   if (rng) issues.push(rng);
   for (const e of eventIssues(save, m)) issues.push({ text: e.text, severe: e.severe });
   const enc = encounterIssue(save, m);

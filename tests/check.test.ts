@@ -941,3 +941,38 @@ describe("gen 7 encounters", () => {
     expect(enc(s, m)?.text).toBe("Garchomp can't be found where it was met in Sun");
   });
 });
+
+describe("gen 5 pids", () => {
+  const pidIssue = (s: SaveFile, m: Mon) => check(s, m, null).find((i) => i.text.includes("Gen 5 games make wild"));
+  const wild = async () => {
+    const s = await open("b2w2");
+    const m = make(s, 504, [33], 12);
+    m.metLocation = 18;
+    m.metLevel = 12;
+    m.fateful = false;
+    m.eggLocation = 0;
+    m.x.hiddenAbility = 0;
+    const odd = (m.tid ^ m.sid ^ m.pid) & 1;
+    return { s, m, odd };
+  };
+
+  it("flags a wild one missing the top bit rule and fixes it", async () => {
+    const { s, m, odd } = await wild();
+    m.pid = (odd ? m.pid & 0x7fffffff : m.pid | 0x80000000) >>> 0;
+    expect(pidIssue(s, m)?.severe).toBe(true);
+    const shiny = s.isShiny(m), gender = s.gender(m);
+    legalize(s, m, null);
+    expect(pidIssue(s, m)).toBeUndefined();
+    expect(s.isShiny(m)).toBe(shiny);
+    expect(s.gender(m)).toBe(gender);
+  });
+
+  it("leaves starters and gifts alone", async () => {
+    const { s, m, odd } = await wild();
+    s.setSpecies(m, 495);
+    m.metLocation = 117;
+    m.metLevel = 5;
+    m.pid = (odd ? m.pid & 0x7fffffff : m.pid | 0x80000000) >>> 0;
+    expect(pidIssue(s, m)).toBeUndefined();
+  });
+});

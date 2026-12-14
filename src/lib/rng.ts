@@ -46,3 +46,19 @@ export function rollMethod1(accept: (pid: number) => boolean, seed: number): { p
   }
   return null;
 }
+
+const GIFT_SPOTS5: [number, number][] = [
+  [4, 5], [117, 5], [32, 10], [7, 25], [62, 15], [45, 50], [39, 70], [72, 25], [8, 10], [10, 25], [19, 30], [147, 60], [68, 5], [122, 1], [77, 25], [94, 30],
+];
+const ROAMERS5 = [641, 642, 380, 381];
+
+// gamefreak meant this to bump the shiny odds and got the operator precedence wrong, so wild gen 5 pids all carry this bit
+export function gen5PidOk(m: { pid: number; tid: number; sid: number }) {
+  return ((m.pid >>> 31) & 1) === ((m.tid ^ m.sid ^ m.pid) & 1);
+}
+
+export function gen5PidChecked(m: { metLocation: number; metLevel: number; species: number; x: Record<string, number> }) {
+  if (m.x.hiddenAbility || m.x.nSparkle || m.metLocation === 75 || m.metLocation >= 30000) return false;
+  if (ROAMERS5.includes(m.species)) return false;
+  return !GIFT_SPOTS5.some(([at, lv]) => at === m.metLocation && lv === m.metLevel);
+}
