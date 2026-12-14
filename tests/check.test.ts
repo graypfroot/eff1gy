@@ -868,3 +868,16 @@ describe("tera types", () => {
     expect(tera(wild.s, wild.m)).toBeUndefined();
   });
 });
+
+describe("trainer", () => {
+  it("wants your own Pokémon to have your trainer gender", async () => {
+    const s = await open("e");
+    const m = s.blank();
+    m.otGender = s.trainer.gender ? 0 : 1;
+    const has = () => check(s, m, null).find((i) => /trainer gender/.test(i.text));
+    expect(has()?.severe).toBe(true);
+    legalize(s, m, null);
+    expect(m.otGender).toBe(s.trainer.gender);
+    expect(has()).toBeUndefined();
+  });
+});
