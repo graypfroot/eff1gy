@@ -289,3 +289,20 @@ export function UpdateDialog({ status, version, onCheck, onInstall, onClose }: U
     </div>
   );
 }
+
+export function ShowdownDialog({ onImport, onClose }: { onImport: (text: string, legal: boolean) => void; onClose: () => void }) {
+  const [text, setText] = useState("");
+  const [legal, setLegal] = useState(true);
+  return (
+    <Dialog title={t("Import Showdown Sets")} onClose={onClose} wide>
+      <div className="sheet-body">
+        <textarea className="field showdown" autoFocus spellCheck={false} value={text} placeholder={t("Paste one or more sets")} onChange={(e) => setText(e.target.value)} />
+        <Check value={legal} onChange={setLegal}>{t("Make legal after importing")}</Check>
+      </div>
+      <footer>
+        <button className="btn" onClick={onClose}>{t("Cancel")}</button>
+        <button className="btn primary" disabled={!text.trim()} onClick={() => onImport(text, legal)}>{t("Import")}</button>
+      </footer>
+    </Dialog>
+  );
+}

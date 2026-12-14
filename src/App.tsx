@@ -6,7 +6,8 @@ import { check, loadLearnsets, type Learnsets } from "./lib/check";
 import { History } from "./lib/history";
 import { legalize } from "./lib/legalize";
 import { adopt } from "./lib/transfer";
-import { BatchDialog, CheckDialog, LegalizeDialog, UpdateDialog, type LegalFix } from "./components/Dialogs";
+import { BatchDialog, CheckDialog, LegalizeDialog, ShowdownDialog, UpdateDialog, type LegalFix } from "./components/Dialogs";
+import { applyShowdown, parseShowdown, toShowdown } from "./lib/showdown";
 import { NATURES } from "./lib/data";
 import { Editor } from "./components/Editor";
 import { Plaque } from "./components/Plaque";
@@ -104,7 +105,7 @@ export function App() {
   const [askBackup, setAskBackup] = useState(false);
   const backupOn = useRef(autoBackup);
   backupOn.current = autoBackup;
-  const [dialog, setDialog] = useState<"batch" | "check" | "update" | null>(null);
+  const [dialog, setDialog] = useState<"batch" | "check" | "update" | "showdown" | null>(null);
   const [legal, setLegal] = useState<{ fixes: LegalFix[]; left: number } | null>(null);
   const [liveNote, setLiveNote] = useState<LiveNote | null>(null);
   const onDisk = useRef<Uint8Array | null>(null);
@@ -401,9 +402,8 @@ export function App() {
     return firstFree();
   }, [save, sel, firstFree]);
 
-  const create = useCallback(() => {
-    const loc = target();
-    if (!save || !loc) return;
+  const fresh = useCallback((): Mon | null => {
+    if (!save) return null;
     const m = save.blank();
     const s = getSettings();
     if (s.newLevel) {
@@ -413,8 +413,59 @@ export function App() {
     }
     if (s.newBall && save.has("ball") && save.lists.balls.some(([v]) => v === s.newBall)) m.ball = s.newBall;
     if (s.newLanguage && save.has("language") && save.lists.languages.some(([v]) => v === s.newLanguage)) m.language = s.newLanguage;
-    place(loc, m);
-  }, [save, target, place]);
+    return m;
+  }, [save]);
+
+  const create = useCallback(() => {
+    const loc = target();
+    const m = fresh();
+    if (save && loc && m) place(loc, m);
+  }, [save, target, place, fresh]);
+
+  const importShowdown = useCallback((text: string, legal: boolean) => {
+    if (!save) return;
+    const sets = parseShowdown(text);
+    if (!sets.length) return toast(t("Nothing to import"), true);
+    const used = new Set<string>();
+    const free = (): Loc | null => {
+      const start = target();
+      const order = [...(start ? [start] : []), ...[box, ...save.boxes.map((_, i) => i).filter((i) => i !== box)].flatMap((b) => save.boxes[b].slots.map((_, index) => ({ box: b, index })))];
+      return order.find((l) => !save.get(l) && !used.has(`${l.box}:${l.index}`)) ?? null;
+    };
+    const s = getSettings();
+    const notes: string[] = [];
+    let first: Loc | null = null;
+    let count = 0;
+    for (const set of sets) {
+      const loc = free();
+      if (!loc) {
+        notes.push(t("No room left in the boxes"));
+        break;
+      }
+      const r = applyShowdown(save, fresh()!, set);
+      if ("error" in r) {
+        notes.push(r.error);
+        continue;
+      }
+      notes.push(...r.warnings);
+      if (legal) legalize(save, r.mon, learn, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer });
+      save.set(loc, r.mon);
+      used.add(`${loc.box}:${loc.index}`);
+      first ??= loc;
+      count++;
+    }
+    setDialog(null);
+    if (count && first) {
+      changed();
+      if (first.box !== PARTY) setBox(first.box);
+      setSel(first);
+    }
+    toast([t("Imported {n} Pokémon", { n: count }), ...notes.slice(0, 3)].join(" · "), notes.length > 0);
+  }, [save, box, target, fresh, learn, changed, toast]);
+
+  const copyText = useCallback((text: string, note: string) => {
+    void navigator.clipboard.writeText(text).then(() => toast(note), () => toast(t("Couldn't copy"), true));
+  }, [toast]);
 
   const copy = useCallback(() => {
     if (mon && save) {
@@ -546,6 +597,7 @@ export function App() {
           { label: t("New Pokémon"), shortcut: "Ctrl+N", disabled: !has, run: create },
           null,
           { label: t("Copy"), shortcut: "Ctrl+C", disabled: !canMon, run: copy },
+          { label: t("Copy as Showdown Set"), shortcut: "Ctrl+Shift+C", disabled: !canMon, run: () => save && mon && copyText(toShowdown(save, mon), t("Copied")) },
           { label: t("Paste"), shortcut: "Ctrl+V", disabled: !has || !clip || !sel, run: paste },
           { label: t("Delete"), shortcut: "Delete", disabled: !mon || !sel || !save?.canClear(sel), run: remove },
         ],
@@ -570,6 +622,14 @@ export function App() {
           { label: t("Make Selected Pokémon Legal"), disabled: !mon || !sel || mon.bad, run: () => mon && sel && makeLegal([[mon, sel]]) },
           { label: t("Make All Pokémon Legal"), disabled: !has, run: () => save && makeLegal([...save.all()]) },
           null,
+          { label: t("Import Showdown Sets…"), shortcut: "Ctrl+Shift+V", disabled: !has, run: () => setDialog("showdown") },
+          {
+            label: t("Copy Box as Showdown Team"), disabled: !has, run: () => {
+              const list = save!.boxes[box].slots.filter((m): m is Mon => !!m && !m.bad);
+              copyText(list.map((m) => toShowdown(save!, m)).join("\n\n"), t("Copied {n} sets", { n: list.length }));
+            },
+          },
+          null,
           { label: t("Sort Box"), disabled: !has, run: () => { save!.sortBox(box); changed(); } },
           { label: t("Sort All Boxes"), disabled: !has, run: () => { save!.boxes.forEach((_, i) => save!.sortBox(i)); changed(); } },
           null,
@@ -585,7 +645,7 @@ export function App() {
         ],
       },
     ];
-  }, [save, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue, lang]);
+  }, [save, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue, copyText, lang]);
 
   useShortcuts(menus);
 
@@ -596,6 +656,7 @@ export function App() {
     return m
       ? [
           { label: t("Copy"), shortcut: "Ctrl+C", disabled: m.bad, run: copy },
+          { label: t("Copy as Showdown Set"), disabled: m.bad, run: () => copyText(toShowdown(save, m), t("Copied")) },
           { label: t("Paste"), shortcut: "Ctrl+V", disabled: !clip, run: paste },
           ...(pkm ? [null, { label: t("Export…"), disabled: m.bad, run: () => void exportMon() }] : []),
           null,
@@ -607,8 +668,9 @@ export function App() {
           { label: t("New Pokémon"), shortcut: "Ctrl+N", run: create },
           { label: t("Paste"), shortcut: "Ctrl+V", disabled: !clip, run: paste },
           ...(pkm ? [null, { label: t("Import…"), run: () => void importMon() }] : []),
+          { label: t("Import Showdown Sets…"), run: () => setDialog("showdown") },
         ];
-  }, [save, ctx, clip, copy, paste, exportMon, remove, create, importMon, makeLegal, lang]);
+  }, [save, ctx, clip, copy, paste, exportMon, remove, create, importMon, makeLegal, copyText, lang]);
 
   const fileDrop = {
     onDragOver: (e: React.DragEvent) => {
@@ -805,6 +867,7 @@ export function App() {
             setSel(loc);
           }} />
       )}
+      {save && dialog === "showdown" && <ShowdownDialog onImport={importShowdown} onClose={() => setDialog(null)} />}
       {dialog === "update" && (
         <UpdateDialog status={update} version={version} onClose={() => setDialog(null)} onInstall={installUpdate}
           onCheck={() => {
