@@ -343,6 +343,8 @@ export abstract class SaveFile {
     const wasDefault = !this.data.species[m.species] || m.nickname === this.defaultName(m.species);
     m.species = species;
     m.form = 0;
+    const forms = this.formOptions(m);
+    if (forms.length && !forms.some(([v]) => v === 0)) m.form = forms[0][0];
     if (wasDefault && !m.isEgg) m.nickname = this.defaultName(species);
     const abilities = this.abilityOptions(m);
     if (abilities.length && !abilities.some(([v]) => v === this.abilityValue(m))) this.setAbility(m, abilities[0][0]);

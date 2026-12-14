@@ -42,6 +42,7 @@ const CONFIG: SCConfig = {
   features: ["item", "friendship", "pid", "ec", "sid", "trainerGender", "met", "metDate", "eggMet",
     "relearn", "fateful", "nicknamed", "statNature", "otGender", "language", "origin", "ball", "markings"],
   metLocation: 0,
+  starter: 399,
 };
 
 const GENERAL = "17,23-29,39,41,50,54,72-73,75,80-85,90-92,107-110,149-155,157-164,166,168,233,252,321-327,583,849," +

@@ -28,6 +28,7 @@ export interface SCConfig {
   features: Feature[];
   metLocation: number;
   languages?: Option[];
+  starter?: number;
 }
 
 export const PER_BOX = 30;
@@ -342,7 +343,7 @@ export abstract class SCSave extends SaveFile {
   blank(): Mon {
     const m = newMon();
     const t = this.trainer;
-    const species = this.data.species.findIndex((s) => s !== null);
+    const species = this.cfg.starter ?? this.data.species.findIndex((s) => s !== null);
     m.species = species;
     m.nickname = this.defaultName(species);
     m.otName = t.name;

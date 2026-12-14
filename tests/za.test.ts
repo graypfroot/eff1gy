@@ -24,7 +24,7 @@ const kit = (revision?: number): Kit => ({
   countAt: -1,
   boxStats: true,
   version: 52,
-  species: [25, 445, 143],
+  species: [25, 445, 658],
   trainer: { name: "Paxton", tid: 12345, sid: 54321, gender: 1, money: 3000, hours: 12, minutes: 34, seconds: 56 },
   bag: [
     { pocket: 0, item: 17, start: 5 },
@@ -90,6 +90,18 @@ describe("Legends: Z-A: specifics", () => {
       expect(party.subarray(0x158, ZA.partySlot)).toEqual(partyWas);
       expect(party.subarray(ZA.partySlot)).toEqual(blockOf(file, ZA.party).data.subarray(ZA.partySlot));
     }
+  });
+
+  it("only offers the species and forms the game has", () => {
+    const s = open(blankZA());
+    const names = (n: number) => (s.data.species[n] as { fn?: (string | null)[] } | null)?.fn ?? [];
+    expect(s.data.species.filter(Boolean)).toHaveLength(364);
+    expect(s.data.species[143]).toBeNull();
+    expect(s.data.species[19]).toBeNull();
+    expect(s.data.species[1000]).not.toBeNull();
+    expect(names(26)).toEqual(["", "Alola", "Mega-X", "Mega-Y"]);
+    expect(names(105)).toEqual(["", "Alola", null]);
+    expect(names(25).filter((f) => f !== null)).toEqual([""]);
   });
 
   it("keeps play time as one running total of seconds", () => {

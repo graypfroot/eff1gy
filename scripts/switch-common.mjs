@@ -51,7 +51,9 @@ function genderThreshold(s) {
 
 const RENAME = { "Nidoran-F": "Nidoran♀", "Nidoran-M": "Nidoran♂" };
 
-export async function build({ file, dex, itemGen, maxSpecies, maxMove, maxItem, hasSpecies, hasMove, locationGen, keepLocation = () => true, extraLocations = {}, extraItems = {} }) {
+const STORED = new Set(["Xerneas-Neutral"]);
+
+export async function build({ file, dex, itemGen, maxSpecies, maxMove, maxItem, hasSpecies, hasForm = () => true, hasMove, locationGen, keepLocation = () => true, extraLocations = {}, extraItems = {} }) {
   const [speciesCsv, expCsv, itemIdx, itemNames, locIdx, locNames] = await Promise.all(
     ["pokemon_species", "experience", "item_game_indices", "item_names", "location_game_indices", "location_names"].map(csv));
 
@@ -93,7 +95,8 @@ export async function build({ file, dex, itemGen, maxSpecies, maxMove, maxItem, 
     if (order.length > 1) {
       const forms = order.map((name) => {
         const f = dex.species.get(name);
-        return f.exists && (name === s.name || hasSpecies(f)) ? f : null;
+        if (!f.exists) return null;
+        return (name === s.name || STORED.has(name) ? hasForm(f) : hasSpecies(f)) ? f : null;
       });
       entry.fn = forms.map((f) => (f === null ? null : f.name === s.name ? "" : f.forme || f.name.slice(s.name.length + 1)));
       entry.fn = entry.fn.map((label, i) => (label !== null && entry.fn.indexOf(label) < i ? `${label || "Normal"} (alt)` : label));

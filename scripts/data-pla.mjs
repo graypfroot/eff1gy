@@ -1,16 +1,26 @@
 import { Dex } from "@pkmn/dex";
+import { readFileSync } from "node:fs";
 import { build } from "./switch-common.mjs";
 
 const real = (x) => x.isNonstandard !== "CAP" && x.isNonstandard !== "Custom" && x.isNonstandard !== "LGPE";
+const dex = Dex.forGen(8);
+const present = JSON.parse(readFileSync(new URL("./data/pla-present.json", import.meta.url), "utf8"));
+const formIndex = (x) => {
+  const base = dex.species.get(x.baseSpecies);
+  return (base.formeOrder ?? [base.name]).indexOf(x.name);
+};
+const hasForm = (x) => (present[x.num] ?? []).includes(formIndex(x));
+const inGame = (x) => real(x) && !!present[x.num] && !x.isMega && !x.isPrimal && (x.name === x.baseSpecies || hasForm(x));
 
 await build({
   file: "pla.json",
-  dex: Dex.forGen(8),
+  dex,
   itemGen: 8,
   maxSpecies: 905,
   maxMove: 850,
   maxItem: 1828,
-  hasSpecies: (s) => real(s) && !s.isMega && !s.isPrimal,
+  hasSpecies: inGame,
+  hasForm,
   hasMove: real,
   locationGen: 0,
 });

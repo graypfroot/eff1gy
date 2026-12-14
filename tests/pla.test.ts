@@ -112,11 +112,13 @@ describe("Legends: Arceus: specifics", () => {
     const s = open(blankPLA());
     const m = s.blank();
     s.setSpecies(m, 58);
-    expect(s.formOptions(m).map(([, n]) => n)).toEqual(["Normal", "Hisui"]);
-    m.form = 1;
+    expect(s.formOptions(m).map(([, n]) => n)).toEqual(["Hisui"]);
+    expect(m.form).toBe(1);
     expect(s.info(m)!.t).toEqual(["Fire", "Rock"]);
     expect(s.data.species[899]!.n).toBe("Wyrdeer");
     expect(s.data.maxSpecies).toBe(905);
+    expect(s.data.species.filter(Boolean)).toHaveLength(242);
+    expect(s.data.species[1]).toBeNull();
   });
 
   it("sizes the satchel by its upgrades and writes 4-byte item slots", () => {
