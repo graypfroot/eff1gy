@@ -184,7 +184,7 @@ img { -webkit-user-drag: none; }
 .combo .muted { color: var(--text-3); }
 .combo-pop {
   position: fixed;
-  z-index: 120;
+  z-index: 260;
   display: flex;
   flex-direction: column;
   background: var(--surface-2);
@@ -701,3 +701,10 @@ button.check { border: 0; background: none; padding: 0; }
 .link-install b { font-size: 13.5px; }
 .link-install p { margin: 4px 0 0; color: var(--text-2); font-size: 12.5px; }
 .link-install p.muted { color: var(--text-3); }
+
+.lang-flag { width: 18px; height: 12px; flex: none; display: inline-block; border-radius: 2px; overflow: hidden; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25); }
+.lang-flag svg { display: block; width: 100%; height: 100%; }
+.lang-flag.none { box-shadow: none; color: var(--text-2); width: 14px; height: 14px; }
+:root:lang(ja) { --font: "Nunito Variable", "Yu Gothic UI", "Meiryo UI", "Hiragino Sans", system-ui, sans-serif; }
+:root:lang(ko) { --font: "Nunito Variable", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+:root:lang(zh-Hans) { --font: "Nunito Variable", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif; }

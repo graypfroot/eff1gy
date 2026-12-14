@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import raw from "../data/hidden.json";
 import type { Mon, SaveFile } from "./model";
 import { originGen } from "./check";
@@ -22,16 +23,16 @@ export function hiddenIssues(save: SaveFile, m: Mon): HiddenIssue[] {
   if (!info) return [];
   const name = save.data.species[m.species]?.n ?? "This Pokémon";
   const og = originGen(m.originGame);
-  if (og === 3 || og === 4) return [{ text: "Pokémon from Gen 3 and 4 games never have their hidden ability", severe: true }];
+  if (og === 3 || og === 4) return [{ text: t("Pokémon from Gen 3 and 4 games never have their hidden ability"), severe: true }];
   const hidden = save.gen === 5 ? (info as { h?: number }).h : info.ai?.[2];
   if (!hidden) return [];
   const fam = family(m.species);
   if (og < 5 || og > 7 || m.fateful) return [];
   if (fam.every((s) => DATA.unreleased[og]?.includes(s))) {
-    return [{ text: `${name}'s hidden ability wasn't out yet in Gen ${og}`, severe: true }];
+    return [{ text: t("{name}'s hidden ability wasn't out yet in Gen {gen}", { name, gen: og }), severe: true }];
   }
   if (og === 5 && save.gender(m) === "F" && fam.every((s) => DATA.maleOnly[5]?.includes(s))) {
-    return [{ text: `In Gen 5, ${name} could only have its hidden ability as a male`, severe: true }];
+    return [{ text: t("In Gen 5, {name} could only have its hidden ability as a male", { name }), severe: true }];
   }
   return [];
 }

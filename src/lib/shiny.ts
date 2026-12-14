@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { Mon, SaveFile } from "./model";
 import { family } from "./encounters";
 
@@ -82,7 +83,7 @@ export function shinyIssue(save: SaveFile, m: Mon) {
   const name = save.data.species[m.species]?.n ?? "This Pokémon";
   const game = save.lists.games.find(([v]) => v === m.originGame)?.[1] ?? "its game";
   if ([...BW, ...B2W2].includes(m.originGame) && (m.metLocation === DREAM_WORLD || m.metLocation === DREAM_RADAR)) {
-    return { text: `Pokémon from the ${m.metLocation === DREAM_WORLD ? "Dream World" : "Dream Radar"} are never shiny`, severe: true };
+    return { text: m.metLocation === DREAM_WORLD ? t("Pokémon from the Dream World are never shiny") : t("Pokémon from the Dream Radar are never shiny"), severe: true };
   }
   const fam = family(m.species);
   const hit = LOCKS.find((l) =>
@@ -100,7 +101,7 @@ export function shinyIssue(save: SaveFile, m: Mon) {
     (g.form === undefined || m.form === g.form) &&
     (!g.label || g.label.test(formName)));
   if (!hit && !gift) return null;
-  return { text: `${name} from this encounter in ${game} can't be shiny`, severe: true };
+  return { text: t("{name} from this encounter in {game} can't be shiny", { name, game }), severe: true };
 }
 
 export function fixShiny(save: SaveFile, m: Mon) {

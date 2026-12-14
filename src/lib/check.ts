@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { expForLevel, maxPP } from "./data";
 import type { Gender, Mon, SaveFile } from "./model";
 import { ribbonIssues } from "./ribbons";
@@ -129,7 +130,7 @@ export function eggMovesBanned(save: SaveFile, m: Mon) {
 export function gen5PidIssue(save: SaveFile, m: Mon): Issue | null {
   if (save.gen !== 5 || originGen(m.originGame) !== 5 || m.isEgg || m.fateful) return null;
   if ((m.eggLocation > 0 && m.eggLocation !== 0xffff) || m.eggDate.some(Boolean) || !gen5PidChecked(m)) return null;
-  return gen5PidOk(m) ? null : { text: "PID doesn't match how Gen 5 games make wild Pokémon", severe: true };
+  return gen5PidOk(m) ? null : { text: t("PID doesn't match how Gen 5 games make wild Pokémon"), severe: true };
 }
 
 export function movesAnyLevel(save: SaveFile, m: Mon) {
@@ -149,7 +150,7 @@ export function rngIssue(save: SaveFile, m: Mon): Issue | null {
   const hatched = (save.gen === 3 && m.metLevel === 0) || m.eggLocation > 0 || m.eggDate.some(Boolean);
   if (hatched || pidIvMethod(m.pid, m.ivs)) return null;
   const soft = (og === 3 && save.gen > 3) || (og === 4 && (save.gen > 4 || save.isShiny(m)));
-  return { text: "PID and IVs don't fit the pattern the game creates Pokémon with", severe: !soft };
+  return { text: t("PID and IVs don't fit the pattern the game creates Pokémon with"), severe: !soft };
 }
 
 const loaded = new Map<number, Promise<Learnsets | null>>();
@@ -241,25 +242,25 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   const bad = (text: string) => issues.push({ text, severe: true });
   const odd = (text: string) => issues.push({ text, severe: false });
   if (m.bad) {
-    bad("Data is unreadable");
+    bad(t("Data is unreadable"));
     return issues;
   }
   const d = save.data;
   const info = save.info(m);
   if (!info) {
-    bad("Species is not in this game");
+    bad(t("Species is not in this game"));
     return issues;
   }
   const name = d.species[m.species]?.n ?? "This Pokémon";
 
   const forms = save.formOptions(m);
-  if (forms.length && !forms.some(([v]) => v === m.form)) bad("Form does not exist for this species");
+  if (forms.length && !forms.some(([v]) => v === m.form)) bad(t("Form does not exist for this species"));
 
-  if (m.level < 1 || m.level > 100) bad("Level is out of range");
+  if (m.level < 1 || m.level > 100) bad(t("Level is out of range"));
   else {
     const floor = expForLevel(d, m.species, m.level);
     const next = m.level < 100 ? expForLevel(d, m.species, m.level + 1) : Infinity;
-    if (m.exp < floor || m.exp >= next) bad("Experience does not match the level");
+    if (m.exp < floor || m.exp >= next) bad(t("Experience does not match the level"));
   }
 
   const gens = sourceGens(save, m);
@@ -268,20 +269,20 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   const anyLevel = hatched || (og === 3 && save.gen > 3);
   const noEggMoves = eggMovesBanned(save, m);
   const known = m.moves.filter(Boolean);
-  if (!known.length) bad("Has no moves");
-  if (new Set(known).size !== known.length) bad("Knows the same move twice");
-  if (m.moves.some((move, i) => move && m.moves.slice(0, i).includes(0))) odd("Empty move slot before a move");
+  if (!known.length) bad(t("Has no moves"));
+  if (new Set(known).size !== known.length) bad(t("Knows the same move twice"));
+  if (m.moves.some((move, i) => move && m.moves.slice(0, i).includes(0))) odd(t("Empty move slot before a move"));
   m.moves.forEach((move, i) => {
     if (!move) return;
     const data = d.moves[move];
-    if (!data) return bad(`Move #${move} is not in this game`);
-    if (m.ppUps[i] > 3) bad(`${data.n} has more than 3 PP Ups`);
-    else if (m.pp[i] > maxPP(d, move, m.ppUps[i])) odd(`${data.n} has more PP than its maximum`);
+    if (!data) return bad(t("Move #{move} is not in this game", { move }));
+    if (m.ppUps[i] > 3) bad(t("{move} has more than 3 PP Ups", { move: data.n }));
+    else if (m.pp[i] > maxPP(d, move, m.ppUps[i])) odd(t("{move} has more PP than its maximum", { move: data.n }));
     if (learn && !m.isEgg && move !== SKETCH && (!learn.only || learn.only.includes(m.originGame))) {
       const lv = learn.need(m.species, move, gens);
-      if (!lv) bad(`${name} cannot learn ${data.n}`);
-      else if (lv > m.level && !anyLevel) bad(`${name} only learns ${data.n} at level ${lv}`);
-      else if (noEggMoves && !giftMove(m, move) && learn.eggOnly(m.species, move, gens)) bad(`${name} only gets ${data.n} from breeding, but it wasn't hatched`);
+      if (!lv) bad(t("{name} cannot learn {move}", { name, move: data.n }));
+      else if (lv > m.level && !anyLevel) bad(t("{name} only learns {move} at level {level}", { name, move: data.n, level: lv }));
+      else if (noEggMoves && !giftMove(m, move) && learn.eggOnly(m.species, move, gens)) bad(t("{name} only gets {move} from breeding, but it wasn't hatched", { name, move: data.n }));
     }
   });
 
@@ -289,54 +290,54 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   if (m.ivs.some((v) => v > save.maxIv)) bad(gb ? "DV above 15" : "IV above 31");
   if (m.evs.some((v) => v > save.maxEv)) bad(gb ? "Stat experience above 65535" : `EV above ${save.maxEv}`);
   const total = m.evs.reduce((a, b) => a + b, 0);
-  if (save.evLimit && total > save.evLimit) bad(`EV total ${total} is over ${save.evLimit}`);
+  if (save.evLimit && total > save.evLimit) bad(t("EV total {total} is over {limit}", { total, limit: save.evLimit }));
 
   const abilities = save.abilityOptions(m);
-  if (abilities.length && !abilities.some(([v]) => v === save.abilityValue(m))) bad("Ability does not belong to this species");
+  if (abilities.length && !abilities.some(([v]) => v === save.abilityValue(m))) bad(t("Ability does not belong to this species"));
 
   if (save.gen >= 2) {
     const want = info.g === 255 ? "-" : info.g === 254 ? "F" : info.g === 0 ? "M" : null;
     if (want && save.gender(m) !== want) bad(want === "-" ? `${name} is genderless` : `${name} is always ${want === "F" ? "female" : "male"}`);
   }
 
-  if (!m.otName) bad("Trainer name is empty");
-  if (!m.nickname && !m.isEgg) odd("Nickname is empty");
-  if (save.has("met") && !m.isEgg && m.metLevel > m.level) bad("Met at a higher level than it is now");
-  if (save.has("item") && m.item && !d.items.has(m.item)) odd(`Held item #${m.item} is not a known item`);
-  if (save.has("ball") && save.lists.balls.length && !save.lists.balls.some(([v]) => v === m.ball)) odd("Ball is not a known ball");
+  if (!m.otName) bad(t("Trainer name is empty"));
+  if (!m.nickname && !m.isEgg) odd(t("Nickname is empty"));
+  if (save.has("met") && !m.isEgg && m.metLevel > m.level) bad(t("Met at a higher level than it is now"));
+  if (save.has("item") && m.item && !d.items.has(m.item)) odd(t("Held item #{item} is not a known item", { item: m.item }));
+  if (save.has("ball") && save.lists.balls.length && !save.lists.balls.some(([v]) => v === m.ball)) odd(t("Ball is not a known ball"));
 
   const foreign = save.nickLen < 10 && m.language !== 1;
-  if (!foreign && m.nickname.length > save.nickLen) bad("Nickname is too long");
-  if (!foreign && m.otName.length > save.otLen) bad("Trainer name is too long");
-  if (/�/.test(m.nickname + m.otName)) odd("Name has characters the game can't show");
+  if (!foreign && m.nickname.length > save.nickLen) bad(t("Nickname is too long"));
+  if (!foreign && m.otName.length > save.otLen) bad(t("Trainer name is too long"));
+  if (/�/.test(m.nickname + m.otName)) odd(t("Name has characters the game can't show"));
 
   if (save.gen >= 3) {
     const v = save.gen >= 6 ? m.ec : m.pid;
     const silcoon = ((v >>> 16) % 10) < 5;
-    if (SILCOON.has(m.species) && !silcoon) odd("Unless it was caught like this, its Wurmple would have become Cascoon");
-    if (CASCOON.has(m.species) && silcoon) odd("Unless it was caught like this, its Wurmple would have become Silcoon");
+    if (SILCOON.has(m.species) && !silcoon) odd(t("Unless it was caught like this, its Wurmple would have become Cascoon"));
+    if (CASCOON.has(m.species) && silcoon) odd(t("Unless it was caught like this, its Wurmple would have become Silcoon"));
   }
 
   if (save.has("origin") && !m.isEgg && save.lists.games.length && !save.lists.games.some(([v]) => v === m.originGame)) {
-    if (m.originGame === 0) odd("Origin game is blank");
-    else bad("Came from a game that can't send Pokémon here");
+    if (m.originGame === 0) odd(t("Origin game is blank"));
+    else bad(t("Came from a game that can't send Pokémon here"));
   }
 
   if (save.gen >= 4 && og >= 3 && og <= 5 && info.g > 0 && info.g < 254 && !AZURILL_LINE.has(m.species)) {
     const want = (m.pid & 0xff) >= info.g ? "M" : "F";
-    if (save.gender(m) !== want) bad("Gender doesn't match its PID");
+    if (save.gender(m) !== want) bad(t("Gender doesn't match its PID"));
   }
 
   if ((save.gen === 4 || save.gen === 5) && og >= 4 && !m.x.hiddenAbility) {
     const ai = info.ai ?? [];
     if (ai.length > 1 && ai[0] !== ai[1]) {
       const shift = save.gen === 5 && m.originGame >= 20 ? 16 : 0;
-      if (m.ability !== ai[(m.pid >>> shift) & 1]) bad("Ability doesn't match its PID");
+      if (m.ability !== ai[(m.pid >>> shift) & 1]) bad(t("Ability doesn't match its PID"));
     }
   }
 
-  if (save.has("metDate") && !m.isEgg && !realDate(m.metDate)) bad("Met date isn't a real date");
-  if (save.has("eggMet") && m.eggDate.some(Boolean) && !realDate(m.eggDate)) bad("Egg date isn't a real date");
+  if (save.has("metDate") && !m.isEgg && !realDate(m.metDate)) bad(t("Met date isn't a real date"));
+  if (save.has("eggMet") && m.eggDate.some(Boolean) && !realDate(m.eggDate)) bad(t("Egg date isn't a real date"));
 
   for (const r of ribbonIssues(save, m)) issues.push({ text: r.text, severe: r.severe });
   const rng = rngIssue(save, m) ?? gen5PidIssue(save, m);
@@ -358,8 +359,8 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   const htLevel = /Scarlet|Violet/.test(save.game) ? 50 : /Z-A|Arceus/.test(save.game) ? 0 : 100;
   const trained = Object.keys(m.x).filter((k) => k.startsWith("hyper") && m.x[k] && k.slice(5) in IV_OF);
   if (htLevel && trained.length) {
-    if (m.level < htLevel) bad(`Hyper Trained below level ${htLevel}`);
-    if (trained.some((k) => m.ivs[IV_OF[k.slice(5)]] === 31)) bad("Hyper Trained an IV that was already 31");
+    if (m.level < htLevel) bad(t("Hyper Trained below level {level}", { level: htLevel }));
+    if (trained.some((k) => m.ivs[IV_OF[k.slice(5)]] === 31)) bad(t("Hyper Trained an IV that was already 31"));
   }
   return issues;
 }

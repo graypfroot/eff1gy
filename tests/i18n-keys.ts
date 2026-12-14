@@ -1,0 +1,42 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+export const RUNTIME_KEYS = [
+  "Items", "Key Items", "TMs & HMs", "Medicine", "Berries", "TMs", "Candy", "Power-Ups", "Catching", "Battle", "Mail", "Balls", "Battle Items", "PC",
+  "Z-Crystals", "Poké Balls", "Other Items", "Treasures", "Picnic", "Materials", "TMs & TRs", "Ingredients", "Roto Powers", "Mega Stones", "Satchel",
+  "Item Storage", "Recipes",
+  "Hidden Ability", "N's Pokémon", "Pokéstar fame", "Encounter type", "Cool", "Beauty", "Cute", "Smart", "Tough", "Sheen", "{stat} AV",
+  "{stat} hyper trained", "Height", "Weight", "Favorite", "Current handler", "Handler name", "Handler gender", "Shiny Leaves (bits)",
+  "Handler friendship", "OT affection", "Handler affection", "3DS country", "3DS sub-region", "3DS console region", "Hyper Trained {stat}",
+  "Marking {mark}", "Contest: {stat}", "Tera Type (original)", "Tera Type (changed to)", "Obedience level", "Height scalar", "Weight scalar", "Scale",
+  "Dynamax Level", "Gigantamax Factor", "Clever", "Handler language", "Encounter type (Gen 4)", "Alpha", "Noble", "Effort Level {stat}", "Alpha move",
+  "Mastered move flags (hex)", "Purchased move flags (hex)",
+  "Original Trainer", "Latest handler", "Male", "Female", "Japan", "Americas", "Europe", "China", "Korea", "Taiwan", "No", "Yes", "Blue", "Pink",
+  "Not changed",
+  "Boxes", "Trainer", "Bag", "Main", "Stats", "Moves", "Origin",
+  "Japanese", "English", "French", "Italian", "German", "Spanish", "Korean", "Chinese (Simplified)", "Chinese (Traditional)", "Same as the game",
+  "wrong code", "can't read the cartridge", "can't read that save", "unknown save", "that save is the wrong size for this game",
+  "the cartridge write failed, the old save is in sd:/eff1gy/backups", "the cartridge write failed, the old save was put back",
+  "can't read the current save", "couldn't write the save", "unknown request", "can't read that save, close the game first",
+  "can't read the current save, close the game first", "couldn't write the save, the old one was put back",
+  "The console stopped answering", "The console sent something unexpected", "The console sent something too big to be a save", "The connection dropped",
+  "File is too large to be a save", "Eff1gy can only open files you picked",
+  "Discard unsaved changes?", "Discard", "Cancel", "Save files", "All files", "Pokémon files", "Edit",
+];
+
+const walk = (d: string): string[] =>
+  readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : /\.tsx?$/.test(e.name) ? [join(d, e.name)] : []));
+
+export function sourceKeys(root = "src"): string[] {
+  const keys = new Set<string>(RUNTIME_KEYS);
+  for (const f of walk(root)) {
+    const src = readFileSync(f, "utf8");
+    for (const m of src.matchAll(/\b(?:t|tNodes)\(\s*("(?:[^"\\]|\\.)*")/g)) keys.add(JSON.parse(m[1]));
+    for (const m of src.matchAll(/\bt\(\s*([A-Z_]+)\b/g)) {
+      const def = new RegExp(`const ${m[1]}\\s*=\\s*("(?:[^"\\\\]|\\\\.)*")`).exec(src) ?? new RegExp(`const ${m[1]}\\s*=\\s*\\n\\s*("(?:[^"\\\\]|\\\\.)*")`).exec(src);
+      if (def) keys.add(JSON.parse(def[1]));
+    }
+    for (const m of src.matchAll(/title: ("(?:[^"\\]|\\.)*"), text:/g)) keys.add(JSON.parse(m[1]));
+  }
+  return [...keys].sort();
+}

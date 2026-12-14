@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { t } from "../lib/i18n";
 import type { Option, SaveFile } from "../lib";
 import { Icon } from "./Icon";
 import { Combo, Num, Seg, Text } from "./controls";
@@ -9,7 +10,7 @@ interface Props {
 }
 
 export function TrainerPanel({ save, onChange }: Props) {
-  const t = save.trainer;
+  const tr = save.trainer;
   const set = (fn: () => void) => {
     fn();
     onChange();
@@ -19,53 +20,53 @@ export function TrainerPanel({ save, onChange }: Props) {
     <div className="scroll">
       <div className="panel">
         <div className="block">
-          <h3>Trainer</h3>
+          <h3>{t("Trainer")}</h3>
           <div className="kv">
-            <label>Name</label>
+            <label>{t("Name")}</label>
             <div className="row">
-              <Text value={t.name} max={save.otLen} clean={save.cleanText} onChange={(s) => set(() => (t.name = s))} />
+              <Text value={tr.name} max={save.otLen} clean={save.cleanText} onChange={(s) => set(() => (tr.name = s))} />
               {save.has("trainerGender") && (
-                <Seg value={t.gender ? "F" : "M"} onChange={(g) => set(() => (t.gender = g === "F" ? 1 : 0))}
+                <Seg value={tr.gender ? "F" : "M"} onChange={(g) => set(() => (tr.gender = g === "F" ? 1 : 0))}
                   options={[{ id: "M", label: <span className="male">♂</span> }, { id: "F", label: <span className="female">♀</span> }]} />
               )}
             </div>
             <label>ID</label>
             <div className="row">
-              <Num value={t.tid} max={65535} onChange={(v) => set(() => (t.tid = v))} />
+              <Num value={tr.tid} max={65535} onChange={(v) => set(() => (tr.tid = v))} />
               {save.has("sid") && (
                 <>
-                  <span className="aside">Secret</span>
-                  <Num value={t.sid} max={65535} onChange={(v) => set(() => (t.sid = v))} />
+                  <span className="aside">{t("Secret")}</span>
+                  <Num value={tr.sid} max={65535} onChange={(v) => set(() => (tr.sid = v))} />
                 </>
               )}
             </div>
-            <label>Money</label>
-            <Num value={Math.min(t.money, save.maxMoney)} max={save.maxMoney} onChange={(v) => set(() => (t.money = v))} />
+            <label>{t("Money")}</label>
+            <Num value={Math.min(tr.money, save.maxMoney)} max={save.maxMoney} onChange={(v) => set(() => (tr.money = v))} />
             {save.has("coins") && (
               <>
-                <label>Coins</label>
-                <Num value={Math.min(t.coins, save.maxCoins)} max={save.maxCoins} onChange={(v) => set(() => (t.coins = v))} />
+                <label>{t("Coins")}</label>
+                <Num value={Math.min(tr.coins, save.maxCoins)} max={save.maxCoins} onChange={(v) => set(() => (tr.coins = v))} />
               </>
             )}
-            <label>Play time</label>
+            <label>{t("Play time")}</label>
             <div className="row">
-              <Num value={t.hours} max={save.gen === 1 ? 255 : 999} onChange={(v) => set(() => (t.hours = v))} />
+              <Num value={tr.hours} max={save.gen === 1 ? 255 : 999} onChange={(v) => set(() => (tr.hours = v))} />
               <span className="aside">h</span>
-              <Num value={t.minutes} max={59} onChange={(v) => set(() => (t.minutes = v))} />
+              <Num value={tr.minutes} max={59} onChange={(v) => set(() => (tr.minutes = v))} />
               <span className="aside">m</span>
-              <Num value={t.seconds} max={59} onChange={(v) => set(() => (t.seconds = v))} />
+              <Num value={tr.seconds} max={59} onChange={(v) => set(() => (tr.seconds = v))} />
               <span className="aside">s</span>
             </div>
           </div>
         </div>
         <div className="block">
-          <h3>Save file</h3>
+          <h3>{t("Save file")}</h3>
           <div className="kv">
-            <label>Game</label><span className="value">{save.game}</span>
-            <label>File</label><span className="value">{save.fileName}</span>
-            <label>Integrity</label>
+            <label>{t("Game")}</label><span className="value">{save.game}</span>
+            <label>{t("File")}</label><span className="value">{save.fileName}</span>
+            <label>{t("Integrity")}</label>
             <span className="value" style={{ color: failed.length ? "var(--bad)" : "var(--good)" }}>
-              {failed.length ? `Checksum mismatch: ${failed.map((c) => c.name).join(", ")}` : `${save.checks.length} of ${save.checks.length} checksums valid`}
+              {failed.length ? t("Checksum mismatch: {names}", { names: failed.map((c) => c.name).join(", ") }) : t("{n} of {total} checksums valid", { n: save.checks.length, total: save.checks.length })}
             </span>
           </div>
         </div>
@@ -81,7 +82,7 @@ export function BagPanel({ save, onChange }: Props) {
     (): Option[] => (pocket ? pocket.items.map((id): Option => [id, save.data.items.get(id) ?? `#${id}`]).sort((a, b) => a[1].localeCompare(b[1])) : []),
     [pocket, save],
   );
-  if (!pocket) return <div className="empty-ed">No bag data</div>;
+  if (!pocket) return <div className="empty-ed">{t("No bag data")}</div>;
 
   const firstFree = pocket.slots.findIndex((s) => !s.item);
   const rows = pocket.fixed ? pocket.slots.map((_, i) => i)
@@ -93,7 +94,7 @@ export function BagPanel({ save, onChange }: Props) {
           const used = p.slots.filter((s) => (p.fixed ? s.qty : s.item)).length;
           return (
             <button key={p.name} className={"pocket" + (p === pocket ? " on" : "")} onClick={() => setIndex(i)}>
-              <span>{p.name}</span><small>{used}{p.fixed ? "" : ` / ${p.slots.length}`}</small>
+              <span>{t(p.name)}</span><small>{used}{p.fixed ? "" : ` / ${p.slots.length}`}</small>
             </button>
           );
         })}
@@ -106,14 +107,14 @@ export function BagPanel({ save, onChange }: Props) {
               {pocket.fixed ? (
                 <span className="fixed">{pocket.labels?.[i] ?? save.data.items.get(s.item) ?? `#${s.item}`}</span>
               ) : (
-                <Combo value={s.item} options={s.item ? options : [[0, "Add item…"], ...options]}
+                <Combo value={s.item} options={s.item ? options : [[0, t("Add item…")], ...options]}
                   onChange={(v) => { s.item = v; s.qty = v ? Math.max(1, s.qty) : 0; onChange(); }} />
               )}
               {pocket.noQty ? <span /> : (
                 <Num value={s.qty} max={pocket.labels?.[i]?.startsWith("HM") ? 1 : pocket.maxQty} disabled={!pocket.fixed && !s.item} onChange={(v) => { s.qty = v; onChange(); }} />
               )}
               {!pocket.fixed && s.item ? (
-                <button className="btn ghost icon sm" title="Remove" onClick={() => { s.item = 0; s.qty = 0; onChange(); }}><Icon name="x" size={14} /></button>
+                <button className="btn ghost icon sm" title={t("Remove")} onClick={() => { s.item = 0; s.qty = 0; onChange(); }}><Icon name="x" size={14} /></button>
               ) : <span />}
             </div>
           );

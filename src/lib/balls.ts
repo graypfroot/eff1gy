@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { Mon, SaveFile } from "./model";
 import { originGen } from "./check";
 import { eventGen } from "./events";
@@ -46,35 +47,35 @@ export function ballIssues(save: SaveFile, m: Mon): BallIssue[] {
 
   const allowed = inGame(m.originGame);
   if (allowed && !allowed.includes(m.ball)) {
-    out.push({ text: `${ball} doesn't exist in ${game}`, severe: true, fix: POKE });
+    out.push({ text: t("{ball} doesn't exist in {game}", { ball, game }), severe: true, fix: POKE });
     return out;
   }
   if (m.ball >= 28 && m.ball <= 37 && m.originGame !== 47) {
-    out.push({ text: `Only Legends: Arceus Pokémon can be in a ${ball}`, severe: true, fix: POKE });
+    out.push({ text: t("Only Legends: Arceus Pokémon can be in a {ball}", { ball }), severe: true, fix: POKE });
   }
   if ([34, 42, 43].includes(m.originGame) && !SIMPLE.includes(m.ball)) {
-    out.push({ text: `${game} can't catch Pokémon in a ${ball}`, severe: true, fix: POKE });
+    out.push({ text: t("{game} can't catch Pokémon in a {ball}", { game, ball }), severe: true, fix: POKE });
   }
   if (m.ball === BEAST && [34, 42, 43, 47].includes(m.originGame)) {
-    out.push({ text: `${game} can't catch Pokémon in a ${ball}`, severe: true, fix: POKE });
+    out.push({ text: t("{game} can't catch Pokémon in a {ball}", { game, ball }), severe: true, fix: POKE });
   }
   const bred = (m.eggLocation > 0 && m.eggLocation !== 0xffff) || m.eggDate.some(Boolean);
   if (eventGen(m.originGame) >= 6 && bred && !m.fateful && [1, 16, 27].includes(m.ball)) {
-    out.push({ text: `Hatched Pokémon can't be in a ${ball}`, severe: true, fix: POKE });
+    out.push({ text: t("Hatched Pokémon can't be in a {ball}", { ball }), severe: true, fix: POKE });
   }
   if (og >= 3 && og <= 5 && hatched && !m.fateful && m.ball !== POKE) {
-    out.push({ text: `Eggs in ${game} always hatch in a Poké Ball`, severe: true, fix: POKE });
+    out.push({ text: t("Eggs in {game} always hatch in a Poké Ball", { game }), severe: true, fix: POKE });
   }
   if (same && og >= 3 && og <= 4 && !hatched) {
     const safari = place === "Safari Zone" || place === "Great Marsh";
-    if (m.ball === SAFARI && !safari) out.push({ text: "Safari Balls only work in a Safari Zone or the Great Marsh", severe: true, fix: POKE });
-    if (safari && m.ball !== SAFARI && !m.fateful) out.push({ text: `Only Safari Balls can be used in the ${place}`, severe: true, fix: SAFARI });
+    if (m.ball === SAFARI && !safari) out.push({ text: t("Safari Balls only work in a Safari Zone or the Great Marsh"), severe: true, fix: POKE });
+    if (safari && m.ball !== SAFARI && !m.fateful) out.push({ text: t("Only Safari Balls can be used in the {place}", { place }), severe: true, fix: SAFARI });
   }
   if (same && (m.originGame === 7 || m.originGame === 8) && m.ball === SPORT && m.metLocation !== NATIONAL_PARK) {
-    out.push({ text: "Sport Balls only come from the Bug-Catching Contest", severe: true, fix: POKE });
+    out.push({ text: t("Sport Balls only come from the Bug-Catching Contest"), severe: true, fix: POKE });
   }
   if (same && og === 5 && m.ball === DREAM && !m.fateful && !DREAM_PLACES.includes(m.metLocation)) {
-    out.push({ text: "Dream Balls only come from the Dream World or the Dream Radar", severe: true, fix: POKE });
+    out.push({ text: t("Dream Balls only come from the Dream World or the Dream Radar"), severe: true, fix: POKE });
   }
   return out;
 }

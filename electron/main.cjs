@@ -19,6 +19,8 @@ let dirty = false;
 let closing = false;
 let pending = null;
 let booted = false;
+let words = {};
+const say = (s) => words[s] || s;
 
 const backupDir = () => path.join(app.getPath("userData"), "backups");
 
@@ -140,8 +142,8 @@ function createWindow() {
     if (!dirty || closing) return;
     const choice = dialog.showMessageBoxSync(win, {
       type: "warning",
-      message: "Discard unsaved changes?",
-      buttons: ["Discard", "Cancel"],
+      message: say("Discard unsaved changes?"),
+      buttons: [say("Discard"), say("Cancel")],
       defaultId: 1,
       cancelId: 1,
       noLink: true,
@@ -204,8 +206,8 @@ ipcMain.handle("file:open", async () => {
   const r = await dialog.showOpenDialog(win, {
     properties: ["openFile"],
     filters: [
-      { name: "Save files", extensions: ["sav", "dsv", "srm", "dat", "bin", "gci", "main", "bak", "*"] },
-      { name: "All files", extensions: ["*"] },
+      { name: say("Save files"), extensions: ["sav", "dsv", "srm", "dat", "bin", "gci", "main", "bak", "*"] },
+      { name: say("All files"), extensions: ["*"] },
     ],
   });
   return r.canceled || !r.filePaths[0] ? null : openPicked(r.filePaths[0]);
@@ -227,7 +229,7 @@ ipcMain.handle("file:write", async (_e, file, data, keepBackup) => {
   return true;
 });
 ipcMain.handle("file:saveAs", async (_e, name, data, ext, keepBackup) => {
-  const filters = ext ? [{ name: `.${ext}`, extensions: [ext] }, { name: "All files", extensions: ["*"] }] : [];
+  const filters = ext ? [{ name: `.${ext}`, extensions: [ext] }, { name: say("All files"), extensions: ["*"] }] : [];
   const r = await dialog.showSaveDialog(win, { defaultPath: String(name), filters });
   if (r.canceled || !r.filePath) return null;
   allowed().file(r.filePath);
@@ -237,7 +239,7 @@ ipcMain.handle("file:saveAs", async (_e, name, data, ext, keepBackup) => {
 ipcMain.handle("file:pick", async (_e, exts) => {
   const r = await dialog.showOpenDialog(win, {
     properties: ["openFile"],
-    filters: [{ name: "Pokémon files", extensions: exts?.length ? exts : ["*"] }, { name: "All files", extensions: ["*"] }],
+    filters: [{ name: say("Pokémon files"), extensions: exts?.length ? exts : ["*"] }, { name: say("All files"), extensions: ["*"] }],
   });
   return r.canceled || !r.filePaths[0] ? null : openPicked(r.filePaths[0]);
 });
@@ -314,13 +316,18 @@ ipcMain.on("theme", (_e, theme) => {
 });
 ipcMain.on("quit", () => win?.close());
 ipcMain.on("reload", () => win?.webContents.reload());
+ipcMain.on("lang:words", (_e, map) => {
+  if (!map || typeof map !== "object") return;
+  words = Object.fromEntries(Object.entries(map).filter(([k, v]) => typeof k === "string" && typeof v === "string" && v.length < 200));
+  if (process.platform === "darwin") Menu.setApplicationMenu(macMenu());
+});
 ipcMain.on("devtools", () => win?.webContents.openDevTools({ mode: "detach" }));
 
 function macMenu() {
   return Menu.buildFromTemplate([
     { role: "appMenu" },
     {
-      label: "Edit",
+      label: say("Edit"),
       submenu: [{ role: "cut" }, { role: "copy" }, { role: "paste" }, { role: "selectAll" }],
     },
     { role: "windowMenu" },

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { Mon, SaveFile } from "./model";
 
 const CONTEST = ["Cool", "Beauty", "Cute", "Smart", "Tough"];
@@ -153,13 +154,13 @@ export function ribbonIssues(save: SaveFile, m: Mon): RibbonIssue[] {
     const rule = RULES[ribbon];
     if (!rule) continue;
     if (rule.event && !m.fateful) {
-      out.push({ ribbon, text: `${ribbon} Ribbon only came with event Pokémon`, severe: og >= 4 && save.gen <= 5 });
+      out.push({ ribbon, text: t("{ribbon} Ribbon only came with event Pokémon", { ribbon }), severe: og >= 4 && save.gen <= 5 });
     } else if (rule.mark && !MARK_GAMES.has(m.originGame)) {
-      out.push({ ribbon, text: `${ribbon} only goes to Pokémon caught in Sword, Shield, Scarlet or Violet`, severe: true });
+      out.push({ ribbon, text: t("{ribbon} only goes to Pokémon caught in Sword, Shield, Scarlet or Violet", { ribbon }), severe: true });
     } else if (rule.colosseum && m.originGame !== 15 && !m.fateful) {
-      out.push({ ribbon, text: `${ribbon} Ribbon only goes to purified Shadow Pokémon`, severe: og >= 4 });
+      out.push({ ribbon, text: t("{ribbon} Ribbon only goes to purified Shadow Pokémon", { ribbon }), severe: og >= 4 });
     } else if (rule.gens && !reachable(rule.gens)) {
-      out.push({ ribbon, text: `${ribbon} Ribbon can't be earned in any game this Pokémon has been in`, severe: true });
+      out.push({ ribbon, text: t("{ribbon} Ribbon can't be earned in any game this Pokémon has been in", { ribbon }), severe: true });
     }
   }
   if (save.gen >= 4) {
@@ -169,7 +170,7 @@ export function ribbonIssues(save: SaveFile, m: Mon): RibbonIssue[] {
         const has = names.map((n) => m.ribbons.includes(n));
         const top = has.lastIndexOf(true);
         if (top > 0 && has.slice(0, top).includes(false)) {
-          out.push({ ribbon: names[top], text: `${region} ${c} contest ribbons skip a rank`, severe: true });
+          out.push({ ribbon: names[top], text: t("{region} {contest} contest ribbons skip a rank", { region, contest: c }), severe: true });
         }
       }
     }

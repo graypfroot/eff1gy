@@ -124,6 +124,7 @@ export interface FieldSpec {
   max?: number;
   maxLen?: number;
   options?: Option[];
+  vars?: Record<string, string | number>;
 }
 
 export type Loc = { box: number; index: number };

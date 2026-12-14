@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { t } from "../lib/i18n";
 import { createPortal } from "react-dom";
 import type { Option } from "../lib";
 import { Icon } from "./Icon";
@@ -92,11 +93,11 @@ export function Seg<T extends string>({ options, value, onChange }: { options: {
   );
 }
 
-export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: T[]; value: T; onChange: (t: T) => void }) {
+export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: T[]; value: T; onChange: (tab: T) => void }) {
   return (
     <div className="tabs">
-      {tabs.map((t) => (
-        <button key={t} className={"tab" + (t === value ? " on" : "")} onClick={() => onChange(t)}>{t}</button>
+      {tabs.map((tab) => (
+        <button key={tab} className={"tab" + (tab === value ? " on" : "")} onClick={() => onChange(tab)}>{t(tab)}</button>
       ))}
     </div>
   );
@@ -208,7 +209,7 @@ export function Combo({ value, options, onChange, disabled, icon }: ComboProps) 
         <div className="combo-pop" style={{ left: box.left, width: box.width, maxHeight: box.height, ...(box.up ? { bottom: window.innerHeight - box.top } : { top: box.top }) }}>
           {searchable && (
             <div className="combo-search">
-              <input className="field" autoFocus value={query} spellCheck={false} placeholder="Search"
+              <input className="field" autoFocus value={query} spellCheck={false} placeholder={t("Search")}
                 onChange={(e) => { setQuery(e.target.value); setHi(0); }} onKeyDown={keys} />
             </div>
           )}
@@ -220,7 +221,7 @@ export function Combo({ value, options, onChange, disabled, icon }: ComboProps) 
                 <span>{o[1]}</span>
               </button>
             ))}
-            {!shown.length && <div className="combo-empty">No matches</div>}
+            {!shown.length && <div className="combo-empty">{t("No matches")}</div>}
           </div>
         </div>,
         document.body,

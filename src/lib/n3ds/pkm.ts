@@ -48,14 +48,14 @@ export function extraFields(gen: 6 | 7): FieldSpec[] {
     fields.push({ key: "encounterType", label: "Encounter type (Gen 4)", tab: "Main", kind: "num", max: 255 });
   } else {
     for (const [i, stat] of ["HP", "Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed"].entries()) {
-      fields.push({ key: HYPER[i], label: `Hyper Trained ${stat}`, tab: "Stats", kind: "pick", options: YES_NO });
+      fields.push({ key: HYPER[i], label: "Hyper Trained {stat}", vars: { stat }, tab: "Stats", kind: "pick", options: YES_NO });
     }
     for (const [i, mark] of ["●", "▲", "■", "♥", "★", "◆"].entries()) {
-      fields.push({ key: MARKS[i], label: `Marking ${mark}`, tab: "Main", kind: "pick", options: [[0, "None"], [1, "Blue"], [2, "Pink"]] });
+      fields.push({ key: MARKS[i], label: "Marking {mark}", vars: { mark }, tab: "Main", kind: "pick", options: [[0, "None"], [1, "Blue"], [2, "Pink"]] });
     }
   }
   for (const [key, label] of [["cool", "Cool"], ["beauty", "Beauty"], ["cute", "Cute"], ["smart", "Clever"], ["tough", "Tough"], ["sheen", "Sheen"]]) {
-    fields.push({ key, label: `Contest: ${label}`, tab: "Stats", kind: "num", max: 255 });
+    fields.push({ key, label: "Contest: {stat}", vars: { stat: label }, tab: "Stats", kind: "num", max: 255 });
   }
   return fields;
 }

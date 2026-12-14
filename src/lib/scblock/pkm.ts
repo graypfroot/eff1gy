@@ -411,7 +411,7 @@ const handlerFields: FieldSpec[] = [
   { key: "htName", label: "Handler name", tab: "OT", kind: "text", maxLen: NAME_MAX },
   { key: "htGender", label: "Handler gender", tab: "OT", kind: "pick", options: [[0, "Male"], [1, "Female"]] },
 ];
-const hyperFields = STATS.map((s, i) => flag(HYPER_KEYS[i], `Hyper Trained ${s}`, "Stats"));
+const hyperFields = STATS.map((s, i): FieldSpec => ({ ...flag(HYPER_KEYS[i], "Hyper Trained {stat}", "Stats"), vars: { stat: s } }));
 const sizeFields = (scale: boolean) => [
   num("height", "Height scalar", "Main", 255),
   num("weight", "Weight scalar", "Main", 255),
@@ -480,7 +480,7 @@ export const PA8: PkLayout = {
   fields: [
     flag("alpha", "Alpha", "Main"),
     flag("noble", "Noble", "Main"),
-    ...STATS.map((s, i) => num(GV_KEYS[i], `Effort Level ${s}`, "Stats", 10)),
+    ...STATS.map((s, i): FieldSpec => ({ ...num(GV_KEYS[i], "Effort Level {stat}", "Stats", 10), vars: { stat: s } })),
     num("alphaMove", "Alpha move", "Moves", 0xffff),
     { key: "mastered", label: "Mastered move flags (hex)", tab: "Moves", kind: "text", maxLen: 16 },
     { key: "purchased", label: "Purchased move flags (hex)", tab: "Moves", kind: "text", maxLen: 16 },

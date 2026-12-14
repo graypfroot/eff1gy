@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { said, t } from "./lib/i18n";
 import { desktop, download, pickInBrowser, type OpenedFile, type UpdateStatus } from "./desktop";
 import { cloneMon, FORMATS, openSave, PARTY, type Loc, type Mon, type SaveFile } from "./lib";
 import { check, loadLearnsets, type Learnsets } from "./lib/check";
@@ -19,6 +20,7 @@ import { ConsoleSaves, type LinkTarget } from "./components/ConsoleSaves";
 import { OnceNotices, type Notice } from "./components/Notices";
 import { SettingsDialog } from "./components/Settings";
 import { getSettings, setSettings, useSettings } from "./settings";
+import { loadLanguage, resolve, tNodes } from "./locale";
 import { placeEncounter } from "./lib/encounters";
 
 export const DISCLAIMER =
@@ -95,6 +97,7 @@ export function App() {
   const [clip, setClip] = useState<{ mon: Mon; from: SaveFile } | null>(null);
   const [learn, setLearn] = useState<Learnsets | null>(null);
   const settings = useSettings();
+  const [lang, setLang] = useState(() => resolve(settings.language));
   const autoBackup = settings.backups;
   const [showSettings, setShowSettings] = useState(false);
   const [noticeKey, setNoticeKey] = useState(0);
@@ -162,7 +165,7 @@ export function App() {
   const issues = useMemo(() => {
     if (!save || !mon || !settings.legality) return [];
     return check(save, mon, learn).filter((i) => i.severe || !settings.seriousOnly);
-  }, [save, mon, learn, rev, settings.legality, settings.seriousOnly]);
+  }, [save, mon, learn, rev, settings.legality, settings.seriousOnly, lang]);
 
   const reportIssue = useCallback(() => {
     const os = { win32: "Windows", darwin: "Mac", linux: "Linux" }[desktop?.platform ?? ""] ?? "Phone or browser";
@@ -182,7 +185,7 @@ export function App() {
       fixes.push({ loc, before, after: cloneMon(m), fixed: was.filter((t) => !now.has(t)) });
     }
     const left = mons.filter(([m]) => m.bad || check(save, m, learn).some((i) => i.severe)).length;
-    if (!fixes.length) return toast(left ? `${left} Pokémon can't be fixed automatically` : "Nothing to fix");
+    if (!fixes.length) return toast(left ? t("{n} Pokémon can't be fixed automatically", { n: left }) : t("Nothing to fix"));
     changed();
     setLegal({ fixes, left });
   }, [save, learn, changed, toast]);
@@ -200,10 +203,10 @@ export function App() {
     const bad = check(save, m, learn).some((i) => i.severe);
     verdicts.current.set(m, { rev, learn, bad });
     return bad;
-  }, [save, learn, rev, settings.legality, settings.flagDots]);
+  }, [save, learn, rev, settings.legality, settings.flagDots, lang]);
 
   const load = useCallback(async (file: OpenedFile, emulator?: string, link?: LinkTarget) => {
-    if (dirty.current && !window.confirm("Discard unsaved changes?")) return;
+    if (dirty.current && !window.confirm(t("Discard unsaved changes?"))) return;
     try {
       const next = await openSave(file.data, file.name);
       setDoc({ save: next, path: file.path, emulator, live: !!emulator, link });
@@ -226,9 +229,9 @@ export function App() {
         if (backupOn.current === null) setAskBackup(true);
         else if (backupOn.current) void desktop.backup(file.path, getSettings().keepBackups).catch(() => {});
       }
-      if (!next.checksOk) toast("This save has checksum errors", true);
+      if (!next.checksOk) toast(t("This save has checksum errors"), true);
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e), true);
+      toast(said(e), true);
     }
   }, [toast]);
 
@@ -240,8 +243,8 @@ export function App() {
   const write = useCallback(async (saveAs: boolean) => {
     if (!doc) return;
     const keep = backupOn.current ? getSettings().keepBackups : 0;
-    const target = doc.link ? `the ${doc.link.game} save on your ${doc.link.console}` : doc.path.split(/[\\/]/).pop();
-    if (desktop && !saveAs && (doc.path || doc.link) && getSettings().confirmSave && !window.confirm(`Overwrite ${target}?`)) return;
+    const target = doc.link ? t("the {game} save on your {console}", { game: doc.link.game, console: doc.link.console }) : doc.path.split(/[\\/]/).pop();
+    if (desktop && !saveAs && (doc.path || doc.link) && getSettings().confirmSave && !window.confirm(t("Overwrite {target}?", { target: target ?? "" }))) return;
     try {
       const bytes = doc.save.export();
       if (desktop?.linkPut && doc.link && !saveAs) {
@@ -249,7 +252,7 @@ export function App() {
         await desktop.linkPut(l.host, l.port, l.id, l.media, bytes, l.code);
         setDoc({ save: await openSave(bytes, doc.save.fileName || "main"), path: "", link: l });
         setUnsaved(false);
-        toast(`Saved to your ${l.console}. Start the game to see your changes.`);
+        toast(t("Saved to your {console}. Start the game to see your changes.", { console: l.console }));
         return;
       }
       let path = doc.path;
@@ -272,14 +275,14 @@ export function App() {
       if (desktop && same && doc.live) {
         written.current = { bytes, before: onDisk.current };
         setLiveNote(getSettings().restartReminder ? "restart" : null);
-        if (!getSettings().restartReminder) toast("Saved");
+        if (!getSettings().restartReminder) toast(t("Saved"));
       } else {
         setLiveNote(null);
-        toast(desktop ? "Saved" : "Exported");
+        toast(desktop ? t("Saved") : t("Exported"));
       }
       onDisk.current = bytes;
     } catch (e) {
-      toast(`Could not save: ${e instanceof Error ? e.message : e}`, true);
+      toast(t("Could not save: {error}", { error: said(e) }), true);
     }
   }, [doc, toast]);
 
@@ -311,6 +314,15 @@ export function App() {
   }, [settings.theme]);
 
   useEffect(() => {
+    const code = resolve(settings.language);
+    let live = true;
+    void loadLanguage(code).then(() => live && setLang(code));
+    return () => {
+      live = false;
+    };
+  }, [settings.language]);
+
+  useEffect(() => {
     document.documentElement.dataset.box = settings.boxSize;
     document.documentElement.dataset.marks = settings.slotMarks ? "on" : "off";
   }, [settings.boxSize, settings.slotMarks]);
@@ -335,7 +347,7 @@ export function App() {
         if (!lost) written.current = null;
         await reload(f).catch(() => {});
         setLiveNote(lost ? "overwrote" : null);
-        if (!lost) toast("The game saved, so this is its latest save");
+        if (!lost) toast(t("The game saved, so this is its latest save"));
       })();
     });
   }, [reload, toast]);
@@ -359,7 +371,7 @@ export function App() {
   }, [reload]);
 
   const closeDoc = useCallback(() => {
-    if (dirty.current && !window.confirm("Discard unsaved changes?")) return;
+    if (dirty.current && !window.confirm(t("Discard unsaved changes?"))) return;
     setLiveNote(null);
     setDoc(null);
     setSel(null);
@@ -407,7 +419,7 @@ export function App() {
   const copy = useCallback(() => {
     if (mon && save) {
       setClip({ mon: cloneMon(mon), from: save });
-      toast("Copied");
+      toast(t("Copied"));
     }
   }, [mon, save, toast]);
 
@@ -417,7 +429,7 @@ export function App() {
     const { mon: arrived, reason, dropped } = adopt(clip.from, save, clip.mon);
     if (!arrived) return toast(reason ?? "That Pokémon cannot be pasted here", true);
     place(sel, arrived);
-    if (dropped.length) toast(`Left behind: ${dropped.join(", ")}`);
+    if (dropped.length) toast(t("Left behind: {list}", { list: dropped.join(", ") }));
   }, [save, clip, sel, place, toast]);
 
   const remove = useCallback(() => {
@@ -441,8 +453,8 @@ export function App() {
     if (!file) return;
     const m = save.importMon(file.data, file.name);
     const loc = target();
-    if (!m) toast(`Not a .${save.monExt} file for this game`, true);
-    else if (!loc) toast("No free slot", true);
+    if (!m) toast(t("Not a .{ext} file for this game", { ext: save.monExt }), true);
+    else if (!loc) toast(t("No free slot"), true);
     else place(loc, m);
   }, [save, target, place, toast]);
 
@@ -477,18 +489,18 @@ export function App() {
   }, [load]);
 
   const installUpdate = useCallback(() => {
-    if (update?.state === "available" || !dirty.current || window.confirm("Discard unsaved changes and restart?")) void desktop?.installUpdate();
+    if (update?.state === "available" || !dirty.current || window.confirm(t("Discard unsaved changes and restart?"))) void desktop?.installUpdate();
   }, [update?.state]);
 
   const readyVersion = update?.state === "ready" ? update.version ?? "" : null;
   useEffect(() => {
-    if (readyVersion !== null) toast(`Update ${readyVersion} is ready`.replace("  ", " "));
+    if (readyVersion !== null) toast(t("Update {version} is ready", { version: readyVersion }).replace("  ", " "));
   }, [readyVersion, toast]);
 
   const chooseBackup = useCallback((on: boolean) => {
     setSettings({ backups: on });
     setAskBackup(false);
-    if (on && doc?.path) void desktop?.backup(doc.path, getSettings().keepBackups).then((made) => made && toast("Backup saved")).catch(() => {});
+    if (on && doc?.path) void desktop?.backup(doc.path, getSettings().keepBackups).then((made) => made && toast(t("Backup saved"))).catch(() => {});
   }, [doc, toast]);
 
   const menus = useMemo((): MenuDef[] => {
@@ -497,83 +509,83 @@ export function App() {
     const pkm = !!save?.monExt;
     return [
       {
-        label: "File",
+        label: t("File"),
         items: [
-          { label: "Open…", shortcut: "Ctrl+O", run: () => void openDialog() },
-          { label: desktop ? "Save" : "Export", shortcut: "Ctrl+S", disabled: !has, run: () => void write(false) },
-          ...(desktop ? [{ label: "Save As…", shortcut: "Ctrl+Shift+S", disabled: !has, run: () => void write(true) }] : []),
+          { label: t("Open…"), shortcut: "Ctrl+O", run: () => void openDialog() },
+          { label: desktop ? t("Save") : t("Export"), shortcut: "Ctrl+S", disabled: !has, run: () => void write(false) },
+          ...(desktop ? [{ label: t("Save As…"), shortcut: "Ctrl+Shift+S", disabled: !has, run: () => void write(true) }] : []),
           ...(desktop && recent.length
             ? [null, ...recent.map((p) => ({
                 label: p.split(/[\\/]/).slice(-2).join(" / "),
-                run: () => void desktop!.read(p).then(load).catch(() => toast("That file is no longer there", true)),
+                run: () => void desktop!.read(p).then(load).catch(() => toast(t("That file is no longer there"), true)),
               }))]
             : []),
           null,
-          { label: "Import Pokémon…", disabled: !has || !pkm, run: () => void importMon() },
-          { label: "Export Pokémon…", disabled: !canMon || !pkm, run: () => void exportMon() },
+          { label: t("Import Pokémon…"), disabled: !has || !pkm, run: () => void importMon() },
+          { label: t("Export Pokémon…"), disabled: !canMon || !pkm, run: () => void exportMon() },
           null,
           ...(desktop
             ? [
-                { label: "Auto-Backup Saves", checked: !!autoBackup, run: () => chooseBackup(!autoBackup) },
-                { label: "Open Backups Folder", run: () => void desktop!.openBackups() },
+                { label: t("Auto-Backup Saves"), checked: !!autoBackup, run: () => chooseBackup(!autoBackup) },
+                { label: t("Open Backups Folder"), run: () => void desktop!.openBackups() },
                 null,
               ]
             : []),
-          { label: "Close", shortcut: "Ctrl+W", disabled: !has, run: closeDoc },
+          { label: t("Close"), shortcut: "Ctrl+W", disabled: !has, run: closeDoc },
           null,
-          { label: "Settings…", shortcut: "Ctrl+,", run: () => setShowSettings(true) },
-          ...(desktop ? [{ label: "Exit", run: () => desktop!.quit() }] : []),
+          { label: t("Settings…"), shortcut: "Ctrl+,", run: () => setShowSettings(true) },
+          ...(desktop ? [{ label: t("Exit"), run: () => desktop!.quit() }] : []),
         ],
       },
       {
-        label: "Edit",
+        label: t("Edit"),
         items: [
-          { label: "Undo", shortcut: "Ctrl+Z", disabled: !history.current?.canUndo, run: () => step(false) },
-          { label: "Redo", shortcut: "Ctrl+Y", disabled: !history.current?.canRedo, run: () => step(true) },
+          { label: t("Undo"), shortcut: "Ctrl+Z", disabled: !history.current?.canUndo, run: () => step(false) },
+          { label: t("Redo"), shortcut: "Ctrl+Y", disabled: !history.current?.canRedo, run: () => step(true) },
           null,
-          { label: "New Pokémon", shortcut: "Ctrl+N", disabled: !has, run: create },
+          { label: t("New Pokémon"), shortcut: "Ctrl+N", disabled: !has, run: create },
           null,
-          { label: "Copy", shortcut: "Ctrl+C", disabled: !canMon, run: copy },
-          { label: "Paste", shortcut: "Ctrl+V", disabled: !has || !clip || !sel, run: paste },
-          { label: "Delete", shortcut: "Delete", disabled: !mon || !sel || !save?.canClear(sel), run: remove },
+          { label: t("Copy"), shortcut: "Ctrl+C", disabled: !canMon, run: copy },
+          { label: t("Paste"), shortcut: "Ctrl+V", disabled: !has || !clip || !sel, run: paste },
+          { label: t("Delete"), shortcut: "Delete", disabled: !mon || !sel || !save?.canClear(sel), run: remove },
         ],
       },
       {
-        label: "View",
+        label: t("View"),
         items: [
-          { label: "Boxes", shortcut: "Ctrl+1", disabled: !has, run: () => setView("Boxes") },
-          { label: "Trainer", shortcut: "Ctrl+2", disabled: !has, run: () => setView("Trainer") },
-          { label: "Bag", shortcut: "Ctrl+3", disabled: !has, run: () => setView("Bag") },
+          { label: t("Boxes"), shortcut: "Ctrl+1", disabled: !has, run: () => setView("Boxes") },
+          { label: t("Trainer"), shortcut: "Ctrl+2", disabled: !has, run: () => setView("Trainer") },
+          { label: t("Bag"), shortcut: "Ctrl+3", disabled: !has, run: () => setView("Bag") },
           null,
-          { label: "Find", shortcut: "Ctrl+F", disabled: !has, run: () => { setView("Boxes"); setTimeout(() => search.current?.focus()); } },
-          { label: "Previous Box", shortcut: "Ctrl+ArrowLeft", disabled: !has, run: () => save && setBox((b) => (b + save.boxes.length - 1) % save.boxes.length) },
-          { label: "Next Box", shortcut: "Ctrl+ArrowRight", disabled: !has, run: () => save && setBox((b) => (b + 1) % save.boxes.length) },
+          { label: t("Find"), shortcut: "Ctrl+F", disabled: !has, run: () => { setView("Boxes"); setTimeout(() => search.current?.focus()); } },
+          { label: t("Previous Box"), shortcut: "Ctrl+ArrowLeft", disabled: !has, run: () => save && setBox((b) => (b + save.boxes.length - 1) % save.boxes.length) },
+          { label: t("Next Box"), shortcut: "Ctrl+ArrowRight", disabled: !has, run: () => save && setBox((b) => (b + 1) % save.boxes.length) },
         ],
       },
       {
-        label: "Tools",
+        label: t("Tools"),
         items: [
-          { label: "Batch Edit…", shortcut: "Ctrl+B", disabled: !has, run: () => setDialog("batch") },
-          { label: "Check Legality…", shortcut: "Ctrl+L", disabled: !has, run: () => setDialog("check") },
-          { label: "Make Selected Pokémon Legal", disabled: !mon || !sel || mon.bad, run: () => mon && sel && makeLegal([[mon, sel]]) },
-          { label: "Make All Pokémon Legal", disabled: !has, run: () => save && makeLegal([...save.all()]) },
+          { label: t("Batch Edit…"), shortcut: "Ctrl+B", disabled: !has, run: () => setDialog("batch") },
+          { label: t("Check Legality…"), shortcut: "Ctrl+L", disabled: !has, run: () => setDialog("check") },
+          { label: t("Make Selected Pokémon Legal"), disabled: !mon || !sel || mon.bad, run: () => mon && sel && makeLegal([[mon, sel]]) },
+          { label: t("Make All Pokémon Legal"), disabled: !has, run: () => save && makeLegal([...save.all()]) },
           null,
-          { label: "Sort Box", disabled: !has, run: () => { save!.sortBox(box); changed(); } },
-          { label: "Sort All Boxes", disabled: !has, run: () => { save!.boxes.forEach((_, i) => save!.sortBox(i)); changed(); } },
+          { label: t("Sort Box"), disabled: !has, run: () => { save!.sortBox(box); changed(); } },
+          { label: t("Sort All Boxes"), disabled: !has, run: () => { save!.boxes.forEach((_, i) => save!.sortBox(i)); changed(); } },
           null,
-          { label: "Clear Box…", disabled: !has, run: () => { if (window.confirm("Delete every Pokémon in this box?")) { save!.clearBox(box); changed(); } } },
+          { label: t("Clear Box…"), disabled: !has, run: () => { if (window.confirm(t("Delete every Pokémon in this box?"))) { save!.clearBox(box); changed(); } } },
         ],
       },
       {
-        label: "Help",
+        label: t("Help"),
         items: [
-          { label: "Check for Updates…", run: () => setDialog("update") },
-          { label: "Report an Issue…", run: reportIssue },
-          { label: "About Eff1gy", run: () => setAbout(true) },
+          { label: t("Check for Updates…"), run: () => setDialog("update") },
+          { label: t("Report an Issue…"), run: reportIssue },
+          { label: t("About Eff1gy"), run: () => setAbout(true) },
         ],
       },
     ];
-  }, [save, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue]);
+  }, [save, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue, lang]);
 
   useShortcuts(menus);
 
@@ -583,20 +595,20 @@ export function App() {
     const pkm = !!save.monExt;
     return m
       ? [
-          { label: "Copy", shortcut: "Ctrl+C", disabled: m.bad, run: copy },
-          { label: "Paste", shortcut: "Ctrl+V", disabled: !clip, run: paste },
-          ...(pkm ? [null, { label: "Export…", disabled: m.bad, run: () => void exportMon() }] : []),
+          { label: t("Copy"), shortcut: "Ctrl+C", disabled: m.bad, run: copy },
+          { label: t("Paste"), shortcut: "Ctrl+V", disabled: !clip, run: paste },
+          ...(pkm ? [null, { label: t("Export…"), disabled: m.bad, run: () => void exportMon() }] : []),
           null,
-          { label: "Make Legal", disabled: m.bad, run: () => makeLegal([[m, ctx.loc]]) },
+          { label: t("Make Legal"), disabled: m.bad, run: () => makeLegal([[m, ctx.loc]]) },
           null,
-          { label: "Delete", shortcut: "Delete", disabled: !save.canClear(ctx.loc), run: remove },
+          { label: t("Delete"), shortcut: "Delete", disabled: !save.canClear(ctx.loc), run: remove },
         ]
       : [
-          { label: "New Pokémon", shortcut: "Ctrl+N", run: create },
-          { label: "Paste", shortcut: "Ctrl+V", disabled: !clip, run: paste },
-          ...(pkm ? [null, { label: "Import…", run: () => void importMon() }] : []),
+          { label: t("New Pokémon"), shortcut: "Ctrl+N", run: create },
+          { label: t("Paste"), shortcut: "Ctrl+V", disabled: !clip, run: paste },
+          ...(pkm ? [null, { label: t("Import…"), run: () => void importMon() }] : []),
         ];
-  }, [save, ctx, clip, copy, paste, exportMon, remove, create, importMon, makeLegal]);
+  }, [save, ctx, clip, copy, paste, exportMon, remove, create, importMon, makeLegal, lang]);
 
   const fileDrop = {
     onDragOver: (e: React.DragEvent) => {
@@ -617,36 +629,36 @@ export function App() {
   const total = useMemo(() => (save ? [...save.all()].length : 0), [save, unsaved, doc]);
   const failed = save?.checks.filter((c) => !c.ok) ?? [];
   const hoverText = save && hover && !hover.bad
-    ? [hover.isEgg ? "Egg" : hover.nickname || save.data.species[hover.species]?.n, `Lv. ${hover.level}`,
+    ? [hover.isEgg ? t("Egg") : hover.nickname || save.data.species[hover.species]?.n, t("Lv. {level}", { level: hover.level }),
         save.nature(hover) >= 0 ? NATURES[save.nature(hover)] : "",
         hover.item && save.has("item") ? save.data.items.get(hover.item) ?? "" : ""].filter(Boolean).join("  ·  ")
     : "";
 
   return (
-    <div className="app" {...fileDrop}>
-      <TitleBar menus={menus} title={doc?.link ? doc.link.game : save?.fileName} subtitle={doc?.link ? `on your ${doc.link.console}` : save?.game} unsaved={unsaved} />
+    <div className="app" key={lang} {...fileDrop}>
+      <TitleBar menus={menus} title={doc?.link ? doc.link.game : save?.fileName} subtitle={doc?.link ? t("on your {console}", { console: doc.link.console }) : save?.game} unsaved={unsaved} />
       {unofficial && (
         <div className="unofficial" role="alert">
           <Icon name="alert" size={18} />
-          <span><b>This isn't the official Eff1gy.</b> Someone changed or rebuilt this copy, so it might not be safe. The real one is free at github.com/graypfroot/eff1gy.</span>
-          <button className="btn sm" onClick={() => window.open(OFFICIAL_URL, "_blank")}>Get the official version</button>
+          <span><b>{t("This isn't the official Eff1gy.")}</b> {t("Someone changed or rebuilt this copy, so it might not be safe. The real one is free at github.com/graypfroot/eff1gy.")}</span>
+          <button className="btn sm" onClick={() => window.open(OFFICIAL_URL, "_blank")}>{t("Get the official version")}</button>
         </div>
       )}
 
       {save && liveNote && (
         <div className={"livebar" + (liveNote === "restart" ? "" : " warn")} role="status">
           <Icon name={liveNote === "restart" ? "check" : "alert"} size={16} />
-          {liveNote === "restart" && <span><b>Saved.</b> Restart the game in {doc?.emulator || "your emulator"} so it loads your changes. If it saves before that, it'll overwrite them.</span>}
-          {liveNote === "overwrote" && <span><b>The game overwrote your changes.</b> It saved before it was restarted.</span>}
-          {liveNote === "conflict" && <span><b>The game just saved this file</b> while you had unsaved edits.</span>}
-          {liveNote === "overwrote" && <button className="btn sm" onClick={() => void putBack()}>Put my changes back</button>}
+          {liveNote === "restart" && <span><b>{t("Saved.")}</b> {t("Restart the game in {emulator} so it loads your changes. If it saves before that, it'll overwrite them.", { emulator: doc?.emulator || t("your emulator") })}</span>}
+          {liveNote === "overwrote" && <span><b>{t("The game overwrote your changes.")}</b> {t("It saved before it was restarted.")}</span>}
+          {liveNote === "conflict" && <span><b>{t("The game just saved this file")}</b> {t("while you had unsaved edits.")}</span>}
+          {liveNote === "overwrote" && <button className="btn sm" onClick={() => void putBack()}>{t("Put my changes back")}</button>}
           {liveNote === "conflict" && (
             <>
-              <button className="btn sm" onClick={() => void takeGames()}>Load the game's save</button>
-              <button className="btn sm ghost" onClick={() => setLiveNote(null)}>Keep my edits</button>
+              <button className="btn sm" onClick={() => void takeGames()}>{t("Load the game's save")}</button>
+              <button className="btn sm ghost" onClick={() => setLiveNote(null)}>{t("Keep my edits")}</button>
             </>
           )}
-          {liveNote !== "conflict" && <button className="btn ghost icon sm" onClick={() => setLiveNote(null)} aria-label="Dismiss"><Icon name="x" size={14} /></button>}
+          {liveNote !== "conflict" && <button className="btn ghost icon sm" onClick={() => setLiveNote(null)} aria-label={t("Dismiss")}><Icon name="x" size={14} /></button>}
         </div>
       )}
 
@@ -655,18 +667,18 @@ export function App() {
           <div className="hero">
             <img src="./icon.png" alt="" />
             <Plaque word="Eff1gy" />
-            <button className="btn primary lg" onClick={() => void openDialog()}><Icon name="folder" size={17} />Open save file</button>
-            <span className="hint">or drop one anywhere</span>
+            <button className="btn primary lg" onClick={() => void openDialog()}><Icon name="folder" size={17} />{t("Open save file")}</button>
+            <span className="hint">{t("or drop one anywhere")}</span>
           </div>
           <ConsoleSaves onOpen={(t) => void desktop!.linkGet!(t.host, t.port, t.id, t.media, t.code)
             .then(async (data) => {
               if (getSettings().backups !== false) await desktop!.linkKeep?.(`${t.game} ${t.console}`, data).catch(() => {});
               await load({ path: "", name: t.file ?? (t.media === 3 ? "save.sav" : "main"), data }, undefined, t);
             })
-            .catch((e) => toast(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(e), true))} />
-          {settings.emuList && <EmuSaves onOpen={(p, emu) => void desktop!.read(p).then((f) => load(f, emu)).catch(() => toast("Couldn't open that save", true))} />}
+            .catch((e) => toast(said(e), true))} />
+          {settings.emuList && <EmuSaves onOpen={(p, emu) => void desktop!.read(p).then((f) => load(f, emu)).catch(() => toast(t("Couldn't open that save"), true))} />}
           <details className="games">
-            <summary><Icon name="chevronDown" size={14} />Supported games</summary>
+            <summary><Icon name="chevronDown" size={14} />{t("Supported games")}</summary>
             <dl className="platforms">
               {FORMATS.map((f) => (
                 <Platform key={f.games} name={f.platform} games={f.games} />
@@ -696,15 +708,15 @@ export function App() {
           <section className="card">
             <div className="toolbar">
               <Seg<View> value={view} onChange={setView} options={[
-                { id: "Boxes", label: <><Icon name="box" size={14} />Boxes</> },
-                { id: "Trainer", label: <><Icon name="user" size={14} />Trainer</> },
-                { id: "Bag", label: <><Icon name="bag" size={14} />Bag</> },
+                { id: "Boxes", label: <><Icon name="box" size={14} />{t("Boxes")}</> },
+                { id: "Trainer", label: <><Icon name="user" size={14} />{t("Trainer")}</> },
+                { id: "Bag", label: <><Icon name="bag" size={14} />{t("Bag")}</> },
               ]} />
               <span className="grow" />
               {view === "Boxes" && (
                 <div className="search">
                   <Icon name="search" size={15} />
-                  <input ref={search} className="field" placeholder="Find Pokémon" value={filter} spellCheck={false}
+                  <input ref={search} className="field" placeholder={t("Find Pokémon")} value={filter} spellCheck={false}
                     onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setFilter("")} />
                   {filter && <button onClick={() => setFilter("")}><Icon name="x" size={13} /></button>}
                 </div>
@@ -740,8 +752,8 @@ export function App() {
 
       {save && (
         <nav className="mobile-nav">
-          <button className={pane === "boxes" ? "on" : ""} onClick={() => setPane("boxes")}><Icon name="box" size={18} />Boxes</button>
-          <button className={pane === "mon" ? "on" : ""} onClick={() => setPane("mon")}><Icon name="sparkle" size={16} />Pokémon</button>
+          <button className={pane === "boxes" ? "on" : ""} onClick={() => setPane("boxes")}><Icon name="box" size={18} />{t("Boxes")}</button>
+          <button className={pane === "mon" ? "on" : ""} onClick={() => setPane("mon")}><Icon name="sparkle" size={16} />{t("Pokémon")}</button>
         </nav>
       )}
 
@@ -749,21 +761,21 @@ export function App() {
         {save && (
           <>
             <span className={"item " + (failed.length ? "err" : "ok")}>
-              <i className="led" />{failed.length ? `Checksum mismatch (${failed.map((c) => c.name).join(", ")})` : "Checksums valid"}
+              <i className="led" />{failed.length ? t("Checksum mismatch ({names})", { names: failed.map((c) => c.name).join(", ") }) : t("Checksums valid")}
             </span>
-            <span className="item">{total} Pokémon</span>
+            <span className="item">{total} {t("Pokémon")}</span>
           </>
         )}
         <span className="grow hover">{hoverText}</span>
-        {update?.state === "checking" && <span>Checking for updates…</span>}
-        {update?.state === "downloading" && <span>Downloading update{update.percent ? ` ${update.percent}%` : "…"}</span>}
-        {update?.state === "current" && <span>Up to date</span>}
+        {update?.state === "checking" && <span>{t("Checking for updates…")}</span>}
+        {update?.state === "downloading" && <span>{update.percent ? t("Downloading update {percent}%", { percent: update.percent }) : t("Downloading update…")}</span>}
+        {update?.state === "current" && <span>{t("Up to date")}</span>}
         {update?.state === "ready" && (
           <button onClick={installUpdate}>
-            Restart to update{update.version ? ` to ${update.version}` : ""}
+            {update.version ? t("Restart to update to {version}", { version: update.version }) : t("Restart to update")}
           </button>
         )}
-        {update?.state === "available" && <button onClick={installUpdate}>Download {update.version}</button>}
+        {update?.state === "available" && <button onClick={installUpdate}>{t("Download {version}", { version: update.version ?? "" })}</button>}
         {version && <span>v{version}</span>}
       </footer>
 
@@ -772,7 +784,7 @@ export function App() {
           onApply={(count) => {
             setDialog(null);
             if (count) changed();
-            toast(`Edited ${count} Pokémon`);
+            toast(t("Edited {n} Pokémon", { n: count }));
           }} />
       )}
       {save && legal && (
@@ -801,7 +813,7 @@ export function App() {
             setTimeout(() => setUpdate({ state: "unavailable" }), 1300);
           }} />
       )}
-      <OnceNotices key={noticeKey} notices={NOTICES} />
+      <OnceNotices key={noticeKey} notices={NOTICES.map((n) => ({ ...n, title: t(n.title), text: t(n.text) }))} />
       {showSettings && (
         <SettingsDialog onClose={() => setShowSettings(false)} onNotices={() => {
           localStorage.removeItem("noticesSeen");
@@ -812,34 +824,38 @@ export function App() {
         <div className="scrim">
           <div className="dialog">
             <img src="./icon.png" alt="" />
-            <p className="question">Eff1gy can auto-backup your save, would you like to enable this option?</p>
+            <p className="question">{t("Eff1gy can auto-backup your save, would you like to enable this option?")}</p>
             <div className="actions">
-              <button className="btn primary" autoFocus onClick={() => chooseBackup(true)}>Enable</button>
-              <button className="btn" onClick={() => chooseBackup(false)}>No thanks</button>
+              <button className="btn primary" autoFocus onClick={() => chooseBackup(true)}>{t("Enable")}</button>
+              <button className="btn" onClick={() => chooseBackup(false)}>{t("No thanks")}</button>
             </div>
           </div>
         </div>
       )}
       {ctx && <MenuPanel items={contextItems} x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} />}
-      {fileOver && <div className="dropzone">Drop to open</div>}
+      {fileOver && <div className="dropzone">{t("Drop to open")}</div>}
       {about && (
         <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && setAbout(false)}>
           <div className="dialog">
             <img src="./icon.png" alt="" />
             <h2>Eff<i>1</i>gy</h2>
-            {version && <p>Version {version}</p>}
-            <p>{DISCLAIMER}</p>
-            <p>Free and ad-free for life. {FREE}</p>
-            <p className="fine">Not affiliated with Nintendo, Game Freak or The Pokémon Company. Pokémon and its sprites belong to their owners.</p>
+            {version && <p>{t("Version {version}", { version })}</p>}
+            <p>{t(DISCLAIMER)}</p>
+            <p>{t("Free and ad-free for life.")}{" "}{t(FREE)}</p>
+            <p className="fine">{t("Not affiliated with Nintendo, Game Freak or The Pokémon Company. Pokémon and its sprites belong to their owners.")}</p>
             <p className="credit">
-              made by <a href="https://github.com/graypfroot" target="_blank" rel="noreferrer">graypfroot</a> with
-              <svg className="heart" viewBox="0 0 24 24" aria-label="love">
-                <path d="M12 21s-7.500-4.600-9.800-9.300C.600 8.200 2.500 4.500 6.200 4.500c2.100 0 3.800 1.100 5.800 3.400 2-2.300 3.700-3.400 5.800-3.400 3.700 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" />
-              </svg>
+              {tNodes("made by {who} with {heart}", {
+                who: <a href="https://github.com/graypfroot" target="_blank" rel="noreferrer">graypfroot</a>,
+                heart: (
+                  <svg className="heart" viewBox="0 0 24 24" aria-label={t("love")}>
+                    <path d="M12 21s-7.500-4.600-9.800-9.300C.600 8.200 2.500 4.500 6.200 4.500c2.100 0 3.800 1.100 5.800 3.400 2-2.300 3.700-3.400 5.800-3.400 3.700 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" />
+                  </svg>
+                ),
+              })}
             </p>
             <div className="actions">
-              <button className="btn" onClick={reportIssue}>Report an issue</button>
-              <button className="btn primary" autoFocus onClick={() => setAbout(false)}>Close</button>
+              <button className="btn" onClick={reportIssue}>{t("Report an issue")}</button>
+              <button className="btn primary" autoFocus onClick={() => setAbout(false)}>{t("Close")}</button>
             </div>
           </div>
         </div>

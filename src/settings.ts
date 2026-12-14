@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { UiLanguage } from "./lib/i18n";
 
 export type Theme = "dark" | "light" | "system";
 export type BoxSize = "compact" | "normal" | "large";
@@ -15,6 +16,7 @@ export interface Settings {
   fixShiny: boolean;
   fixBall: boolean;
   fixTrainer: boolean;
+  language: UiLanguage;
   theme: Theme;
   boxSize: BoxSize;
   slotMarks: boolean;
@@ -37,6 +39,7 @@ export const DEFAULTS: Settings = {
   fixShiny: true,
   fixBall: true,
   fixTrainer: true,
+  language: "system",
   theme: "dark",
   boxSize: "normal",
   slotMarks: true,

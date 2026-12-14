@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { isBDSP } from "./bdsp/detect";
 import { isGen1, isGen2, SaveGen1, SaveGen2 } from "./gb";
 import { isGen3, SaveGen3 } from "./gen3";
@@ -42,9 +43,9 @@ export async function openSave(file: Uint8Array, fileName: string): Promise<Save
   const format = FORMATS.find((f) => f.test(file));
   if (!format) {
     if (file.length && (file.every((b) => b === 0) || file.every((b) => b === 0xff))) {
-      throw new Error("This save is empty. Start the game, save once, then try again.");
+      throw new Error(t("This save is empty. Start the game, save once, then try again."));
     }
-    throw new Error(`Unrecognized save file (${file.length.toLocaleString("en-US")} bytes)`);
+    throw new Error(t("Unrecognized save file ({size} bytes)", { size: file.length.toLocaleString("en-US") }));
   }
   const save = await format.open(file);
   save.fileName = fileName;

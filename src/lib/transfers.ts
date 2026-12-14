@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { Mon, SaveFile } from "./model";
 import { originGen } from "./check";
 
@@ -25,13 +26,13 @@ export function transferIssues(save: SaveFile, m: Mon): TransferIssue[] {
   if (want !== null && m.metLocation !== want) {
     out.push({
       text: want === PAL_PARK
-        ? "Gen 3 Pokémon come over through Pal Park, but this one wasn't met there"
-        : `Gen ${og} Pokémon come over through Poké Transfer, but this one wasn't met there`,
+        ? t("Gen 3 Pokémon come over through Pal Park, but this one wasn't met there")
+        : t("Gen {gen} Pokémon come over through Poké Transfer, but this one wasn't met there", { gen: og }),
       severe: true,
     });
   }
   if (og >= 3 && og <= 5 && save.gen >= 6 && m.ec !== m.pid) {
-    out.push({ text: "Transferred Gen 3-5 Pokémon keep their PID as their encryption constant, but this one doesn't", severe: true });
+    out.push({ text: t("Transferred Gen 3-5 Pokémon keep their PID as their encryption constant, but this one doesn't"), severe: true });
   }
   return out;
 }

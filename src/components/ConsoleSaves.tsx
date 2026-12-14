@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { t } from "../lib/i18n";
 import { desktop, type LinkConsole, type LinkSave } from "../desktop";
 import { Icon } from "./Icon";
 
@@ -32,7 +33,7 @@ const codes = (): Record<string, string> => {
   }
 };
 const nameOf = (s: LinkSave) => (s.media === 3 ? DS[s.id.slice(0, 3)] : GAMES[s.id.toUpperCase()]) ?? s.name.replace(/^Pok[eé]mon:? /, "");
-const mediaOf = (s: LinkSave) => (s.media === 4 ? s.user || "save" : s.media === 3 ? "DS game card" : s.media === 2 ? "game card" : "SD card");
+const mediaOf = (s: LinkSave) => (s.media === 4 ? s.user || t("save") : s.media === 3 ? t("DS game card") : s.media === 2 ? t("game card") : t("SD card"));
 
 export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void }) {
   const [found, setFound] = useState<{ console: LinkConsole; saves: LinkSave[] }[] | null>(null);
@@ -78,20 +79,20 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
   return (
     <section className="emu">
       <div className="emu-head">
-        <span>Consoles</span>
+        <span>{t("Consoles")}</span>
         <span className="emu-actions">
-          <button className="btn ghost sm" onClick={() => setInstall(!install)}>Get Link</button>
-          <button className="btn ghost sm" disabled={busy} onClick={() => void search()}>{busy ? "Looking…" : "Search again"}</button>
+          <button className="btn ghost sm" onClick={() => setInstall(!install)}>{t("Get Link")}</button>
+          <button className="btn ghost sm" disabled={busy} onClick={() => void search()}>{busy ? t("Looking…") : t("Search again")}</button>
         </span>
       </div>
       {install && (
         <div className="link-install">
-          <img src="./link-qr.png" alt="QR code that installs Eff1gy Link" />
+          <img src="./link-qr.png" alt={t("QR code that installs Eff1gy Link")} />
           <div>
-            <b>Install Eff1gy Link</b>
-            <p>3DS: open FBI, then Remote Install, then Scan QR Code.</p>
-            <p>Switch: put Eff1gy-Link.nro from the latest release in the switch folder on your SD card.</p>
-            <p className="muted">Needs custom firmware on the console.</p>
+            <b>{t("Install Eff1gy Link")}</b>
+            <p>{t("3DS: open FBI, then Remote Install, then Scan QR Code.")}</p>
+            <p>{t("Switch: put Eff1gy-Link.nro from the latest release in the switch folder on your SD card.")}</p>
+            <p className="muted">{t("Needs custom firmware on the console.")}</p>
           </div>
         </div>
       )}
@@ -102,14 +103,14 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
           void search([c.host]);
         }}>
           <input className="field" inputMode="numeric" maxLength={6} value={typed[c.host] ?? ""} spellCheck={false}
-            placeholder={`Code shown on the ${c.console} at ${c.host}`} onChange={(e) => setTyped({ ...typed, [c.host]: e.target.value })} />
-          <button className="btn sm" disabled={busy || (typed[c.host] ?? "").trim().length !== 6}>Pair</button>
+            placeholder={t("Code shown on the {console} at {host}", { console: c.console, host: c.host })} onChange={(e) => setTyped({ ...typed, [c.host]: e.target.value })} />
+          <button className="btn sm" disabled={busy || (typed[c.host] ?? "").trim().length !== 6}>{t("Pair")}</button>
         </form>
       ))}
       {found === null ? (
-        <div className="emu-empty">Looking…</div>
+        <div className="emu-empty">{t("Looking…")}</div>
       ) : !rows.length ? (
-        locked.length ? null : <div className="emu-empty">None found. Open Eff1gy Link on your 3DS or Switch.</div>
+        locked.length ? null : <div className="emu-empty">{t("None found. Open Eff1gy Link on your 3DS or Switch.")}</div>
       ) : (
         <div className="emu-list">
           {rows.map(({ c, s }) => (
@@ -124,8 +125,8 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
         </div>
       )}
       <form className="link-ip" onSubmit={(e) => { e.preventDefault(); if (ip.trim()) void search([ip.trim()]); }}>
-        <input className="field" value={ip} placeholder="IP shown on your 3DS or Switch" spellCheck={false} onChange={(e) => setIp(e.target.value)} />
-        <button className="btn sm" disabled={busy || !ip.trim()}>Connect</button>
+        <input className="field" value={ip} placeholder={t("IP shown on your 3DS or Switch")} spellCheck={false} onChange={(e) => setIp(e.target.value)} />
+        <button className="btn sm" disabled={busy || !ip.trim()}>{t("Connect")}</button>
       </form>
     </section>
   );

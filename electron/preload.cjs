@@ -42,5 +42,6 @@ contextBridge.exposeInMainWorld("desktop", {
   setAutoUpdate: (on) => ipcRenderer.send("update:auto", on),
   quit: () => ipcRenderer.send("quit"),
   reload: () => ipcRenderer.send("reload"),
+  setWords: (map) => ipcRenderer.send("lang:words", map),
   devtools: () => ipcRenderer.send("devtools"),
 });

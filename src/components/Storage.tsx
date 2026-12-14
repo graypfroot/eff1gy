@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../lib/i18n";
 import { PARTY, type Loc, type Mon, type SaveFile } from "../lib";
 import { Icon } from "./Icon";
 import { Sprite } from "./Sprite";
@@ -83,7 +84,7 @@ export function Storage({ save, box, setBox, sel, filter, onSelect, onOpen, onMo
   return (
     <div className="storage">
       <div className="party">
-        <div className="cap"><span>Party</span><span>{save.party.length} / 6</span></div>
+        <div className="cap"><span>{t("Party")}</span><span>{save.party.length} / 6</span></div>
         {Array.from({ length: 6 }, (_, i) => {
           const loc = { box: PARTY, index: i };
           const m = save.party[i] ?? null;
@@ -100,9 +101,9 @@ export function Storage({ save, box, setBox, sel, filter, onSelect, onOpen, onMo
               <Sprite species={m.species} form={formName(save, m)} shiny={!m.bad && save.isShiny(m)} egg={m.isEgg} bad={m.bad} />
               {flagged(m) && <span className="flag" />}
               <span className="who">
-                <span className="nm">{m.bad ? "Unreadable" : m.isEgg ? "Egg" : m.nickname || info?.n}</span>
+                <span className="nm">{m.bad ? t("Unreadable") : m.isEgg ? t("Egg") : m.nickname || info?.n}</span>
                 <span className="lv">
-                  {!m.bad && <>Lv. {m.level}{g !== "-" && <span className={g === "M" ? "male" : "female"}> {g === "M" ? "♂" : "♀"}</span>}</>}
+                  {!m.bad && <>{t("Lv. {level}", { level: m.level })}{g !== "-" && <span className={g === "M" ? "male" : "female"}> {g === "M" ? "♂" : "♀"}</span>}</>}
                 </span>
               </span>
             </button>
@@ -114,7 +115,7 @@ export function Storage({ save, box, setBox, sel, filter, onSelect, onOpen, onMo
         <div className="box-head">
           <button className="btn ghost icon" onClick={() => setBox((box + count - 1) % count)}><Icon name="chevronLeft" /></button>
           <div className="box-name">
-            <input value={save.boxNameLen ? current.name.trimEnd() : `Box ${box + 1}`} placeholder={`Box ${box + 1}`} readOnly={!save.boxNameLen}
+            <input value={save.boxNameLen ? current.name.trimEnd() : t("Box {n}", { n: box + 1 })} placeholder={t("Box {n}", { n: box + 1 })} readOnly={!save.boxNameLen}
               maxLength={save.boxNameLen || undefined} spellCheck={false}
               onChange={(e) => { current.name = save.cleanText(e.target.value, save.boxNameLen); onChange(); }} />
           </div>

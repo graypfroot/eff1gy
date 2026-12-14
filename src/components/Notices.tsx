@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t } from "../lib/i18n";
 import { Icon } from "./Icon";
 
 export interface Notice {
@@ -35,9 +36,9 @@ export function OnceNotices({ notices }: { notices: Notice[] }) {
         <Icon name={n.tone === "warn" ? "alert" : "check"} size={30} />
         <h2 id="notice-title">{n.title}</h2>
         <p>{n.text}</p>
-        <span className="fine">This will only show one time.</span>
+        <span className="fine">{t("This will only show one time.")}</span>
         <div className="actions">
-          <button key={at} className="btn primary" disabled={left > 0} onClick={close}>{left ? `Close (${left})` : "Close"}</button>
+          <button key={at} className="btn primary" disabled={left > 0} onClick={close}>{left ? t("Close ({n})", { n: left }) : t("Close")}</button>
         </div>
       </div>
     </div>

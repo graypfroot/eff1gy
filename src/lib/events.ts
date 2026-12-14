@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import raw from "../data/events.json";
 import { NATURES } from "./data";
 import type { Mon, SaveFile } from "./model";
@@ -71,15 +72,15 @@ export function eventIssues(save: SaveFile, m: Mon): EventIssue[] {
   const out: EventIssue[] = [];
   const name = save.data.species[m.species]?.n ?? "This Pokémon";
   if (og >= 4 && save.has("ball") && ballName(save, m) === "cherishball" && !m.fateful) {
-    out.push({ text: "Cherish Ball only comes with event Pokémon", severe: true, fix: "ball" });
+    out.push({ text: t("Cherish Ball only comes with event Pokémon"), severe: true, fix: "ball" });
   }
   const hatched = m.eggLocation > 0 || m.eggDate.some(Boolean);
   const inGame = CAUGHT_IN_GAME[m.species]?.includes(m.originGame);
   if (og >= 4 && MYTHICAL.has(m.species) && !m.fateful && !inGame && !NO_EVENT_NEEDED.has(m.originGame) && !hatched) {
-    out.push({ text: `${name} only comes from events, but this one isn't marked as an event Pokémon`, severe: true, fix: "fateful" });
+    out.push({ text: t("{name} only comes from events, but this one isn't marked as an event Pokémon", { name }), severe: true, fix: "fateful" });
   }
   if (m.fateful && !NO_EVENT_NEEDED.has(m.originGame) && !knownEvent(save, m)) {
-    out.push({ text: `Doesn't match any ${name} event Eff1gy knows about`, severe: false, fix: null });
+    out.push({ text: t("Doesn't match any {name} event Eff1gy knows about", { name }), severe: false, fix: null });
   }
   return out;
 }

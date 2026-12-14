@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { t } from "../lib/i18n";
 import { desktop, type EmuSave } from "../desktop";
 import { FORMATS, openSave } from "../lib";
 import { Icon } from "./Icon";
@@ -15,9 +16,9 @@ const SHOW = 8;
 
 function ago(ms: number) {
   const min = Math.round((Date.now() - ms) / 60000);
-  if (min < 1) return "just now";
-  if (min < 60) return `${min} min ago`;
-  if (min < 60 * 24) return `${Math.round(min / 60)} h ago`;
+  if (min < 1) return t("just now");
+  if (min < 60) return t("{n} min ago", { n: min });
+  if (min < 60 * 24) return t("{n} h ago", { n: Math.round(min / 60) });
   return new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric", year: min > 60 * 24 * 300 ? "numeric" : undefined });
 }
 
@@ -74,13 +75,13 @@ export function EmuSaves({ onOpen }: { onOpen: (path: string, emulator: string) 
   return (
     <section className="emu">
       <div className="emu-head">
-        <span>Emulator saves</span>
-        <button className="btn ghost sm" onClick={() => void addFolder()}><Icon name="plus" size={13} />Add folder</button>
+        <span>{t("Emulator saves")}</span>
+        <button className="btn ghost sm" onClick={() => void addFolder()}><Icon name="plus" size={13} />{t("Add folder")}</button>
       </div>
       {found === null ? (
-        <div className="emu-empty">Looking…</div>
+        <div className="emu-empty">{t("Looking…")}</div>
       ) : !found.length ? (
-        <div className="emu-empty">None found</div>
+        <div className="emu-empty">{t("None found")}</div>
       ) : (
         <div className="emu-list">
           {shown.map((f) => (
@@ -94,7 +95,7 @@ export function EmuSaves({ onOpen }: { onOpen: (path: string, emulator: string) 
             </button>
           ))}
           {found.length > SHOW && (
-            <button className="emu-more" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${found.length}`}</button>
+            <button className="emu-more" onClick={() => setAll(!all)}>{all ? t("Show fewer") : t("Show all {n}", { n: found.length })}</button>
           )}
         </div>
       )}
@@ -103,7 +104,7 @@ export function EmuSaves({ onOpen }: { onOpen: (path: string, emulator: string) 
           {folders.map((d) => (
             <span key={d} title={d}>
               {tail(d)}
-              <button onClick={() => keep(folders.filter((x) => x !== d))} aria-label="Remove folder"><Icon name="x" size={11} /></button>
+              <button onClick={() => keep(folders.filter((x) => x !== d))} aria-label={t("Remove folder")}><Icon name="x" size={11} /></button>
             </span>
           ))}
         </div>

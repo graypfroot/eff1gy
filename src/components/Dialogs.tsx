@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { said, t } from "../lib/i18n";
 import type { UpdateStatus } from "../desktop";
 import { PARTY, type Loc, type Mon, type SaveFile } from "../lib";
 import { applyBatch, type BatchOps } from "../lib/batch";
@@ -62,50 +63,50 @@ export function BatchDialog({ save, box, filter, onApply, onClose }: BatchProps)
   const gb = save.has("gbStats");
 
   return (
-    <Dialog title="Batch Edit" onClose={onClose}>
+    <Dialog title={t("Batch Edit")} onClose={onClose}>
       <div className="sheet-body">
         <Seg<Scope> value={scope} onChange={setScope} options={[
-          { id: "box", label: "This box" }, { id: "boxes", label: "All boxes" }, { id: "party", label: "Party" }, { id: "all", label: "Everything" },
+          { id: "box", label: t("This box") }, { id: "boxes", label: t("All boxes") }, { id: "party", label: t("Party") }, { id: "all", label: t("Everything") },
         ]} />
-        {filter && <Check value={onlyMatches} onChange={setOnlyMatches}>Only Pokémon matching “{filter}”</Check>}
+        {filter && <Check value={onlyMatches} onChange={setOnlyMatches}>{t("Only Pokémon matching “{filter}”", { filter })}</Check>}
         <div className="options">
-          <Check value={!!on.maxIvs} onChange={flip("maxIvs")}>Max {gb ? "DVs" : "IVs"}</Check>
-          <Check value={!!on.clearEvs} onChange={flip("clearEvs")}>Clear {gb ? "stat experience" : "EVs"}</Check>
+          <Check value={!!on.maxIvs} onChange={flip("maxIvs")}>{gb ? t("Max DVs") : t("Max IVs")}</Check>
+          <Check value={!!on.clearEvs} onChange={flip("clearEvs")}>{gb ? t("Clear stat experience") : t("Clear EVs")}</Check>
           <div className="row">
-            <Check value={!!on.level} onChange={flip("level")}>Set level</Check>
+            <Check value={!!on.level} onChange={flip("level")}>{t("Set level")}</Check>
             <span style={{ flex: 1 }} />
             <Num className="narrow" value={level} min={1} max={100} disabled={!on.level} onChange={setLevel} />
           </div>
           {save.has("friendship") && (
             <div className="row">
-              <Check value={!!on.friendship} onChange={flip("friendship")}>Set friendship</Check>
+              <Check value={!!on.friendship} onChange={flip("friendship")}>{t("Set friendship")}</Check>
               <span style={{ flex: 1 }} />
               <Num className="narrow" value={friendship} max={255} disabled={!on.friendship} onChange={setFriendship} />
             </div>
           )}
           {save.gen >= 2 && (
             <div className="row">
-              <Check value={!!on.shiny} onChange={flip("shiny")}>Shiny</Check>
+              <Check value={!!on.shiny} onChange={flip("shiny")}>{t("Shiny")}</Check>
               <span style={{ flex: 1 }} />
-              <Seg value={shiny} onChange={setShiny} options={[{ id: "on", label: "Make" }, { id: "off", label: "Remove" }]} />
+              <Seg value={shiny} onChange={setShiny} options={[{ id: "on", label: t("Make") }, { id: "off", label: t("Remove") }]} />
             </div>
           )}
           {save.has("pokerus") && (
             <div className="row">
-              <Check value={!!on.pokerus} onChange={flip("pokerus")}>Pokérus</Check>
+              <Check value={!!on.pokerus} onChange={flip("pokerus")}>{t("Pokérus")}</Check>
               <span style={{ flex: 1 }} />
-              <Seg<PokerusState> value={rus} onChange={setRus} options={[{ id: "infected", label: "Infect" }, { id: "cured", label: "Cured" }, { id: "none", label: "Remove" }]} />
+              <Seg<PokerusState> value={rus} onChange={setRus} options={[{ id: "infected", label: t("Infect") }, { id: "cured", label: t("Cured") }, { id: "none", label: t("Remove") }]} />
             </div>
           )}
-          <Check value={!!on.maxPP} onChange={flip("maxPP")}>Max PP Ups</Check>
-          {save.has("item") && <Check value={!!on.removeItems} onChange={flip("removeItems")}>Remove held items</Check>}
-          <Check value={!!on.claim} onChange={flip("claim")}>Make {save.trainer.name || "me"} the original trainer</Check>
+          <Check value={!!on.maxPP} onChange={flip("maxPP")}>{t("Max PP Ups")}</Check>
+          {save.has("item") && <Check value={!!on.removeItems} onChange={flip("removeItems")}>{t("Remove held items")}</Check>}
+          <Check value={!!on.claim} onChange={flip("claim")}>{t("Make {name} the original trainer", { name: save.trainer.name || t("me") })}</Check>
         </div>
       </div>
       <footer>
-        <span className="count">{mons.length} Pokémon</span>
-        <button className="btn" onClick={onClose}>Cancel</button>
-        <button className="btn primary" disabled={!any || !mons.length} onClick={() => onApply(applyBatch(save, mons, ops))}>Apply</button>
+        <span className="count">{mons.length} {t("Pokémon")}</span>
+        <button className="btn" onClick={onClose}>{t("Cancel")}</button>
+        <button className="btn primary" disabled={!any || !mons.length} onClick={() => onApply(applyBatch(save, mons, ops))}>{t("Apply")}</button>
       </footer>
     </Dialog>
   );
@@ -132,18 +133,18 @@ export function CheckDialog({ save, learn, onJump, onClose, seriousOnly }: Check
   }, [save, learn, seriousOnly]);
 
   return (
-    <Dialog title="Legality Check" onClose={onClose} wide>
+    <Dialog title={t("Legality Check")} onClose={onClose} wide>
       <div className={"verdict-line " + (rows.length ? "bad" : "ok")}>
         <Icon name={rows.length ? "alert" : "check"} size={16} />
-        {rows.length ? `${rows.length} of ${total} Pokémon have problems` : `No problems found in ${total} Pokémon`}
+        {rows.length ? t("{n} of {total} Pokémon have problems", { n: rows.length, total }) : t("No problems found in {total} Pokémon", { total })}
       </div>
       <div className="report">
         {rows.map(({ m, loc, issues }) => (
           <button key={`${loc.box}-${loc.index}`} className="report-row" onClick={() => onJump(loc)}>
             <Sprite species={m.species} form={formName(save, m)} shiny={!m.bad && save.isShiny(m)} egg={m.isEgg} bad={m.bad} />
             <span className="who">
-              <b>{m.bad ? "Unreadable" : m.nickname || save.data.species[m.species]?.n}</b>
-              <small>{loc.box === PARTY ? "Party" : save.boxes[loc.box].name.trim() || `Box ${loc.box + 1}`} · slot {loc.index + 1}</small>
+              <b>{m.bad ? t("Unreadable") : m.nickname || save.data.species[m.species]?.n}</b>
+              <small>{t("{box} · slot {n}", { box: loc.box === PARTY ? t("Party") : save.boxes[loc.box].name.trim() || t("Box {n}", { n: loc.box + 1 }), n: loc.index + 1 })}</small>
             </span>
             <span className="why">
               {issues.map((i) => <span key={i.text} className={i.severe ? "sev" : ""}>{i.text}</span>)}
@@ -184,13 +185,13 @@ export function LegalizeDialog({ save, fixes, left, onRevert, onJump, onClose }:
     });
   };
   const kept = fixes.length - undone.size;
-  const where = (loc: Loc) => `${loc.box === PARTY ? "Party" : save.boxes[loc.box].name.trim() || `Box ${loc.box + 1}`} · slot ${loc.index + 1}`;
+  const where = (loc: Loc) => t("{box} · slot {n}", { box: loc.box === PARTY ? t("Party") : save.boxes[loc.box].name.trim() || t("Box {n}", { n: loc.box + 1 }), n: loc.index + 1 });
 
   return (
-    <Dialog title="Make Legal" onClose={onClose} wide>
+    <Dialog title={t("Make Legal")} onClose={onClose} wide>
       <div className="verdict-line ok">
         <Icon name="check" size={16} />
-        {kept === fixes.length ? `Fixed ${kept} Pokémon` : `Fixed ${kept} of ${fixes.length} Pokémon`}
+        {kept === fixes.length ? t("Fixed {n} Pokémon", { n: kept }) : t("Fixed {n} of {total} Pokémon", { n: kept, total: fixes.length })}
       </div>
       <div className="report">
         {fixes.map((fix) => {
@@ -216,9 +217,9 @@ export function LegalizeDialog({ save, fixes, left, onRevert, onJump, onClose }:
       <footer>
         <span className="count">{left > 0 ? `${left} couldn't be fixed automatically` : ""}</span>
         {undone.size < fixes.length && (
-          <button className="btn" onClick={() => fixes.filter((f) => !undone.has(f)).forEach(toggle)}>Undo all</button>
+          <button className="btn" onClick={() => fixes.filter((f) => !undone.has(f)).forEach(toggle)}>{t("Undo all")}</button>
         )}
-        <button className="btn primary" onClick={onClose}>Done</button>
+        <button className="btn primary" onClick={onClose}>{t("Done")}</button>
       </footer>
     </Dialog>
   );
@@ -251,38 +252,38 @@ export function UpdateDialog({ status, version, onCheck, onInstall, onClose }: U
       <div className="dialog updater">
         <img src="./icon.png" alt="" />
         <h2>Eff<i>1</i>gy</h2>
-        {version && <p>Version {version}</p>}
+        {version && <p>{t("Version {version}", { version })}</p>}
         <div className="update-state">
           {state === "checking" && (
             <>
               <svg className="spinner" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" /></svg>
-              <span>Checking for updates</span>
+              <span>{t("Checking for updates")}</span>
             </>
           )}
           {state === "downloading" && (
             <>
               <svg className="spinner" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" /></svg>
-              <span>Downloading {status?.version ?? "update"}{status?.percent ? ` · ${status.percent}%` : ""}</span>
+              <span>{t("Downloading {version}", { version: status?.version ?? t("update") })}{status?.percent ? ` · ${status.percent}%` : ""}</span>
               <div className="bar"><i style={{ width: `${status?.percent ?? 0}%` }} /></div>
             </>
           )}
-          {state === "current" && <span className="good"><Icon name="check" size={18} />You're up to date</span>}
-          {state === "ready" && <span className="good"><Icon name="check" size={18} />Version {status?.version} is ready to install</span>}
-          {state === "available" && <span className="good"><Icon name="check" size={18} />Version {status?.version} is out</span>}
-          {state === "error" && <span className="bad"><Icon name="alert" size={18} />{status?.message || "Couldn't check for updates"}</span>}
-          {state === "unavailable" && <span>Updates only work in the installed app</span>}
+          {state === "current" && <span className="good"><Icon name="check" size={18} />{t("You're up to date")}</span>}
+          {state === "ready" && <span className="good"><Icon name="check" size={18} />{t("Version {version} is ready to install", { version: status?.version ?? "" })}</span>}
+          {state === "available" && <span className="good"><Icon name="check" size={18} />{t("Version {version} is out", { version: status?.version ?? "" })}</span>}
+          {state === "error" && <span className="bad"><Icon name="alert" size={18} />{status?.message ? said(status.message) : t("Couldn't check for updates")}</span>}
+          {state === "unavailable" && <span>{t("Updates only work in the installed app")}</span>}
         </div>
         <div className="actions">
           {state === "ready" ? (
-            <button className="btn primary" autoFocus onClick={onInstall}>Restart and update</button>
+            <button className="btn primary" autoFocus onClick={onInstall}>{t("Restart and update")}</button>
           ) : state === "available" ? (
-            <button className="btn primary" autoFocus onClick={onInstall}>Download</button>
+            <button className="btn primary" autoFocus onClick={onInstall}>{t("Download")}</button>
           ) : (
             <button className="btn primary" autoFocus disabled={state === "checking" || state === "downloading"} onClick={check}>
-              {state === "current" || state === "error" ? "Check again" : "Check for updates"}
+              {state === "current" || state === "error" ? t("Check again") : t("Check for updates")}
             </button>
           )}
-          <button className="btn" onClick={onClose}>Close</button>
+          <button className="btn" onClick={onClose}>{t("Close")}</button>
         </div>
       </div>
     </div>

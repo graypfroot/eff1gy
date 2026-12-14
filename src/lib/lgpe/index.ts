@@ -65,8 +65,8 @@ const isPartner = (m: Mon) => !m.bad && ((m.species === 25 && m.form === 8) || (
 const present = (m: Mon | null): m is Mon => m !== null;
 
 const EXTRA: FieldSpec[] = [
-  ...AV_KEYS.map((key, i): FieldSpec => ({ key, label: `${statLabel(i)} AV`, tab: "Stats", kind: "num", max: 200 })),
-  ...HT_KEYS.map((key, i): FieldSpec => ({ key, label: `${statLabel(i)} hyper trained`, tab: "Stats", kind: "bool" })),
+  ...AV_KEYS.map((key, i): FieldSpec => ({ key, label: "{stat} AV", vars: { stat: statLabel(i) }, tab: "Stats", kind: "num", max: 200 })),
+  ...HT_KEYS.map((key, i): FieldSpec => ({ key, label: "{stat} hyper trained", vars: { stat: statLabel(i) }, tab: "Stats", kind: "bool" })),
   { key: "height", label: "Height", tab: "Main", kind: "num", max: 255 },
   { key: "weight", label: "Weight", tab: "Main", kind: "num", max: 255 },
   { key: "favorite", label: "Favorite", tab: "Main", kind: "bool" },

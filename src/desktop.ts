@@ -65,6 +65,7 @@ export interface Desktop {
   setAutoUpdate?(on: boolean): void;
   quit(): void;
   reload?(): void;
+  setWords?(map: Record<string, string>): void;
   devtools(): void;
 }
 

@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { Mon, SaveFile } from "./model";
 
 export type PokerusState = "none" | "infected" | "cured";
@@ -29,10 +30,10 @@ export function pokerusIssue(save: SaveFile, m: Mon) {
   if (!save.has("pokerus") || m.bad || !m.pokerus) return null;
   const s = strainOf(m.pokerus), d = daysOf(m.pokerus);
   if (d > maxDays(s)) {
-    return { text: `Pokérus strain ${s} only lasts ${maxDays(s)} day${maxDays(s) > 1 ? "s" : ""}, not ${d}`, severe: true };
+    return { text: t(maxDays(s) > 1 ? "Pokérus strain {strain} only lasts {max} days, not {days}" : "Pokérus strain {strain} only lasts {max} day, not {days}", { strain: s, max: maxDays(s), days: d }), severe: true };
   }
   if (goldSilver(save, m) ? s > 8 : s === 0 || s === 8) {
-    return { text: `Pokérus strain ${s} never shows up in ${goldSilver(save, m) ? "Gold, Silver or Crystal" : "the games"}`, severe: true };
+    return { text: t(goldSilver(save, m) ? "Pokérus strain {strain} never shows up in Gold, Silver or Crystal" : "Pokérus strain {strain} never shows up in the games", { strain: s }), severe: true };
   }
   return null;
 }

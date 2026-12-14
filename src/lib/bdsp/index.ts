@@ -56,7 +56,7 @@ const GAMES: Option[] = [
 const CONTEST_LABELS = ["Cool", "Beauty", "Cute", "Clever", "Tough", "Sheen"];
 
 const EXTRA: FieldSpec[] = [
-  ...HT_KEYS.map((key, i): FieldSpec => ({ key, label: `${statLabel(i)} hyper trained`, tab: "Stats", kind: "bool" })),
+  ...HT_KEYS.map((key, i): FieldSpec => ({ key, label: "{stat} hyper trained", vars: { stat: statLabel(i) }, tab: "Stats", kind: "bool" })),
   ...CONTEST_KEYS.map((key, i): FieldSpec => ({ key, label: CONTEST_LABELS[i], tab: "Stats", kind: "num", max: 255 })),
   { key: "height", label: "Height", tab: "Main", kind: "num", max: 255 },
   { key: "weight", label: "Weight", tab: "Main", kind: "num", max: 255 },
