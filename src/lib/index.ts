@@ -40,7 +40,12 @@ export const FORMATS: Format[] = [
 
 export async function openSave(file: Uint8Array, fileName: string): Promise<SaveFile> {
   const format = FORMATS.find((f) => f.test(file));
-  if (!format) throw new Error("Unrecognized save file");
+  if (!format) {
+    if (file.length && (file.every((b) => b === 0) || file.every((b) => b === 0xff))) {
+      throw new Error("This save is empty. Start the game, save once, then try again.");
+    }
+    throw new Error(`Unrecognized save file (${file.length.toLocaleString("en-US")} bytes)`);
+  }
   const save = await format.open(file);
   save.fileName = fileName;
   return save;

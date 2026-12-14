@@ -1099,3 +1099,11 @@ describe("omega ruby/alpha sapphire encounters", () => {
     expect(enc(...Object.values(await caught(483, 26, 348, 50)) as [SaveFile, Mon])).toBeUndefined();
   });
 });
+
+describe("opening odd files", () => {
+  it("says when a save is empty instead of calling it unrecognized", async () => {
+    await expect(openSave(new Uint8Array(0x6be00), "main")).rejects.toThrow("This save is empty. Start the game, save once, then try again.");
+    await expect(openSave(new Uint8Array(0x6be00).fill(0xff), "main")).rejects.toThrow("This save is empty");
+    await expect(openSave(new Uint8Array(1234).fill(7), "x.sav")).rejects.toThrow("Unrecognized save file (1,234 bytes)");
+  });
+});
