@@ -1021,3 +1021,36 @@ describe("pokerus", () => {
     expect(mons.every((m) => m.pokerus === 0)).toBe(true);
   });
 });
+
+describe("gen 5 encounters", () => {
+  const enc = (s: SaveFile, m: Mon) => check(s, m, null).find((i) => /can't be found|only has it/.test(i.text));
+  const caught = async (kind: string, species: number, origin: number, at: number, metLevel: number) => {
+    const s = await open(kind);
+    const m = make(s, species, [33], 70);
+    Object.assign(m, { originGame: origin, metLocation: at, metLevel, eggLocation: 0, fateful: false });
+    return { s, m };
+  };
+
+  it("checks unova wild tables, swarms, statics and roamers", async () => {
+    let c = await caught("b2w2", 504, 23, 124, 3);
+    expect(enc(c.s, c.m)).toBeUndefined();
+    c = await caught("b2w2", 445, 23, 124, 3);
+    expect(enc(c.s, c.m)?.text).toBe("Garchomp can't be found at Route 19 in Black 2");
+    c = await caught("b2w2", 311, 23, 19, 49);
+    expect(enc(c.s, c.m)).toBeUndefined();
+    c = await caught("b2w2", 312, 23, 19, 49);
+    expect(enc(c.s, c.m)).toBeDefined();
+    c = await caught("b2w2", 377, 23, 150, 65);
+    expect(enc(c.s, c.m)).toBeUndefined();
+    c = await caught("b2w2", 641, 21, 16, 40);
+    expect(enc(c.s, c.m)).toBeUndefined();
+  });
+
+  it("leaves N's pokemon alone", async () => {
+    const c = await caught("b2w2", 535, 23, 33, 13);
+    c.m.metLevel = 90;
+    expect(enc(c.s, c.m)).toBeDefined();
+    c.m.x.nSparkle = 1;
+    expect(enc(c.s, c.m)).toBeUndefined();
+  });
+});

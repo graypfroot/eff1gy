@@ -39,7 +39,7 @@ function checked(save: SaveFile, m: Mon) {
   const og = GEN_OF[m.originGame];
   if (m.isEgg || m.bad || m.fateful || !og || (og >= 7 ? save.gen < og : og !== save.gen)) return null;
   const table = DATA.games[m.originGame];
-  if (!table) return null;
+  if (!table || m.x?.nSparkle) return null;
   if (save.gen === 3) return m.metLevel > 0 && m.metLocation < 253 ? table : null;
   if (save.gen === 4) return m.eggLocation === 0 && m.metLocation < 2000 && m.metLocation !== POKEWALKER ? table : null;
   const egg = m.eggLocation === 0 || m.eggLocation === 0xffff;

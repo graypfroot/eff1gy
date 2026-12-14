@@ -484,6 +484,16 @@ const heartgold = repo("pokeheartgold", [
     if (!g || at === undefined || at >= 30000 || !sp) continue;
     add(g, at, sp, Number(lo), Number(hi));
   }
+  const UNOVA = { black: 21, white: 20, "black-2": 23, "white-2": 22 };
+  const unova = new Map(versions.map((r) => [r[0], UNOVA[r[2]]]));
+  const index5 = new Map(indices.filter((r) => r[1] === "5").map((r) => [r[0], Number(r[2])]));
+  for (const [, ver, area, , mon, lo, hi] of rows) {
+    const g = unova.get(ver);
+    const at = g && index5.get(areaLoc.get(area));
+    const sp = speciesOf.get(mon);
+    if (!g || at === undefined || at >= 30000 || !sp) continue;
+    add(g, at, sp, Number(lo), Number(hi));
+  }
   for (const g of [32, 33]) for (const sp of [72, 456, 458, 226]) add(g, 58, sp, 14, 22);
   for (const g of [30, 31]) {
     for (const sp of [185, 438, 440]) add(g, 52, sp, 13, 21);
@@ -501,6 +511,83 @@ const heartgold = repo("pokeheartgold", [
       }
     }
   }
+}
+
+{
+  const gen5 = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "data", "gen5-encounters.json"), "utf8"));
+  for (const [g, places] of Object.entries(gen5)) {
+    for (const [at, list] of Object.entries(places)) for (const [sp, lo, hi] of list) add(Number(g), Number(at), sp, lo, hi);
+  }
+}
+
+{
+  const L5 = JSON.parse(readFileSync(join(dirname(out), "gen5.json"), "utf8")).locations;
+  const at = (name) => Object.keys(L5).filter((k) => L5[k] === name).map(Number);
+  const put = (gs, place, names, lo, hi = lo) => {
+    for (const g of gs) for (const a of place === "*" ? ["*"] : at(place)) for (const n of names) add(g, a, Dex.species.get(n).num, lo, hi);
+  };
+  const [B, W, B2, W2] = [[21], [20], [23], [22]];
+  const swarms = (black, white, list) => {
+    for (const [place, both, b = [], w = []] of list) {
+      put([...black, ...white], place, both, 1, 100);
+      put(black, place, b, 1, 100);
+      put(white, place, w, 1, 100);
+    }
+  };
+  // nobody lists swarm levels, so swarms only get checked by place
+  swarms(B, W, [
+    ["Route 1", ["Farfetch'd"]], ["Route 2", ["Wynaut"]], ["Route 3", [], ["Volbeat"], ["Illumise"]], ["Route 4", ["Hippopotas"]],
+    ["Route 5", ["Smeargle"]], ["Route 6", [], ["Plusle"], ["Minun"]], ["Route 7", ["Sentret"]], ["Route 8", ["Croagunk"]],
+    ["Route 9", [], ["Houndour"], ["Poochyena"]], ["Route 10", ["Tyrogue"]], ["Route 11", [], ["Shroomish"], ["Paras"]], ["Route 12", ["Doduo"]],
+    ["Route 13", ["Shuppet"]], ["Route 14", ["Yanma"]], ["Route 15", ["Mankey"]], ["Route 16", ["Pineco"]], ["Route 18", ["Exeggcute"]],
+  ]);
+  swarms(B2, W2, [
+    ["Route 1", ["Farfetch'd"]], ["Route 3", [], ["Volbeat"], ["Illumise"]], ["Route 5", ["Natu"]], ["Route 6", [], ["Plusle"], ["Minun"]],
+    ["Route 7", ["Furret"]], ["Route 8", ["Quagsire"]], ["Route 9", ["Swalot"]], ["Route 11", ["Masquerain"]], ["Route 12", ["Doduo"]],
+    ["Route 13", ["Swellow"]], ["Route 15", ["Fearow"]], ["Route 16", ["Pineco"]], ["Route 18", ["Hoppip"]],
+    ["Route 20", [], ["Sudowoodo"], ["Mr. Mime"]], ["Route 22", [], ["Ariados"], ["Ledian"]], ["Dreamyard", ["Hypno"]],
+    ["Desert Resort", ["Hippowdon"]], ["Abundant Shrine", ["Slowpoke"]], ["Reversal Mountain", ["Cacturne"]],
+  ]);
+  const BW = [20, 21], B2W2 = [22, 23];
+  put(BW, "Liberty Garden", ["Victini"], 15);
+  put(BW, "Desert Resort", ["Darmanitan"], 35);
+  put(BW, "Relic Castle", ["Volcarona"], 70);
+  put(BW, "Guidance Chamber", ["Cobalion"], 42);
+  put(BW, "Trial Chamber", ["Terrakion"], 42);
+  put(BW, "Rumination Field", ["Virizion"], 42);
+  put(BW, "Giant Chasm", ["Kyurem"], 75);
+  put(BW, "N's Castle", ["Reshiram", "Zekrom"], 50);
+  put(BW, "Abundant Shrine", ["Landorus"], 70);
+  put(BW, "Lostlorn Forest", ["Zoroark"], 25);
+  put(BW, "Dreamyard", ["Pansage", "Pansear", "Panpour"], 10);
+  put(B, "*", ["Tornadus"], 40);
+  put(W, "*", ["Thundurus"], 40);
+  put(B2W2, "Rocky Mountain Room", ["Regirock"], 65);
+  put(B2W2, "Glacier Room", ["Regice"], 65);
+  put(B2W2, "Iron Room", ["Registeel"], 65);
+  put(B2W2, "Twist Mountain", ["Regigigas"], 68);
+  put(B2W2, "Giant Chasm", ["Kyurem"], 70);
+  put(B2, "Dragonspiral Tower", ["Zekrom"], 70);
+  put(W2, "Dragonspiral Tower", ["Reshiram"], 70);
+  put(B2, "Dreamyard", ["Latios"], 68);
+  put(W2, "Dreamyard", ["Latias"], 68);
+  for (const lv of [45, 65]) {
+    put(B2W2, "Route 13", ["Cobalion"], lv);
+    put(B2W2, "Route 22", ["Terrakion"], lv);
+    put(B2W2, "Route 11", ["Virizion"], lv);
+  }
+  put(B2W2, "Route 6", ["Deerling"], 30);
+  put(B2W2, "Marvelous Bridge", ["Cresselia"], 68);
+  put(B2W2, "Reversal Mountain", ["Heatran"], 68);
+  put(B2W2, "Nacrene City", ["Uxie"], 65);
+  put(B2W2, "Celestial Tower", ["Mesprit"], 65);
+  put(B2W2, "Route 23", ["Azelf"], 65);
+  put(B2W2, "Relic Castle", ["Volcarona"], 65);
+  put(B2W2, "Aspertia City", ["Snivy", "Tepig", "Oshawott"], 5);
+  put(B2W2, "Castelia City", ["Eevee"], 10);
+  put(B2W2, "Driftveil City", ["Zorua"], 25);
+  put(B2W2, "Floccesy Town", ["Gible", "Dratini"], 1);
+  put([...BW, ...B2W2], "Marvelous Bridge", ["Magikarp"], 5);
 }
 
 const prevo = {};
