@@ -1,6 +1,7 @@
 import { expForLevel, maxPP } from "./data";
 import type { Gender, Mon, SaveFile } from "./model";
 import { ribbonIssues } from "./ribbons";
+import { pidIvMethod } from "./rng";
 
 export interface Issue {
   text: string;
@@ -75,6 +76,21 @@ export const hyperKeys = (m: Mon) => Object.keys(m.x).filter((k) => k.startsWith
 export function movesAnyLevel(save: SaveFile, m: Mon) {
   const hatched = (save.gen === 3 && m.metLevel === 0) || m.eggLocation > 0 || m.eggDate.some(Boolean);
   return hatched || (originGen(m.originGame) === 3 && save.gen > 3);
+}
+
+const RNG_SKIP = new Set([151, 201, 251, 385, 386, 144, 145, 146, 243, 244, 245, 380, 381, 481, 488]);
+
+export function rngIssue(save: SaveFile, m: Mon): Issue | null {
+  const og = originGen(m.originGame);
+  if ((og !== 3 && og !== 4) || m.isEgg || m.fateful || m.originGame === 15 || RNG_SKIP.has(m.species)) return null;
+  if ((m.originGame === 7 || m.originGame === 8) && m.metLocation === 233) return null;
+  if (og === 4 && m.species === 172) return null;
+  if (save.gen === 3 && m.metLocation >= 254) return null;
+  if (og === 4 && save.gen === 4 && m.metLocation >= 2000) return null;
+  const hatched = (save.gen === 3 && m.metLevel === 0) || m.eggLocation > 0 || m.eggDate.some(Boolean);
+  if (hatched || pidIvMethod(m.pid, m.ivs)) return null;
+  const soft = (og === 3 && save.gen > 3) || (og === 4 && (save.gen > 4 || save.isShiny(m)));
+  return { text: "PID and IVs don't fit the pattern the game creates Pokémon with", severe: !soft };
 }
 
 const loaded = new Map<number, Promise<Learnsets | null>>();
@@ -240,6 +256,8 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   if (save.has("eggMet") && m.eggDate.some(Boolean) && !realDate(m.eggDate)) bad("Egg date isn't a real date");
 
   for (const r of ribbonIssues(save, m)) issues.push({ text: r.text, severe: r.severe });
+  const rng = rngIssue(save, m);
+  if (rng) issues.push(rng);
 
   const htLevel = /Scarlet|Violet/.test(save.game) ? 50 : /Z-A|Arceus/.test(save.game) ? 0 : 100;
   const trained = Object.keys(m.x).filter((k) => k.startsWith("hyper") && m.x[k] && k.slice(5) in IV_OF);

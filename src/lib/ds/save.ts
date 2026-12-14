@@ -1,4 +1,5 @@
 import { rand32, u16le, w16le } from "../bytes";
+import { rollMethod1 } from "../rng";
 import { expForLevel, type GenData } from "../data";
 import { newMon, SaveFile, type Feature, type FieldSpec, type Gender, type Mon, type Option, type Pocket } from "../model";
 import {
@@ -177,9 +178,9 @@ export abstract class SaveDS extends SaveFile {
     m.level = 5;
     m.metLevel = 5;
     m.exp = this.data.exp[info.x][5];
-    m.pid = rand32();
-    const iv = rand32();
-    m.ivs = m.ivs.map((_, i) => (iv >>> (i * 5)) & 31);
+    const fresh = rollMethod1(() => true, rand32())!;
+    m.pid = fresh.pid;
+    m.ivs = fresh.ivs;
     m.nature = m.pid % 25;
     m.genderId = genderIdFor(info.g, m.pid);
     m.ability = info.ai?.[(m.pid >>> abilityShift(this.fmt, m)) & 1] ?? info.ai?.[0] ?? 0;

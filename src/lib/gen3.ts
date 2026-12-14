@@ -2,6 +2,7 @@ import { clamp, isZero, rand32, u16le, u32le, w16le, w32le } from "./bytes";
 import { DATA, levelForExp } from "./data";
 import { newMon, PARTY, SaveFile, type Box, type Feature, type Gender, type Mon, type Option, type Pocket } from "./model";
 import { readGen3, writeGen3 } from "./ribbons";
+import { rollMethod1 } from "./rng";
 import { decodeText, encodeText, GBA, GBA_JP, sanitize, type Charset } from "./text";
 
 const SECTOR = 0x1000;
@@ -515,9 +516,9 @@ export class SaveGen3 extends SaveFile {
     m.level = 5;
     m.metLevel = 5;
     m.exp = D.exp[D.species[1]!.x][5];
-    m.pid = rand32();
-    const iv = rand32();
-    m.ivs = m.ivs.map((_, i) => (iv >>> (i * 5)) & 31);
+    const fresh = rollMethod1(() => true, rand32())!;
+    m.pid = fresh.pid;
+    m.ivs = fresh.ivs;
     this.setMove(m, 0, 33);
     return m;
   }

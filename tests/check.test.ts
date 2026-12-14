@@ -312,3 +312,48 @@ describe("ribbons on 3DS and Switch games", () => {
     }
   });
 });
+
+describe("gen 3/4 rng", () => {
+  it("tells game-made PIDs and IVs from made-up ones", async () => {
+    const { pidIvMethod, rollMethod1 } = await import("../src/lib/rng");
+    const real = rollMethod1(() => true, 0x1234)!;
+    expect(pidIvMethod(real.pid, real.ivs)).toBe(1);
+    expect(pidIvMethod(0x12345678, [31, 31, 31, 31, 31, 31])).toBe(0);
+  });
+
+  it("flags a made-up wild Pokémon and Make Legal rerolls it the game's way", async () => {
+    const { pidIvMethod } = await import("../src/lib/rng");
+    for (const kind of ["e", "hgss"]) {
+      const s = await open(kind);
+      const m = make(s, 25, [84], 20);
+      m.metLevel = 15;
+      m.metLocation = 10;
+      m.eggLocation = 0;
+      m.eggDate = [0, 0, 0];
+      m.fateful = false;
+      m.pid = 0x12345678;
+      m.ivs = [31, 31, 31, 31, 31, 31];
+      s.fixup(m);
+      const nature = m.pid % 25;
+      const gender = s.gender(m);
+      expect(check(s, m, null).find((i) => i.text.startsWith("PID and IVs"))?.severe, kind).toBe(true);
+      expect(legalize(s, m, null)).toBe(true);
+      expect(pidIvMethod(m.pid, m.ivs), kind).toBe(1);
+      expect([m.pid % 25, s.gender(m)]).toEqual([nature, gender]);
+      expect(check(s, m, null).some((i) => i.text.startsWith("PID and IVs"))).toBe(false);
+    }
+  });
+
+  it("leaves eggs and events alone", async () => {
+    const s = await open("hgss");
+    const m = make(s, 25, [84], 20);
+    m.pid = 0x12345678;
+    m.ivs = [31, 31, 31, 31, 31, 31];
+    m.eggLocation = 2000;
+    expect(check(s, m, null).some((i) => i.text.startsWith("PID and IVs"))).toBe(false);
+    m.eggLocation = 0;
+    m.eggDate = [0, 0, 0];
+    m.fateful = true;
+    expect(check(s, m, null).some((i) => i.text.startsWith("PID and IVs"))).toBe(false);
+  });
+});

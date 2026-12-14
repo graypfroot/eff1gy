@@ -1,13 +1,15 @@
 import {
-  check, hyperKeys, hyperLevel, IV_OF, movesAnyLevel, realDate, SKETCH, sourceGens, wantAbility, wantGender, type Learnsets,
+  check, rngIssue, hyperKeys, hyperLevel, IV_OF, movesAnyLevel, realDate, SKETCH, sourceGens, wantAbility, wantGender, type Learnsets,
 } from "./check";
 import { expForLevel, maxPP } from "./data";
 import type { Mon, SaveFile } from "./model";
 import { fixRibbons } from "./ribbons";
+import { rollMethod1 } from "./rng";
+import { rand32 } from "./bytes";
 
 const sig = (m: Mon) =>
   JSON.stringify([
-    m.form, m.level, m.exp, m.moves, m.pp, m.ppUps, m.ivs, m.evs, m.ability, m.abilityNum, m.genderId, m.otName, m.nickname,
+    m.pid, m.form, m.level, m.exp, m.moves, m.pp, m.ppUps, m.ivs, m.evs, m.ability, m.abilityNum, m.genderId, m.otName, m.nickname,
     m.metLevel, m.item, m.ball, m.originGame, m.metDate, m.eggDate, m.x, m.ribbons,
   ]);
 
@@ -109,8 +111,33 @@ export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null): boole
     if (htLevel && (m.level < htLevel || m.ivs[IV_OF[k.slice(5)]] === 31)) m.x[k] = 0;
   }
 
+  fixRng(save, m);
+
   save.fixup(m);
   if (sig(m) === before) return false;
   m.dirty = true;
   return true;
+}
+
+function fixRng(save: SaveFile, m: Mon) {
+  if (save.gen > 5 || !rngIssue(save, m)?.severe) return;
+  const info = save.info(m);
+  if (!info) return;
+  const shinyOf = (pid: number) => ((m.tid ^ m.sid ^ (pid >>> 16) ^ (pid & 0xffff)) & 0xffff) < 8;
+  const genderOf = (pid: number) => ((pid & 0xff) >= info.g ? "M" : "F");
+  const nature = m.pid % 25;
+  const gender = save.gender(m);
+  const shiny = shinyOf(m.pid);
+  const randomGender = info.g > 0 && info.g < 254;
+  const two = save.gen === 3 ? (info.a?.length ?? 1) > 1 : (info.ai?.length ?? 1) > 1 && info.ai![0] !== info.ai![1];
+  const slot = save.gen === 3 ? m.abilityNum & 1 : Math.max(0, info.ai?.indexOf(m.ability) ?? 0);
+  const wurm = ((m.pid >>> 16) % 10) < 5;
+  const accept = (pid: number) =>
+    pid % 25 === nature && shinyOf(pid) === shiny && (!randomGender || genderOf(pid) === gender) &&
+    (!two || (pid & 1) === slot) && (m.species < 265 || m.species > 269 || (((pid >>> 16) % 10) < 5) === wurm);
+  const hit = rollMethod1(accept, rand32());
+  if (!hit) return;
+  m.pid = hit.pid;
+  m.ivs = hit.ivs;
+  if (save.gen >= 4 && randomGender) m.genderId = gender === "M" ? 0 : 1;
 }
