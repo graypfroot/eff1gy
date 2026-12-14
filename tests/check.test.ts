@@ -895,3 +895,21 @@ describe("memories", () => {
     expect(has()).toBeUndefined();
   });
 });
+
+describe("bdsp encounters", () => {
+  it("knows BDSP version exclusives and fixes them", async () => {
+    const s = await open("bdsp");
+    const m = make(s, 431, [33], 30);
+    m.originGame = 48;
+    m.metLocation = 400;
+    m.metLevel = 29;
+    m.eggLocation = 0xffff;
+    m.fateful = false;
+    const enc = () => check(s, m, null).find((i) => /can't be found|only has it/.test(i.text));
+    expect(enc()?.text).toBe("Glameow can't be found at Route 218 in Brilliant Diamond");
+    expect(legalize(s, m, null)).toBe(true);
+    expect(m.originGame).toBe(49);
+    expect(enc()).toBeUndefined();
+    expect(s.lists.locations.find(([v]) => v === 438)?.[1]).toBe("Floaroma Town");
+  });
+});

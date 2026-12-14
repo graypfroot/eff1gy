@@ -10,7 +10,7 @@ const POKEWALKER = 233;
 const POKE_TRANSFER = 30001;
 const GEN_OF: Record<number, number> = {
   1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 7: 4, 8: 4, 10: 4, 11: 4, 12: 4,
-  20: 5, 21: 5, 22: 5, 23: 5, 24: 6, 25: 6, 26: 6, 27: 6, 30: 7, 31: 7, 32: 7, 33: 7, 44: 8, 45: 8,
+  20: 5, 21: 5, 22: 5, 23: 5, 24: 6, 25: 6, 26: 6, 27: 6, 30: 7, 31: 7, 32: 7, 33: 7, 44: 8, 45: 8, 48: 8, 49: 8,
 };
 const ORDER: Record<number, number[]> = {
   1: [1, 2, 3, 4, 5], 2: [2, 1, 3, 4, 5], 3: [3, 2, 1, 4, 5], 4: [4, 5, 3, 2, 1], 5: [5, 4, 3, 2, 1],
@@ -18,7 +18,7 @@ const ORDER: Record<number, number[]> = {
   20: [20, 21, 22, 23], 21: [21, 20, 23, 22], 22: [22, 23, 20, 21], 23: [23, 22, 21, 20],
   24: [24, 25, 26, 27], 25: [25, 24, 27, 26], 26: [26, 27, 24, 25], 27: [27, 26, 25, 24],
   30: [30, 31, 32, 33], 31: [31, 30, 33, 32], 32: [32, 33, 30, 31], 33: [33, 32, 31, 30],
-  44: [44, 45], 45: [45, 44],
+  44: [44, 45], 45: [45, 44], 48: [48, 49], 49: [49, 48],
 };
 const FIRST: Record<number, number> = { 3: 3, 4: 12, 5: 21, 6: 24, 7: 30 };
 // pikachu in emerald only lives in the safari zone and that broke like 3 tests
@@ -60,7 +60,7 @@ export function encounterIssue(save: SaveFile, m: Mon): EncounterIssue | null {
   const table = checked(save, m);
   if (!table) return null;
   const fits = slots(table, m.metLocation, m);
-  const later = GEN_OF[m.originGame] !== save.gen;
+  const later = GEN_OF[m.originGame] !== save.gen || [48, 49].includes(m.originGame) !== (save.monExt === "pb8");
   const place = save.lists.locations.find(([v]) => v === m.metLocation)?.[1] ?? `location ${m.metLocation}`;
   const game = save.lists.games.find(([v]) => v === m.originGame)?.[1] ?? "its game";
   const name = save.data.species[m.species]?.n ?? "This Pokémon";

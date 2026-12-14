@@ -308,6 +308,30 @@ const platinum = repo("pokeplatinum", [
     if (coronet !== undefined) add(game, coronet, 349, 10, 20);
     for (const sp of [481, 488]) add(game, "*", sp, 50, 50);
     for (const n of ["Great Marsh", "Trophy Garden"]) add(game, named(n), 0, 1, 100);
+    }
+
+  const flatName = (t) => String(t).toLowerCase().replace(/^sea /, "").replace(/[^a-z0-9]/g, "");
+  const dpByName = new Map();
+  english.forEach((n, i) => { if (!dpByName.has(flatName(n))) dpByName.set(flatName(n), i); });
+  const zones = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "data", "bdsp-locations.txt"), "utf8").split(/\r?\n/).filter(Boolean);
+  for (const [bdsp, dp] of [[48, 10], [49, 11]]) {
+    zones.forEach((zone, at) => {
+      const inner = zone.match(/\(([^)]+)\)/)?.[1];
+      const outer = zone.replace(/\s*\(.*\)\s*$/, "");
+      const id = [zone, inner, outer].map((x) => x && dpByName.get(flatName(x))).find((x) => x !== undefined);
+      if (id === undefined) return;
+      for (const [sp, lo, hi] of games[dp][id] ?? []) add(bdsp, at, sp, lo, hi);
+    });
+    for (const [sp, lo, hi] of games[dp]["*"] ?? []) add(bdsp, "*", sp, lo, hi);
+    zones.forEach((zone, at) => {
+      if (zone === "Floaroma Town") {
+        add(bdsp, at, 151, 1, 1);
+        add(bdsp, at, 385, 5, 5);
+      }
+      // remake bumped heatran to 70 and darkrai to 50, dp had them at 50 and 40
+      if (zone.startsWith("Stark Mountain")) add(bdsp, at, 485, 70, 70);
+      if (zone.startsWith("Newmoon Island")) add(bdsp, at, 491, 50, 50);
+    });
   }
 }
 
