@@ -13,10 +13,10 @@ const pretty = (name: string) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 const groupOf = (name: string): Group =>
-  /^BADGE/.test(name) ? "badges" : /^TRAINER_/.test(name) ? "trainers" : /^(HIDDEN_)?ITEM_/.test(name) ? "items" : /^HIDE_/.test(name) ? "objects" : "story";
+  /^BADGE/.test(name) ? "badges" : /^(TRAINER_|BEAT_)/.test(name) ? "trainers" : /^(HIDDEN_)?ITEM_/.test(name) ? "items" : /^HIDE_/.test(name) ? "objects" : "story";
 
 export function EventsPanel({ save, events, onChange }: { save: SaveFile; events: GameEvents; onChange: () => void }) {
-  const tabs: Tab[] = ["flags", "vars", ...(events.roamer ? (["roamer"] as Tab[]) : []), ...(events.clocks?.length ? (["clock"] as Tab[]) : [])];
+  const tabs: Tab[] = ["flags", ...(events.vars.length ? (["vars"] as Tab[]) : []), ...(events.roamer ? (["roamer"] as Tab[]) : []), ...(events.clocks?.length ? (["clock"] as Tab[]) : [])];
   const [tab, setTab] = useState<Tab>("flags");
   const [, bump] = useState(0);
   const edited = () => {
@@ -82,7 +82,7 @@ function Flags({ events, onChange }: { events: GameEvents; onChange: () => void 
           {shown.slice(first, last).map((f, k) => (
             <div key={f.id} className="ev-row" style={{ top: (first + k) * ROW }}>
               <Check value={events.flag(f.id)} onChange={(v) => { events.setFlag(f.id, v); onChange(); }}><span className="ev-name">{f.label}</span></Check>
-              <small>0x{f.id.toString(16).toUpperCase()}</small>
+              {f.id < 0x10000 && <small>0x{f.id.toString(16).toUpperCase()}</small>}
             </div>
           ))}
         </div>

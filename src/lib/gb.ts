@@ -2,7 +2,7 @@ import { bcd, clamp, padded, rand32, same, u16be, u24be, w16be, w24be, wbcd } fr
 import { DATA, type GenData } from "./data";
 import { newMon, SaveFile, type Box, type Feature, type Gender, type Loc, type Mon, type Pocket } from "./model";
 import { decodeText, encodeText, GB, GB_JP, sanitize, type Charset } from "./text";
-import type { RawBlock } from "./model";
+import type { GameEvents, RawBlock } from "./model";
 
 interface Region { cs: Charset; name: number; perBox: number; nick: number; ot: number; lang: number }
 
@@ -169,6 +169,31 @@ abstract class SaveGB extends SaveFile {
   protected loadedParty: Mon[] = [];
   protected loadedBoxes: (Mon | null)[][] = [];
   protected loadedName = "";
+  protected pending = new Map<number, number>();
+
+  protected gbEvents(key: "red" | "yellow" | "gold" | "crystal", flagsAt: number, badges: [at: number, names: string[]][]) {
+    return import("../data/gb-flags.json").then((mod): GameEvents => {
+      const d = (mod.default as unknown as Record<string, { count: number; flags: [number, string][] }>)[key];
+      const read = (o: number) => this.pending.get(o) ?? this.file[o];
+      const BADGE = 0x10000;
+      const pseudo = badges.flatMap(([at, names], g) => names.map((n, b) => ({ id: BADGE + g * 8 + b, name: `BADGE_${n}`, at, b })));
+      const bit = (id: number) => {
+        const p = pseudo.find((x) => x.id === id);
+        return p ? { o: p.at, b: p.b } : { o: flagsAt + (id >> 3), b: id & 7 };
+      };
+      return {
+        flags: [...pseudo.map(({ id, name }) => ({ id, name })), ...d.flags.map(([id, name]) => ({ id, name }))],
+        vars: [],
+        flag: (id) => ((read(bit(id).o) >> bit(id).b) & 1) === 1,
+        setFlag: (id, on) => {
+          const { o, b } = bit(id);
+          this.pending.set(o, on ? read(o) | (1 << b) : read(o) & ~(1 << b) & 0xff);
+        },
+        getVar: () => 0,
+        setVar: () => {},
+      };
+    });
+  }
   protected loadedPockets: string[] = [];
 
   constructor(file: Uint8Array) {
@@ -385,6 +410,7 @@ export class SaveGen1 extends SaveGB {
   export(): Uint8Array {
     const { O, r } = this;
     const d = this.file.slice();
+    for (const [o, v] of this.pending) d[o] = v;
     const t = this.trainer;
     if (t.name !== this.loadedName) d.set(encodeText(r.cs, t.name, r.name, r.ot), O.name);
     w16be(d, O.tid, t.tid);
@@ -443,6 +469,16 @@ export class SaveGen1 extends SaveGB {
   override packRaw() {
     const d = (this.raw ?? this.file).slice();
     return this.seal(d, !same(d.subarray(0x4000, 0x8000), this.file.subarray(0x4000, 0x8000)));
+  }
+
+  override hasEvents() {
+    return true;
+  }
+
+  override events() {
+    const jp = this.r === JPN;
+    return this.gbEvents(/Yellow/.test(this.game) ? "yellow" : "red", jp ? 0x29e9 : 0x29f3,
+      [[this.O.money + (jp ? 10 : 15), ["BOULDER", "CASCADE", "THUNDER", "RAINBOW", "SOUL", "MARSH", "VOLCANO", "EARTH"]]]);
   }
 
   override exportMon(m: Mon) {
@@ -658,6 +694,7 @@ export class SaveGen2 extends SaveGB {
   export(): Uint8Array {
     const { O, r } = this;
     const d = this.file.slice();
+    for (const [o, v] of this.pending) d[o] = v;
     const t = this.trainer;
     if (t.name !== this.loadedName) d.set(encodeText(r.cs, t.name, r.name, r.ot), NAME2);
     w16be(d, TID2, t.tid);
@@ -718,6 +755,18 @@ export class SaveGen2 extends SaveGB {
 
   override packRaw() {
     return this.seal((this.raw ?? this.file).slice());
+  }
+
+  override hasEvents() {
+    return this.O.r !== JPN;
+  }
+
+  override events() {
+    const crystal = /Crystal/.test(this.O.game);
+    return this.gbEvents(crystal ? "crystal" : "gold", crystal ? 0x2600 : 0x261f, [
+      [this.O.money + 9, ["ZEPHYR", "HIVE", "PLAIN", "FOG", "MINERAL", "STORM", "GLACIER", "RISING"]],
+      [this.O.money + 10, ["BOULDER", "CASCADE", "THUNDER", "RAINBOW", "SOUL", "MARSH", "VOLCANO", "EARTH"]],
+    ]);
   }
 
   override exportMon(m: Mon) {

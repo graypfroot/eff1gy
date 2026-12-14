@@ -28,3 +28,26 @@ describe("gen 3 events", () => {
     expect((await openSave(BUILDERS.sv(), "main")).hasEvents()).toBe(false);
   });
 });
+
+describe("game boy events", () => {
+  it.each([["r", "BEAT_BROCK", "BADGE_BOULDER"], ["rj", "BEAT_BROCK", "BADGE_BOULDER"], ["g", "BEAT_FALKNER", "BADGE_ZEPHYR"], ["c", "BEAT_FALKNER", "BADGE_RISING"]])(
+    "%s: story flags and badges survive a save", async (kind, story, badge) => {
+      const s = await openSave(BUILDERS[kind](), "x.sav");
+      expect(s.hasEvents()).toBe(true);
+      const ev = (await s.events())!;
+      const a = ev.flags.find((f) => f.name === story)!;
+      const b = ev.flags.find((f) => f.name === badge)!;
+      ev.setFlag(a.id, true);
+      ev.setFlag(b.id, true);
+      const back = await openSave(s.export(), "x.sav");
+      expect(back.checksOk).toBe(true);
+      const ev2 = (await back.events())!;
+      expect(ev2.flag(a.id)).toBe(true);
+      expect(ev2.flag(b.id)).toBe(true);
+      expect(ev2.flags.filter((f) => ev2.flag(f.id)).length).toBe(2);
+    });
+
+  it("leaves japanese gen 2 alone until it can be checked", async () => {
+    expect((await openSave(BUILDERS.cj(), "x.sav")).hasEvents()).toBe(false);
+  });
+});
