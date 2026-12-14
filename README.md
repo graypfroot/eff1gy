@@ -79,7 +79,7 @@ npm run app:dev
 
 `npm run dev` serves the UI on localhost:5188 and `npm run app:dev` opens it in the desktop window. `npm test` runs the tests, `npm run dist` builds the installer for whatever OS you're on into `release/`.
 
-Pushing to main builds Windows, Mac and Linux on GitHub Actions and puts them all in one release. Installed copies pick it up on next launch.
+Every push to main makes a new release (windows, mac, linux) and the app updates itself next time you open it.
 
 ## Credits
 
