@@ -11,6 +11,19 @@ export interface EmuSave {
   size: number;
 }
 
+export interface LinkConsole {
+  host: string;
+  port: number;
+  console: string;
+}
+
+export interface LinkSave {
+  id: string;
+  media: number;
+  size: number;
+  name: string;
+}
+
 export interface UpdateStatus {
   state: "idle" | "checking" | "downloading" | "available" | "current" | "ready" | "error" | "unavailable";
   version?: string;
@@ -40,6 +53,10 @@ export interface Desktop {
   watch?(path: string | null): Promise<boolean>;
   scanEmulators?(extra: string[]): Promise<EmuSave[]>;
   pickFolder?(): Promise<string | null>;
+  linkFind?(hosts?: string[]): Promise<LinkConsole[]>;
+  linkList?(host: string, port: number): Promise<LinkSave[]>;
+  linkGet?(host: string, port: number, id: string, media: number): Promise<Uint8Array>;
+  linkPut?(host: string, port: number, id: string, media: number, data: Uint8Array): Promise<boolean>;
   setDirty(value: boolean): void;
   setTheme(theme: string): void;
   setAutoUpdate?(on: boolean): void;

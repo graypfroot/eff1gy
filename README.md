@@ -15,6 +15,7 @@ Pokemon save editor for Windows, Mac, Linux and your phone. Opens saves from eve
 | Ubuntu, Debian, Mint, Pop!_OS | [Eff1gy-ubuntu.deb](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-ubuntu.deb) |
 | Any other Linux | [Eff1gy-linux.AppImage](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-linux.AppImage) |
 | Phone or any browser | [graypfroot.github.io/eff1gy](https://graypfroot.github.io/eff1gy/) |
+| 3DS (homebrew, see [Eff1gy Link](../../wiki/Eff1gy-Link)) | [Eff1gy-Link.3dsx](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-Link.3dsx) |
 
 The links always grab the newest version. Older ones are on the [releases](../../releases) page.
 
@@ -87,6 +88,7 @@ gh attestation verify Eff1gy-Setup.exe --repo graypfroot/eff1gy
 - legality check and make legal (moves, stats, encounters, balls, shiny locks, events, pid/iv rng, ribbons, pokerus and more)
 - import/export single pokemon files (.pk1 to .pk9, .pb7, .pb8, .pa8, .pa9)
 - keeps a backup every time it overwrites a save
+- 3ds: eff1gy link, a small homebrew app, sends your x/y to ultra moon save to eff1gy over wifi and takes your edits back. needs a 3ds with custom firmware
 - desktop app finds your emulator saves (mGBA, melonDS, DeSmuME, RetroArch, Azahar/Citra, Ryujinx, yuzu forks) and reloads when the game saves
 
 ## Running from source

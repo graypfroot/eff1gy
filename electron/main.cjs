@@ -3,6 +3,7 @@ const path = require("node:path");
 const fs = require("node:fs/promises");
 const { official } = require("./official.cjs");
 const { findSaves } = require("./emulators.cjs");
+const link = require("./link.cjs");
 const { watchFile, unwatchFile } = require("node:fs");
 
 const DEV = process.argv.includes("--dev");
@@ -228,6 +229,10 @@ ipcMain.handle("emu:folder", async () => {
   const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"] });
   return r.canceled ? null : r.filePaths[0] ?? null;
 });
+ipcMain.handle("link:find", (_e, hosts) => link.find({ hosts: Array.isArray(hosts) ? hosts.map(String) : [] }));
+ipcMain.handle("link:list", (_e, host, port) => link.list(String(host), Number(port)));
+ipcMain.handle("link:get", async (_e, host, port, id, media) => new Uint8Array(await link.get(String(host), Number(port), String(id), Number(media))));
+ipcMain.handle("link:put", (_e, host, port, id, media, data) => link.put(String(host), Number(port), String(id), Number(media), Buffer.from(data)));
 ipcMain.handle("app:info", () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }));
 let stamp = null;
 ipcMain.handle("app:official", () => (stamp ??= app.isPackaged ? official(path.join(__dirname, ".."), app.getVersion()) : Promise.resolve(true)));

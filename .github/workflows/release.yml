@@ -53,6 +53,18 @@ jobs:
       - if: failure()
         run: echo "::error::$(tail -n 25 build.log 2>/dev/null | tr '\n' '~')"
 
+  link:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm
+    steps:
+      - uses: actions/checkout@v5
+      - run: make -C link/3ds
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Link
+          if-no-files-found: error
+          path: link/3ds/Eff1gy-Link.3dsx
+
   # github's mac runners go missing for hours sometimes, so mac builds on the side and joins the release when it's done
   mac:
     runs-on: macos-15
@@ -87,7 +99,7 @@ jobs:
         run: echo "::error::$(tail -n 25 build.log 2>/dev/null | tr '\n' '~')"
 
   release:
-    needs: build
+    needs: [build, link]
     runs-on: ubuntu-latest
     concurrency:
       group: publish
@@ -108,6 +120,10 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           name: Linux
+          path: out
+      - uses: actions/download-artifact@v5
+        with:
+          name: Link
           path: out
       - run: gh release download --pattern Eff1gy-mac.dmg --pattern latest-mac.yml --dir carry || mkdir -p carry
       - run: (cd out && sha256sum *; cd ../carry && sha256sum * 2>/dev/null || true) > SHA256SUMS.txt && mv SHA256SUMS.txt out/ && cat out/SHA256SUMS.txt

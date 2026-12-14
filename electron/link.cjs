@@ -1,0 +1,96 @@
+const dgram = require("node:dgram");
+const net = require("node:net");
+const os = require("node:os");
+
+const TCP_PORT = 48230;
+const UDP_PORT = 48231;
+
+function broadcasts() {
+  const out = new Set(["255.255.255.255"]);
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const a of list ?? []) {
+      if (a.family !== "IPv4" || a.internal) continue;
+      const ip = a.address.split(".").map(Number);
+      const mask = a.netmask.split(".").map(Number);
+      out.add(ip.map((b, i) => (b & mask[i]) | (~mask[i] & 255)).join("."));
+    }
+  }
+  return [...out];
+}
+
+function find({ hosts = [], wait = 1500, port = UDP_PORT } = {}) {
+  return new Promise((resolve) => {
+    const seen = new Map();
+    const sock = dgram.createSocket("udp4");
+    sock.on("error", () => {});
+    sock.on("message", (msg, from) => {
+      try {
+        const j = JSON.parse(msg.toString());
+        if (j.app === "eff1gy-link") seen.set(from.address, { host: from.address, port: j.port ?? TCP_PORT, console: j.console ?? "3DS" });
+      } catch {}
+    });
+    sock.bind(0, () => {
+      try {
+        sock.setBroadcast(true);
+      } catch {}
+      const targets = hosts.length ? hosts : broadcasts();
+      const ping = () => targets.forEach((t) => sock.send("EFF1GY?", port, t, () => {}));
+      ping();
+      setTimeout(ping, wait / 3);
+      setTimeout(() => {
+        sock.close();
+        resolve([...seen.values()]);
+      }, wait);
+    });
+  });
+}
+
+function request(host, port, head, body) {
+  return new Promise((resolve, reject) => {
+    const sock = net.connect({ host, port });
+    let data = Buffer.alloc(0);
+    let need = -1;
+    let start = 0;
+    const done = (err, value) => {
+      sock.destroy();
+      if (err) reject(err);
+      else resolve(value);
+    };
+    sock.setTimeout(15000, () => done(new Error("The console stopped answering")));
+    sock.on("error", (e) => done(new Error(e.code === "ECONNREFUSED" ? "Eff1gy Link isn't open on the console" : e.message)));
+    sock.on("connect", () => {
+      sock.write(`${head}\n`);
+      if (body) sock.write(body);
+    });
+    sock.on("data", (chunk) => {
+      data = Buffer.concat([data, chunk]);
+      if (need < 0) {
+        const nl = data.indexOf(10);
+        if (nl < 0) return;
+        const line = data.subarray(0, nl).toString();
+        if (line.startsWith("ERR ")) return done(new Error(`The console said: ${line.slice(4)}`));
+        const m = /^OK (\d+)$/.exec(line);
+        if (!m) return done(new Error("The console sent something unexpected"));
+        need = Number(m[1]);
+        start = nl + 1;
+      }
+      if (data.length - start >= need) done(null, data.subarray(start, start + need));
+    });
+    sock.on("close", () => need < 0 || data.length - start < need ? done(new Error("The connection dropped")) : null);
+  });
+}
+
+async function list(host, port = TCP_PORT) {
+  return JSON.parse((await request(host, port, "LIST")).toString());
+}
+
+function get(host, port, id, media) {
+  return request(host, port, `GET ${id} ${media}`);
+}
+
+async function put(host, port, id, media, data) {
+  await request(host, port, `PUT ${id} ${media} ${data.length}`, data);
+  return true;
+}
+
+module.exports = { find, list, get, put, TCP_PORT, UDP_PORT };

@@ -15,6 +15,7 @@ import { BagPanel, TrainerPanel } from "./components/Panels";
 import { Storage } from "./components/Storage";
 import { Seg } from "./components/controls";
 import { EmuSaves } from "./components/EmuSaves";
+import { ConsoleSaves, type LinkTarget } from "./components/ConsoleSaves";
 import { OnceNotices, type Notice } from "./components/Notices";
 import { SettingsDialog } from "./components/Settings";
 import { getSettings, setSettings, useSettings } from "./settings";
@@ -40,6 +41,7 @@ interface Doc {
   path: string;
   emulator?: string;
   live?: boolean;
+  link?: LinkTarget;
 }
 
 type LiveNote = "restart" | "overwrote" | "conflict";
@@ -200,11 +202,11 @@ export function App() {
     return bad;
   }, [save, learn, rev, settings.legality, settings.flagDots]);
 
-  const load = useCallback(async (file: OpenedFile, emulator?: string) => {
+  const load = useCallback(async (file: OpenedFile, emulator?: string, link?: LinkTarget) => {
     if (dirty.current && !window.confirm("Discard unsaved changes?")) return;
     try {
       const next = await openSave(file.data, file.name);
-      setDoc({ save: next, path: file.path, emulator, live: !!emulator });
+      setDoc({ save: next, path: file.path, emulator, live: !!emulator, link });
       onDisk.current = file.data;
       written.current = null;
       setLiveNote(null);
@@ -238,9 +240,18 @@ export function App() {
   const write = useCallback(async (saveAs: boolean) => {
     if (!doc) return;
     const keep = backupOn.current ? getSettings().keepBackups : 0;
-    if (desktop && !saveAs && doc.path && getSettings().confirmSave && !window.confirm(`Overwrite ${doc.path.split(/[\\/]/).pop()}?`)) return;
+    const target = doc.link ? `the ${doc.link.game} save on your ${doc.link.console}` : doc.path.split(/[\\/]/).pop();
+    if (desktop && !saveAs && (doc.path || doc.link) && getSettings().confirmSave && !window.confirm(`Overwrite ${target}?`)) return;
     try {
       const bytes = doc.save.export();
+      if (desktop?.linkPut && doc.link && !saveAs) {
+        const l = doc.link;
+        await desktop.linkPut(l.host, l.port, l.id, l.media, bytes);
+        setDoc({ save: await openSave(bytes, doc.save.fileName || "main"), path: "", link: l });
+        setUnsaved(false);
+        toast(`Saved to your ${l.console}. Start the game to see your changes.`);
+        return;
+      }
       let path = doc.path;
       let name = doc.save.fileName || "save.sav";
       if (desktop) {
@@ -613,7 +624,7 @@ export function App() {
 
   return (
     <div className="app" {...fileDrop}>
-      <TitleBar menus={menus} title={save?.fileName} subtitle={save?.game} unsaved={unsaved} />
+      <TitleBar menus={menus} title={doc?.link ? doc.link.game : save?.fileName} subtitle={doc?.link ? `on your ${doc.link.console}` : save?.game} unsaved={unsaved} />
       {unofficial && (
         <div className="unofficial" role="alert">
           <Icon name="alert" size={18} />
@@ -647,6 +658,9 @@ export function App() {
             <button className="btn primary lg" onClick={() => void openDialog()}><Icon name="folder" size={17} />Open save file</button>
             <span className="hint">or drop one anywhere</span>
           </div>
+          <ConsoleSaves onOpen={(t) => void desktop!.linkGet!(t.host, t.port, t.id, t.media)
+            .then((data) => load({ path: "", name: "main", data }, undefined, t))
+            .catch((e) => toast(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, "") : String(e), true))} />
           {settings.emuList && <EmuSaves onOpen={(p, emu) => void desktop!.read(p).then((f) => load(f, emu)).catch(() => toast("Couldn't open that save", true))} />}
           <details className="games">
             <summary><Icon name="chevronDown" size={14} />Supported games</summary>
