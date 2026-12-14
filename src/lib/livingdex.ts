@@ -1,5 +1,6 @@
 import { check, type Learnsets } from "./check";
 import { placeEncounter } from "./encounters";
+import { buildGift, gifts } from "./giftdb";
 import { fixRng, legalize, type LegalizeOptions } from "./legalize";
 import type { Mon, SaveFile } from "./model";
 
@@ -32,6 +33,15 @@ export function livingDex(save: SaveFile, make: () => Mon, learn: Learnsets | nu
     return { m, ok: !m.bad && check(save, m, learn).length === 0 };
   };
 
+  const events = gifts(save);
+  const fromEvent = (species: number, form: number) => {
+    for (const g of events.filter((e) => e.sp === species)) {
+      const r = buildGift(save, g, make, learn);
+      if (r?.ok && r.mon.form === form) return { m: r.mon, ok: true };
+    }
+    return null;
+  };
+
   for (let species = 1; species <= save.data.maxSpecies; species++) {
     const probe = make();
     save.setSpecies(probe, species);
@@ -41,6 +51,7 @@ export function livingDex(save: SaveFile, make: () => Mon, learn: Learnsets | nu
       if (opts.missingOnly && owned.has(`${species}:${opts.forms ? form : 0}`)) continue;
       let r = build(species, form, opts.level);
       for (let tries = 0; r && !r.ok && tries < 8; tries++) r = build(species, form, tries < 4 ? opts.level : 100) ?? r;
+      if (r && !r.ok) r = fromEvent(species, form) ?? r;
       if (!r) continue;
       if (r.ok || opts.keepIllegal) mons.push(r.m);
       if (!r.ok) illegal++;

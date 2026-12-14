@@ -8,6 +8,8 @@ import { legalize } from "./lib/legalize";
 import { adopt } from "./lib/transfer";
 import { BlocksPanel } from "./components/Blocks";
 import { EventsPanel } from "./components/Events";
+import { GiftDialog } from "./components/Gifts";
+import { buildGift, eventPlace, type Gift } from "./lib/giftdb";
 import { BatchDialog, CheckDialog, LegalizeDialog, LivingDexDialog, ShowdownDialog, UpdateDialog, type LegalFix } from "./components/Dialogs";
 import { livingDex, type DexOptions } from "./lib/livingdex";
 import { applyShowdown, parseShowdown, toShowdown } from "./lib/showdown";
@@ -110,7 +112,7 @@ export function App() {
   const [askBackup, setAskBackup] = useState(false);
   const backupOn = useRef(autoBackup);
   backupOn.current = autoBackup;
-  const [dialog, setDialog] = useState<"batch" | "check" | "update" | "showdown" | "dex" | null>(null);
+  const [dialog, setDialog] = useState<"batch" | "check" | "update" | "showdown" | "dex" | "gifts" | null>(null);
   const [legal, setLegal] = useState<{ fixes: LegalFix[]; left: number } | null>(null);
   const [liveNote, setLiveNote] = useState<LiveNote | null>(null);
   const onDisk = useRef<Uint8Array | null>(null);
@@ -536,6 +538,18 @@ export function App() {
     toast(notes.join(" · "), placed < mons.length);
   }, [save, box, fresh, learn, changed, toast]);
 
+  const makeFresh = useCallback(() => fresh()!, [fresh]);
+
+  const addGift = useCallback((g: Gift) => {
+    if (!save) return;
+    const r = buildGift(save, g, makeFresh, learn);
+    const loc = target();
+    if (!r?.ok) return toast(t("Couldn't make that one, try again"), true);
+    if (!loc) return toast(t("No room left in the boxes"), true);
+    place(loc, r.mon);
+    toast(t("Added {n} Pokémon", { n: 1 }));
+  }, [save, makeFresh, learn, target, place, toast]);
+
   const copyText = useCallback((text: string, note: string) => {
     void navigator.clipboard.writeText(text).then(() => toast(note), () => toast(t("Couldn't copy"), true));
   }, [toast]);
@@ -698,6 +712,7 @@ export function App() {
           { label: t("Make All Pokémon Legal"), disabled: !has, run: () => save && makeLegal([...save.all()]) },
           null,
           { label: t("Fill Living Dex…"), disabled: !has, run: () => setDialog("dex") },
+          { label: t("Mystery Gift Database…"), disabled: !has || eventPlace(save!) === null, run: () => setDialog("gifts") },
           { label: t("Import Showdown Sets…"), shortcut: "Ctrl+Shift+V", disabled: !has, run: () => setDialog("showdown") },
           {
             label: t("Copy Box as Showdown Team"), disabled: !has, run: () => {
@@ -967,6 +982,7 @@ export function App() {
             setSel(loc);
           }} />
       )}
+      {save && dialog === "gifts" && <GiftDialog save={save} learn={learn} make={makeFresh} onAdd={addGift} onClose={() => setDialog(null)} />}
       {save && dialog === "dex" && <LivingDexDialog onRun={fillDex} onClose={() => setDialog(null)} />}
       {save && dialog === "showdown" && <ShowdownDialog onImport={importShowdown} onClose={() => setDialog(null)} />}
       {dialog === "update" && (
@@ -1002,6 +1018,7 @@ export function App() {
         <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && setAbout(false)}>
           <div className="dialog">
             <img src="./icon.png" alt="" />
+            <p className="quote">feast your eyes. my burobu card collection. - louise belcher</p>
             <h2>Eff<i>1</i>gy</h2>
             {version && <p>{t("Version {version}", { version })}</p>}
             <p>{t(DISCLAIMER)}</p>

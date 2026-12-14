@@ -6,8 +6,11 @@ import { fileURLToPath } from "node:url";
 const out = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "data", "events.json");
 const ORDER = ["hp", "atk", "def", "spe", "spa", "spd"];
 
-function pack(e, kind) {
-  const ev = { g: e.generation, lv: e.level ?? 0 };
+function pack(e, kind, sp) {
+  const ev = { g: e.generation, lv: e.level ?? 0, sp: sp.num };
+  if (sp.forme) ev.fn = sp.name;
+  if (e.moves?.length) ev.moves = e.moves.map((m) => Dex.moves.get(m).name);
+  if (e.isHidden) ev.h = 1;
   if (kind === "gift") ev.gift = 1;
   ev.shiny = e.shiny === true ? 2 : e.shiny === 1 ? 1 : 0;
   if (e.nature) ev.nature = e.nature;
@@ -23,7 +26,7 @@ const own = new Map();
 for (const s of Dex.species.all()) {
   if (s.num < 1) continue;
   const data = await Dex.learnsets.get(s.id);
-  const list = [...(data?.eventData ?? []).map((e) => pack(e, "event")), ...(data?.encounters ?? []).map((e) => pack(e, "gift"))];
+  const list = [...(data?.eventData ?? []).map((e) => pack(e, "event", s)), ...(data?.encounters ?? []).map((e) => pack(e, "gift", s))];
   if (!list.length) continue;
   own.set(s.num, [...(own.get(s.num) ?? []), ...list]);
 }

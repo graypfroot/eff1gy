@@ -784,3 +784,20 @@ textarea.field.showdown { width: 100%; min-height: 280px; height: auto; padding:
 .ev-time { display: flex; flex-direction: column; gap: 3px; }
 .ev-time small { color: var(--text-3); font-size: 11px; }
 @media (max-width: 900px) { .ev-form { grid-template-columns: 1fr; } .ev-tools .block-search { width: 100%; } .ev-list { flex: none; height: 420px; } }
+
+.gifts { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.gift-tools { display: flex; align-items: center; gap: 10px; }
+.gift-tools .block-search { flex: 1; max-width: 320px; }
+.gift-list { display: flex; flex-direction: column; gap: 2px; max-height: 60vh; overflow: auto; }
+.gift-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; }
+.gift-row:hover { background: var(--surface-2); }
+.gift-row .sprite { width: 44px; height: 44px; }
+.gift-row .sprite img { max-width: 44px; max-height: 44px; }
+.gift-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gift-main b { font-weight: 600; }
+.gift-main small { color: var(--text-3); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gift-tags { display: flex; flex-wrap: wrap; gap: 6px; color: var(--text-2); font-size: 12px; }
+.gift-tags .tag { padding: 0 6px; border-radius: 5px; background: var(--surface-3); }
+.gift-tags .tag.shiny { background: var(--accent-soft); color: var(--accent); }
+.gift-row .btn svg { margin-right: 4px; }
+.dialog .quote { display: table; margin: 0 auto 4px; padding: 6px 14px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border-2); font-style: italic; color: var(--text-2); font-size: 12px; line-height: 1.4; }
