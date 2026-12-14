@@ -50,18 +50,43 @@ async function readSave(file) {
 
 const keepOf = (keep) => (Number.isInteger(keep) && keep > 0 ? Math.min(keep, 500) : KEEP_BACKUPS);
 
-async function keepCopy(prefix, data, keep, skipIfSame = false) {
+const copying = new Map();
+
+function keepCopy(prefix, data, keep, skipIfSame = false) {
+  const run = (copying.get(prefix) ?? Promise.resolve()).catch(() => {}).then(() => copyNow(prefix, data, keep, skipIfSame));
+  copying.set(prefix, run);
+  run.catch(() => {}).finally(() => copying.get(prefix) === run && copying.delete(prefix));
+  return run;
+}
+
+// numbered so a clock going backwards cant make the newest copy look like the oldest
+async function copyNow(prefix, data, keep, skipIfSame) {
   const dir = backupDir();
   await fs.mkdir(dir, { recursive: true });
-  const mine = (await fs.readdir(dir)).filter((f) => f.startsWith(prefix) && /^\d{4}-\d\d-\d\dT[\d-]+\.bak$/.test(f.slice(prefix.length))).sort();
-  if (skipIfSame && mine.length && (await fs.readFile(path.join(dir, mine[mine.length - 1]))).equals(data)) return false;
+  const mine = [];
+  for (const f of await fs.readdir(dir)) {
+    if (!f.startsWith(prefix) || !f.endsWith(".bak")) continue;
+    const rest = f.slice(prefix.length);
+    const n = /^(\d{6})\.\d{4}-\d\d-\d\dT[\d-]+\.bak$/.exec(rest);
+    if (n) mine.push({ f, n: Number(n[1]) });
+    else if (/^\d{4}-\d\d-\d\dT[\d-]+\.bak$/.test(rest)) mine.push({ f, n: -1 });
+  }
+  mine.sort((a, b) => a.n - b.n || (a.f < b.f ? -1 : 1));
+  if (skipIfSame && mine.length && (await fs.readFile(path.join(dir, mine[mine.length - 1].f))).equals(data)) return false;
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 23);
-  const taken = mine.filter((f) => f.startsWith(`${prefix}${stamp}-`)).map((f) => Number(f.slice(prefix.length + stamp.length + 1, -4)));
-  const n = taken.length ? Math.max(...taken) + 1 : 0;
-  const out = `${prefix}${stamp}-${String(n).padStart(2, "0")}.bak`;
-  await fs.writeFile(path.join(dir, out), data);
-  mine.push(out);
-  for (const old of mine.slice(0, Math.max(0, mine.length - keep))) await fs.rm(path.join(dir, old));
+  let n = mine.length ? Math.max(0, mine[mine.length - 1].n + 1) : 0;
+  for (;;) {
+    const f = `${prefix}${String(n).padStart(6, "0")}.${stamp}.bak`;
+    try {
+      await fs.writeFile(path.join(dir, f), data, { flag: "wx" });
+      mine.push({ f, n });
+      break;
+    } catch (e) {
+      if (e.code !== "EEXIST") throw e;
+      n++;
+    }
+  }
+  for (const old of mine.slice(0, Math.max(0, mine.length - keep))) await fs.rm(path.join(dir, old.f), { force: true });
   return true;
 }
 

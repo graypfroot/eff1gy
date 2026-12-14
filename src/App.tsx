@@ -196,8 +196,10 @@ export function App() {
     }
   }, [view, work, applyBlocks]);
 
+  const edits = useRef(0);
   const changed = useCallback(() => {
     history.current?.record();
+    edits.current++;
     setRev((r) => r + 1);
     setUnsaved(true);
   }, []);
@@ -218,6 +220,7 @@ export function App() {
     (document.activeElement as HTMLElement | null)?.blur?.();
     const h = history.current;
     if (!h || !(redo ? h.redo() : h.undo())) return;
+    edits.current++;
     setRev((r) => r + 1);
     setUnsaved(true);
   }, []);
@@ -326,12 +329,14 @@ export function App() {
     const target = doc.link ? t("the {game} save on your {console}", { game: doc.link.game, console: doc.link.console }) : doc.path.split(/[\\/]/).pop();
     if (desktop && !saveAs && (doc.path || doc.link) && getSettings().confirmSave && !window.confirm(t("Overwrite {target}?", { target: target ?? "" }))) return;
     try {
+      const at = edits.current;
       const bytes = doc.save.export();
       if (desktop?.linkPut && doc.link && !saveAs) {
         const l = doc.link;
         await desktop.linkPut(l.host, l.port, l.id, l.media, bytes, l.code);
-        setDoc({ save: await openSave(bytes, doc.save.fileName || "main"), path: "", link: l });
-        setUnsaved(false);
+        const sent = await openSave(bytes, doc.save.fileName || "main");
+        if (edits.current === at) setDoc({ save: sent, path: "", link: l });
+        setUnsaved(edits.current !== at);
         toast(t("Saved to your {console}. Start the game to see your changes.", { console: l.console }));
         return;
       }
@@ -350,8 +355,10 @@ export function App() {
         download(name, bytes);
       }
       const same = path === doc.path;
-      setDoc({ save: await openSave(bytes, name), path, emulator: same ? doc.emulator : undefined, live: same && doc.live });
-      setUnsaved(false);
+      const saved = await openSave(bytes, name);
+      const newer = edits.current !== at;
+      setDoc({ save: newer ? doc.save : saved, path, emulator: same ? doc.emulator : undefined, live: same && doc.live });
+      setUnsaved(newer);
       if (desktop && same && doc.live) {
         written.current = { bytes, before: onDisk.current };
         setLiveNote(getSettings().restartReminder ? "restart" : null);
