@@ -3,6 +3,7 @@ import type { Gender, Mon, SaveFile } from "./model";
 import { ribbonIssues } from "./ribbons";
 import { pidIvMethod } from "./rng";
 import { eventIssues } from "./events";
+import { encounterIssue } from "./encounters";
 
 export interface Issue {
   text: string;
@@ -260,6 +261,8 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   const rng = rngIssue(save, m);
   if (rng) issues.push(rng);
   for (const e of eventIssues(save, m)) issues.push({ text: e.text, severe: e.severe });
+  const enc = encounterIssue(save, m);
+  if (enc) issues.push(enc);
 
   const htLevel = /Scarlet|Violet/.test(save.game) ? 50 : /Z-A|Arceus/.test(save.game) ? 0 : 100;
   const trained = Object.keys(m.x).filter((k) => k.startsWith("hyper") && m.x[k] && k.slice(5) in IV_OF);

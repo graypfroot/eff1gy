@@ -3,6 +3,7 @@ import { openSave, PARTY, type Mon, type SaveFile } from "../src/lib";
 import { applyBatch } from "../src/lib/batch";
 import { check, loadLearnsets } from "../src/lib/check";
 import { legalize } from "../src/lib/legalize";
+import { placeEncounter } from "../src/lib/encounters";
 import { BUILDERS } from "./all-fixtures";
 
 const open = (kind: string) => openSave(BUILDERS[kind](), `${kind}.sav`);
@@ -14,6 +15,7 @@ function make(s: SaveFile, species: number, moves: number[], level = 50) {
   s.setLevel(m, level);
   m.moves = [0, 0, 0, 0];
   moves.forEach((move, i) => s.setMove(m, i, move));
+  placeEncounter(s, m);
   s.fixup(m);
   return m;
 }
@@ -63,6 +65,7 @@ describe("legality checks", () => {
       "Experience does not match the level",
       "Knows the same move twice",
       "Met at a higher level than it is now",
+      "Met at level 80, but Pallet Town only has it at level 5",
       "Trainer name is empty",
     ]);
     const usum = await open("usum");
@@ -400,5 +403,36 @@ describe("events", () => {
     expect(has(s, m, "Doesn't match")).toBeUndefined();
     m.metLevel = 31;
     expect(has(s, m, "Doesn't match")?.severe).toBe(false);
+  });
+});
+
+describe("encounters", () => {
+  const wild = async (species: number, at: number, metLevel: number, level = 50) => {
+    const s = await open("e");
+    const m = make(s, species, [33], level);
+    m.originGame = 3;
+    m.metLocation = at;
+    m.metLevel = metLevel;
+    m.fateful = false;
+    m.eggLocation = 0;
+    return { s, m };
+  };
+  const enc = (s: SaveFile, m: Mon) => check(s, m, null).find((i) => /can't be found|only has it/.test(i.text));
+
+  it("knows what lives where, and at what level", async () => {
+    expect(enc(...Object.values(await wild(263, 16, 3)) as [SaveFile, Mon])).toBeUndefined();
+    expect(enc(...Object.values(await wild(264, 16, 2)) as [SaveFile, Mon])).toBeUndefined();
+    const { s, m } = await wild(263, 16, 30);
+    expect(enc(s, m)).toEqual({ text: "Met at level 30, but Route 101 only has it at level 2-3", severe: true });
+    expect(legalize(s, m, null)).toBe(true);
+    expect([m.metLocation, m.metLevel]).toEqual([16, 3]);
+  });
+
+  it("moves a Pokémon to a game it can be caught in", async () => {
+    const { s, m } = await wild(150, 16, 5, 70);
+    expect(enc(s, m)?.text).toBe("Mewtwo can't be found at Route 101 in Emerald");
+    expect(legalize(s, m, null)).toBe(true);
+    expect([m.originGame, m.metLevel]).toEqual([4, 70]);
+    expect(enc(s, m)).toBeUndefined();
   });
 });

@@ -6,12 +6,13 @@ import type { Mon, SaveFile } from "./model";
 import { fixRibbons } from "./ribbons";
 import { rollMethod1 } from "./rng";
 import { fixEvents } from "./events";
+import { fixEncounter } from "./encounters";
 import { rand32 } from "./bytes";
 
 const sig = (m: Mon) =>
   JSON.stringify([
     m.pid, m.form, m.level, m.exp, m.moves, m.pp, m.ppUps, m.ivs, m.evs, m.ability, m.abilityNum, m.genderId, m.otName, m.nickname,
-    m.metLevel, m.item, m.ball, m.fateful, m.originGame, m.metDate, m.eggDate, m.x, m.ribbons,
+    m.metLevel, m.metLocation, m.item, m.ball, m.fateful, m.originGame, m.metDate, m.eggDate, m.x, m.ribbons,
   ]);
 
 function today() {
@@ -114,6 +115,7 @@ export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null): boole
 
   fixRng(save, m);
   fixEvents(save, m);
+  fixEncounter(save, m);
 
   save.fixup(m);
   if (sig(m) === before) return false;

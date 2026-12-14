@@ -3,6 +3,7 @@ import { DATA, levelForExp } from "./data";
 import { newMon, PARTY, SaveFile, type Box, type Feature, type Gender, type Mon, type Option, type Pocket } from "./model";
 import { readGen3, writeGen3 } from "./ribbons";
 import { rollMethod1 } from "./rng";
+import { placeEncounter } from "./encounters";
 import { decodeText, encodeText, GBA, GBA_JP, sanitize, type Charset } from "./text";
 
 const SECTOR = 0x1000;
@@ -520,6 +521,7 @@ export class SaveGen3 extends SaveFile {
     m.pid = fresh.pid;
     m.ivs = fresh.ivs;
     this.setMove(m, 0, 33);
+    placeEncounter(this, m);
     return m;
   }
 
