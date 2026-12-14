@@ -69,8 +69,6 @@ Don't use the AppImage on Ubuntu 24.04 or newer, it won't start there. Use the d
 - import/export single pokemon files (.pk1 to .pk9, .pb7, .pb8, .pa8, .pa9)
 - keeps a backup every time it overwrites a save
 
-Always keep your own backup too. Most formats have only been tested against generated saves so far, not real cartridges.
-
 ## Running from source
 
 ```
