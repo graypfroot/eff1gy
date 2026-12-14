@@ -738,3 +738,39 @@ describe("egg moves", () => {
     expect(egg(texts(s, m, learn))).toBeUndefined();
   });
 });
+
+describe("sword/shield encounters", () => {
+  const enc = (s: SaveFile, m: Mon) => check(s, m, null).find((i) => /can't be found|only has it/.test(i.text));
+  const caught = async (kind: string, species: number, origin: number, at: number, metLevel: number) => {
+    const s = await open(kind);
+    const m = make(s, species, [33], 50);
+    m.originGame = origin;
+    m.metLocation = at;
+    m.metLevel = metLevel;
+    m.eggLocation = 0;
+    m.fateful = false;
+    return { s, m };
+  };
+
+  it("checks routes and leaves raid dens open", async () => {
+    const ok = await caught("swsh", 819, 44, 12, 3);
+    expect(enc(ok.s, ok.m)).toBeUndefined();
+    const bad = await caught("swsh", 887, 44, 12, 3);
+    expect(enc(bad.s, bad.m)?.text).toBe("Dragapult can't be found at Route 1 in Sword");
+    const raid = await caught("swsh", 887, 44, 122, 50);
+    expect(enc(raid.s, raid.m)).toBeUndefined();
+  });
+
+  it("moves a version exclusive to the right game", async () => {
+    const { s, m } = await caught("swsh", 246, 44, 12, 30);
+    expect(enc(s, m)?.text).toBe("Larvitar can't be found at Route 1 in Sword");
+    expect(legalize(s, m, null)).toBe(true);
+    expect(m.originGame).toBe(45);
+    expect(enc(s, m)).toBeUndefined();
+  });
+
+  it("keeps checking after they move to Scarlet/Violet", async () => {
+    const { s, m } = await caught("sv", 887, 44, 12, 3);
+    expect(enc(s, m)?.text).toBe("Dragapult can't be found where it was met in Sword");
+  });
+});

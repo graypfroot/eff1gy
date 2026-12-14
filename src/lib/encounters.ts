@@ -10,7 +10,7 @@ const POKEWALKER = 233;
 const POKE_TRANSFER = 30001;
 const GEN_OF: Record<number, number> = {
   1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 7: 4, 8: 4, 10: 4, 11: 4, 12: 4,
-  20: 5, 21: 5, 22: 5, 23: 5, 24: 6, 25: 6, 26: 6, 27: 6, 30: 7, 31: 7, 32: 7, 33: 7,
+  20: 5, 21: 5, 22: 5, 23: 5, 24: 6, 25: 6, 26: 6, 27: 6, 30: 7, 31: 7, 32: 7, 33: 7, 44: 8, 45: 8,
 };
 const ORDER: Record<number, number[]> = {
   1: [1, 2, 3, 4, 5], 2: [2, 1, 3, 4, 5], 3: [3, 2, 1, 4, 5], 4: [4, 5, 3, 2, 1], 5: [5, 4, 3, 2, 1],
@@ -18,6 +18,7 @@ const ORDER: Record<number, number[]> = {
   20: [20, 21, 22, 23], 21: [21, 20, 23, 22], 22: [22, 23, 20, 21], 23: [23, 22, 21, 20],
   24: [24, 25, 26, 27], 25: [25, 24, 27, 26], 26: [26, 27, 24, 25], 27: [27, 26, 25, 24],
   30: [30, 31, 32, 33], 31: [31, 30, 33, 32], 32: [32, 33, 30, 31], 33: [33, 32, 31, 30],
+  44: [44, 45], 45: [45, 44],
 };
 const FIRST: Record<number, number> = { 3: 3, 4: 12, 5: 21, 6: 24, 7: 30 };
 // pikachu in emerald only lives in the safari zone and that broke like 3 tests
@@ -35,12 +36,14 @@ export function family(species: number) {
 }
 
 function checked(save: SaveFile, m: Mon) {
-  if (m.isEgg || m.bad || m.fateful || GEN_OF[m.originGame] !== save.gen) return null;
+  const og = GEN_OF[m.originGame];
+  if (m.isEgg || m.bad || m.fateful || !og || (og >= 8 ? save.gen < og : og !== save.gen)) return null;
   const table = DATA.games[m.originGame];
   if (!table) return null;
   if (save.gen === 3) return m.metLevel > 0 && m.metLocation < 253 ? table : null;
   if (save.gen === 4) return m.eggLocation === 0 && m.metLocation < 2000 && m.metLocation !== POKEWALKER ? table : null;
-  return m.eggLocation === 0 && m.metLocation < 30000 && table[m.metLocation] ? table : null;
+  const egg = m.eggLocation === 0 || m.eggLocation === 0xffff;
+  return egg && m.metLocation < 30000 && table[m.metLocation] ? table : null;
 }
 
 function slots(table: Table, at: number | string, m: Mon) {
@@ -57,14 +60,16 @@ export function encounterIssue(save: SaveFile, m: Mon): EncounterIssue | null {
   const table = checked(save, m);
   if (!table) return null;
   const fits = slots(table, m.metLocation, m);
+  const later = GEN_OF[m.originGame] !== save.gen;
   const place = save.lists.locations.find(([v]) => v === m.metLocation)?.[1] ?? `location ${m.metLocation}`;
   const game = save.lists.games.find(([v]) => v === m.originGame)?.[1] ?? "its game";
   const name = save.data.species[m.species]?.n ?? "This Pokémon";
-  if (!fits.length) return { text: `${name} can't be found at ${place} in ${game}`, severe: true };
+  if (!fits.length) return { text: `${name} can't be found ${later ? "where it was met" : `at ${place}`} in ${game}`, severe: true };
   if (fits.some(([, lo, hi]) => m.metLevel >= lo && m.metLevel <= hi)) return null;
   const lo = Math.min(...fits.map((f) => f[1]));
   const hi = Math.max(...fits.map((f) => f[2]));
-  return { text: `Met at level ${m.metLevel}, but ${place} only has it at level ${lo === hi ? lo : `${lo}-${hi}`}`, severe: true };
+  const range = lo === hi ? lo : `${lo}-${hi}`;
+  return { text: `Met at level ${m.metLevel}, but ${later ? "it's only found there" : `${place} only has it`} at level ${range}`, severe: true };
 }
 
 function options(table: Table, m: Mon, prefer: number | null) {
@@ -111,6 +116,10 @@ function transfer(games: number[], m: Mon, at: number) {
 
 export function placeEncounter(save: SaveFile, m: Mon, ownGameOnly = false) {
   const gen = save.gen;
+  if (GEN_OF[m.originGame] === 8) {
+    if (gen >= 8) tryGames(ownGameOnly ? [m.originGame] : ORDER[m.originGame], m, true);
+    return;
+  }
   if (gen < 3 || gen > 7) return;
   if (ownGameOnly) {
     if (GEN_OF[m.originGame] === gen) tryGames([m.originGame], m, true);
