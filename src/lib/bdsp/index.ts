@@ -1,5 +1,6 @@
 import { clamp, rand32, u16le, u32le, w16le, w32le } from "../bytes";
 import { expForLevel } from "../data";
+import { placeEncounter } from "../encounters";
 import { md5 } from "../hash";
 import { HT_KEYS, LANGUAGES, readStr, statLabel, SwitchSave, today, writeStr } from "../lgpe/shared";
 import { newMon, type Box, type Feature, type FieldSpec, type Mon, type Option, type Pocket, type SaveFile } from "../model";
@@ -247,6 +248,7 @@ export class SaveBDSP extends SwitchSave {
     this.fixup(m);
     this.setMove(m, 0, 33);
     if (this.isShiny(m)) this.setShiny(m, false);
+    placeEncounter(this, m, true);
     return m;
   }
 

@@ -1,4 +1,5 @@
 import { clamp, rand32, u16le, w16le } from "../bytes";
+import { placeEncounter } from "../encounters";
 import { type GenData, type SpeciesInfo } from "../data";
 import { newMon, SaveFile, type Box, type Feature, type Gender, type Mon, type Option } from "../model";
 import { decryptSave, encryptSave, indexBlocks, type Block } from "./block";
@@ -353,6 +354,7 @@ export abstract class SCSave extends SaveFile {
     this.fixup(m);
     if (this.canSetGender(m)) m.genderId = (rand32() & 0xff) < (info?.g ?? 127) ? 1 : 0;
     this.setMove(m, 0, 33);
+    placeEncounter(this, m, true);
     return m;
   }
 

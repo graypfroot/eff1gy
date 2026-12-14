@@ -25,8 +25,7 @@ describe("legality checks", () => {
     const s = await open(kind);
     const learn = await loadLearnsets(s);
     const m = s.blank();
-    const where = /can't be found at|only has it at level/;
-    expect(texts(s, m, learn).filter((t) => !where.test(t))).toEqual([]);
+    expect(texts(s, m, learn)).toEqual([]);
     legalize(s, m, learn);
     expect(texts(s, m, learn)).toEqual([]);
   });

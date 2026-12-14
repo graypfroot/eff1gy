@@ -323,7 +323,8 @@ describe.each(KINDS)("Gen 5 save (%s)", (kind) => {
     expect(s.lists.balls).toHaveLength(25);
     expect(s.lists.locations.length).toBeGreaterThan(150);
     expect(s.monExt).toBe("pk5");
-    expect(s.blank().originGame).toBe(L.version);
+    const fresh = s.blank();
+    if (fresh.originGame !== L.version) expect(fresh.metLocation).toBe(30001);
   });
 
   it("notices a damaged block, in the block or in the table", () => {

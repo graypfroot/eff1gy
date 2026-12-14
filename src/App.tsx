@@ -385,7 +385,8 @@ export function App() {
     const s = getSettings();
     if (s.newLevel) {
       save.setLevel(m, s.newLevel);
-      if (save.has("met") && m.metLevel > m.level) placeEncounter(save, m, true);
+      if (save.has("met") && m.metLevel > m.level) m.metLevel = m.level;
+      placeEncounter(save, m, true);
     }
     if (s.newBall && save.has("ball") && save.lists.balls.some(([v]) => v === s.newBall)) m.ball = s.newBall;
     if (s.newLanguage && save.has("language") && save.lists.languages.some(([v]) => v === s.newLanguage)) m.language = s.newLanguage;

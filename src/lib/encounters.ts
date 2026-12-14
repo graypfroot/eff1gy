@@ -119,15 +119,15 @@ function transfer(games: number[], m: Mon, at: number) {
 export function placeEncounter(save: SaveFile, m: Mon, ownGameOnly = false) {
   const gen = save.gen;
   const og = GEN_OF[m.originGame];
+  if (ownGameOnly && !(checked(save, m) && encounterIssue(save, m))) return;
   if (og === 8 || ((og === 6 || og === 7) && gen > og)) {
-    if (gen >= og) tryGames(ownGameOnly ? [m.originGame] : ORDER[m.originGame], m, true);
+    if (gen < og) return;
+    if (ownGameOnly && tryGames([m.originGame], m, true)) return;
+    tryGames(ORDER[m.originGame], m, true);
     return;
   }
   if (gen < 3 || gen > 7) return;
-  if (ownGameOnly) {
-    if (GEN_OF[m.originGame] === gen) tryGames([m.originGame], m, true);
-    return;
-  }
+  if (ownGameOnly && GEN_OF[m.originGame] === gen && tryGames([m.originGame], m, true)) return;
   const own = GEN_OF[m.originGame] === gen ? m.originGame : FIRST[gen];
   if (tryGames(ORDER[own], m, true)) return;
   for (let g = gen - 1; g >= 5; g--) if (tryGames(ORDER[FIRST[g]], m, false)) return;
