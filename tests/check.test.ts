@@ -913,3 +913,31 @@ describe("bdsp encounters", () => {
     expect(s.lists.locations.find(([v]) => v === 438)?.[1]).toBe("Floaroma Town");
   });
 });
+
+describe("gen 7 encounters", () => {
+  const enc = (s: SaveFile, m: Mon) => check(s, m, null).find((i) => /can't be found|only has it/.test(i.text));
+  const caught = async (kind: string, species: number, origin: number, at: number, metLevel: number) => {
+    const s = await open(kind);
+    const m = make(s, species, [33], 60);
+    m.originGame = origin;
+    m.metLocation = at;
+    m.metLevel = metLevel;
+    m.eggLocation = 0;
+    m.fateful = false;
+    return { s, m };
+  };
+
+  it("checks Alola and allows a little SOS level drift", async () => {
+    expect(enc(...Object.values(await caught("usum", 731, 32, 6, 3)) as [SaveFile, Mon])).toBeUndefined();
+    expect(enc(...Object.values(await caught("usum", 359, 32, 146, 48)) as [SaveFile, Mon])).toBeUndefined();
+    const high = await caught("usum", 359, 32, 146, 60);
+    expect(enc(high.s, high.m)?.text).toMatch(/Mount Lanakila only has it at level/);
+    const wrong = await caught("usum", 445, 32, 6, 3);
+    expect(enc(wrong.s, wrong.m)?.text).toBe("Garchomp can't be found at Route 1 in Ultra Sun");
+  });
+
+  it("keeps checking after they move to Scarlet/Violet", async () => {
+    const { s, m } = await caught("sv", 445, 30, 6, 3);
+    expect(enc(s, m)?.text).toBe("Garchomp can't be found where it was met in Sun");
+  });
+});

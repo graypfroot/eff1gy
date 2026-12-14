@@ -474,11 +474,31 @@ const heartgold = repo("pokeheartgold", [
   add(44, 8, 888, 70, 70);
   add(45, 8, 889, 70, 70);
   // pokeapi only lists binacle in galar mine 2 for sword. its in shield too. so anything thats not an exclusive gets shared
-  const has = (g) => new Set(Object.values(games[g]).flat().map(([sp]) => sp).filter(Boolean));
-  const [inSword, inShield] = [has(44), has(45)];
-  for (const [from, to, other] of [[44, 45, inShield], [45, 44, inSword]]) {
-    for (const [at, list] of Object.entries(games[from])) {
-      for (const [sp, lo, hi] of list) if (sp && other.has(sp)) add(to, at, sp, lo, hi);
+  const ALOLA = { sun: 30, moon: 31, "ultra-sun": 32, "ultra-moon": 33 };
+  const alola = new Map(versions.map((r) => [r[0], ALOLA[r[2]]]));
+  const index7 = new Map(indices.filter((r) => r[1] === "7").map((r) => [r[0], Number(r[2])]));
+  for (const [, ver, area, , mon, lo, hi] of rows) {
+    const g = alola.get(ver);
+    const at = g && index7.get(areaLoc.get(area));
+    const sp = speciesOf.get(mon);
+    if (!g || at === undefined || at >= 30000 || !sp) continue;
+    add(g, at, sp, Number(lo), Number(hi));
+  }
+  for (const g of [32, 33]) for (const sp of [72, 456, 458, 226]) add(g, 58, sp, 14, 22);
+  for (const g of [30, 31]) {
+    for (const sp of [185, 438, 440]) add(g, 52, sp, 13, 21);
+    add(g, 94, 170, 12, 20);
+    for (const sp of [734, 19]) add(g, 46, sp, 10, 12);
+    add(g, 110, 739, 24, 30);
+  }
+  for (const g of [30, 31, 32, 33]) for (const lv of [30, 50]) add(g, 118, 718, lv, lv);
+  const has = (g) => new Set(Object.values(games[g] ?? {}).flat().map(([sp]) => sp).filter(Boolean));
+  for (const [a, b] of [[44, 45], [30, 31], [32, 33]]) {
+    const [inA, inB] = [has(a), has(b)];
+    for (const [from, to, other] of [[a, b, inB], [b, a, inA]]) {
+      for (const [at, list] of Object.entries(games[from] ?? {})) {
+        for (const [sp, lo, hi] of list) if (sp && other.has(sp)) add(to, at, sp, lo, hi);
+      }
     }
   }
 }

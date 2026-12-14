@@ -37,7 +37,7 @@ export function family(species: number) {
 
 function checked(save: SaveFile, m: Mon) {
   const og = GEN_OF[m.originGame];
-  if (m.isEgg || m.bad || m.fateful || !og || (og >= 8 ? save.gen < og : og !== save.gen)) return null;
+  if (m.isEgg || m.bad || m.fateful || !og || (og >= 7 ? save.gen < og : og !== save.gen)) return null;
   const table = DATA.games[m.originGame];
   if (!table) return null;
   if (save.gen === 3) return m.metLevel > 0 && m.metLocation < 253 ? table : null;
@@ -65,7 +65,9 @@ export function encounterIssue(save: SaveFile, m: Mon): EncounterIssue | null {
   const game = save.lists.games.find(([v]) => v === m.originGame)?.[1] ?? "its game";
   const name = save.data.species[m.species]?.n ?? "This Pokémon";
   if (!fits.length) return { text: `${name} can't be found ${later ? "where it was met" : `at ${place}`} in ${game}`, severe: true };
-  if (fits.some(([, lo, hi]) => m.metLevel >= lo && m.metLevel <= hi)) return null;
+  // sos chains wander a few levels off the listed range, lanakila and blush mountain both do it
+  const [under, over] = GEN_OF[m.originGame] === 7 ? [3, 5] : [0, 0];
+  if (fits.some(([, lo, hi]) => m.metLevel >= lo - under && m.metLevel <= hi + over)) return null;
   const lo = Math.min(...fits.map((f) => f[1]));
   const hi = Math.max(...fits.map((f) => f[2]));
   const range = lo === hi ? lo : `${lo}-${hi}`;
@@ -116,8 +118,9 @@ function transfer(games: number[], m: Mon, at: number) {
 
 export function placeEncounter(save: SaveFile, m: Mon, ownGameOnly = false) {
   const gen = save.gen;
-  if (GEN_OF[m.originGame] === 8) {
-    if (gen >= 8) tryGames(ownGameOnly ? [m.originGame] : ORDER[m.originGame], m, true);
+  const og = GEN_OF[m.originGame];
+  if (og === 8 || (og === 7 && gen > 7)) {
+    if (gen >= og) tryGames(ownGameOnly ? [m.originGame] : ORDER[m.originGame], m, true);
     return;
   }
   if (gen < 3 || gen > 7) return;
