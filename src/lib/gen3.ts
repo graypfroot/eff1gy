@@ -519,6 +519,10 @@ export class SaveGen3 extends SaveFile {
     return this.seal();
   }
 
+  override salvage(m: Mon) {
+    return m.raw ? salvage3(m.raw, m.rawParty) : null;
+  }
+
   override hasEvents() {
     return true;
   }
@@ -661,3 +665,47 @@ export class SaveGen3 extends SaveFile {
 }
 
 export { PARTY };
+
+export function salvage3(raw: Uint8Array, party: boolean): Mon | null {
+  const fixed = raw.slice();
+  w16le(fixed, 0x1c, sum16(unshuffle(fixed)));
+  fixed[0x13] = (fixed[0x13] & ~1) | 2;
+  const m = decode3(fixed, party);
+  return m && !m.bad ? m : null;
+}
+
+export function rebuild3(file: Uint8Array): { file: Uint8Array; mixed: boolean; sums: number } | null {
+  if (file.length < MAIN) return null;
+  const slots = file.length >= 2 * MAIN ? 2 : 1;
+  const best: ({ ofs: number; ok: boolean; sig: boolean; count: number } | null)[] = Array(SECTORS).fill(null);
+  for (let s = 0; s < slots; s++) {
+    for (let i = 0; i < SECTORS; i++) {
+      const ofs = s * MAIN + i * SECTOR;
+      const sec = file.subarray(ofs, ofs + SECTOR);
+      const id = u16le(sec, 0xff4);
+      if (id >= SECTORS) continue;
+      const c = { ofs, ok: checksum3(sec) === u16le(sec, 0xff6), sig: u32le(sec, 0xff8) === 0x08012025, count: u32le(sec, 0xffc) };
+      const b = best[id];
+      const score = (x: typeof c) => (x.ok ? 2 : 0) + (x.sig ? 1 : 0);
+      if (!b || score(c) > score(b) || (score(c) === score(b) && c.count > b.count && c.count !== 0xffffffff)) best[id] = c;
+    }
+  }
+  if (best.some((b) => !b)) return null;
+  const chosen = best as { ofs: number; ok: boolean; sig: boolean; count: number }[];
+  const top = Math.max(...chosen.map((b) => (b.count === 0xffffffff ? 0 : b.count)));
+  const out = new Uint8Array(Math.max(file.length, 2 * MAIN));
+  out.set(file);
+  for (let s = 0; s < 2; s++) {
+    for (let i = 0; i < SECTORS; i++) {
+      const ofs = s * MAIN + i * SECTOR;
+      out.set(file.subarray(chosen[i].ofs, chosen[i].ofs + SECTOR), ofs);
+      const sec = out.subarray(ofs, ofs + SECTOR);
+      w16le(sec, 0xff4, i);
+      w32le(sec, 0xff8, 0x08012025);
+      w32le(sec, 0xffc, s === 0 ? top + 1 : top);
+      w16le(sec, 0xff6, checksum3(sec));
+    }
+  }
+  const from = new Set(chosen.map((b) => Math.floor(b.ofs / MAIN)));
+  return { file: out, mixed: from.size > 1, sums: chosen.filter((b) => !b.ok).length };
+}

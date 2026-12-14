@@ -4,7 +4,7 @@ import { type GenData, type SpeciesInfo } from "../data";
 import { newMon, SaveFile, type Box, type Feature, type Gender, type Mon, type Option, type RawBlock } from "../model";
 import { decryptSave, encryptSave, indexBlocks, T, typeSize, type Block } from "./block";
 import {
-  cleanText16, decodePk, emptySlot, exportPk, HYPER_KEYS, importPk, packPk, readText, writeText, type PkLayout,
+  cleanText16, decodePk, emptySlot, exportPk, HYPER_KEYS, importPk, packPk, readText, salvagePk, writeText, type PkLayout,
 } from "./pkm";
 
 export type SpeciesX = SpeciesInfo & { fn?: (string | null)[] };
@@ -248,6 +248,10 @@ export abstract class SCSave extends SaveFile {
       data: b.data,
       flag: b.type === T.Bool1 ? false : b.type === T.Bool2 ? true : undefined,
     }));
+  }
+
+  override salvage(m: Mon) {
+    return m.raw ? salvagePk(m.raw, this.L, this.data, m.rawParty) : null;
   }
 
   override setRawFlag(id: string, on: boolean) {

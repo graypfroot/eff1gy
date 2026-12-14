@@ -5,7 +5,7 @@ import { expForLevel, type GenData } from "../data";
 import { newMon, SaveFile, type Feature, type FieldSpec, type Gender, type Mon, type Option, type Pocket } from "../model";
 import {
   abilityShift, BOX_SIZE, decodeDs, emptyDs, encryptDs, fixupDs, genderDs, genderIdFor, infoOf, natureOf, packDs,
-  plainDs, rollPidDs, shinyDs, statsDs, X_KEYS, type DsFormat,
+  plainDs, rollPidDs, salvageDs, shinyDs, statsDs, X_KEYS, type DsFormat,
 } from "./pkm";
 
 const BALLS = [
@@ -73,6 +73,10 @@ export abstract class SaveDS extends SaveFile {
 
   protected loaded: { name: string; party: Mon[]; boxes: (Mon | null)[][]; boxNames: string[]; pockets: string[] } =
     { name: "", party: [], boxes: [], boxNames: [], pockets: [] };
+
+  override salvage(m: Mon) {
+    return m.raw ? salvageDs(this.fmt, m.raw, m.rawParty) : null;
+  }
 
   protected constructor(fmt: DsFormat) {
     super();

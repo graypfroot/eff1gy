@@ -4,7 +4,7 @@ import { crc16ccitt } from "../hash";
 import { newMon, SaveFile, type Box, type Feature, type Gender, type Mon, type Option, type Pocket, type Trainer } from "../model";
 import { BOX_SIZE, decrypt67, emptySlot, encrypt67, PARTY_SIZE } from "./crypto";
 import { SIGNATURE_SIZE, signTable, verifyTable } from "./memecrypto";
-import { MEMORY_KEYS, decodeMon, encodePlain, extraFields, HYPER_KEYS, isShiny67, MARK_KEYS, markingWord, packMon, statsOf, type Codec } from "./pkm";
+import { MEMORY_KEYS, decodeMon, encodePlain, extraFields, HYPER_KEYS, isShiny67, MARK_KEYS, markingWord, packMon, salvageMon, statsOf, type Codec } from "./pkm";
 import { readText, sanitizeText, writeText } from "./text";
 import { placeEncounter } from "../encounters";
 import type { RawBlock } from "../model";
@@ -335,6 +335,10 @@ export class Save3DS extends SaveFile {
       this.signature(out).set(verifyTable(old, table) ? old : signTable(table));
     }
     return out;
+  }
+
+  override salvage(m: Mon) {
+    return m.raw ? salvageMon(this.codec, m.raw, m.rawParty) : null;
   }
 
   private raw: Uint8Array | null = null;

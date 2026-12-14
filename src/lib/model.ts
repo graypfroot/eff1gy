@@ -231,6 +231,9 @@ export abstract class SaveFile {
   packRaw(): Uint8Array | null {
     return null;
   }
+  salvage(_m: Mon): Mon | null {
+    return null;
+  }
   hasEvents(): boolean {
     return false;
   }

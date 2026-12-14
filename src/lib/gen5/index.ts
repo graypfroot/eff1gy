@@ -231,3 +231,21 @@ export class SaveGen5 extends SaveDS {
 export function open(file: Uint8Array): SaveFile {
   return new SaveGen5(file);
 }
+
+export function reseal5(file: Uint8Array): Uint8Array | null {
+  for (const kind of ["B2W2", "BW"] as Kind5[]) {
+    const B = LAYOUT[kind].blocks;
+    const table = B[B.length - 1];
+    if (table.at + table.length + 0x10 > file.length) continue;
+    const out = file.slice();
+    B.forEach((block, i) => {
+      if (block === table) return;
+      const crc = crc16ccitt(out.subarray(block.at, block.at + block.length));
+      w16le(out, block.at + block.length + 2, crc);
+      w16le(out, table.at + i * 2, crc);
+    });
+    w16le(out, table.at + table.length + 0x0e, crc16ccitt(out.subarray(table.at, table.at + table.length)));
+    if (kind5(out) === kind) return out;
+  }
+  return null;
+}

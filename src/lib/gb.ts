@@ -804,3 +804,19 @@ export class SaveGen2 extends SaveGB {
     m.dirty = true;
   }
 }
+
+export function restore2(file: Uint8Array): Uint8Array | null {
+  if (file.length < 0x8000) return null;
+  for (const O of [GS, CRYSTAL, GS_JP, CRYSTAL_JP]) {
+    const stored = (o: number, d: Uint8Array) => d[o] | (d[o + 1] << 8);
+    if (sum16(file, TID2, O.sumEnd) === stored(O.sum1, file)) continue;
+    const out = file.slice();
+    for (const [from, to, dest] of O.backup) out.copyWithin(from, dest, dest + (to - from));
+    const sum = sum16(out, TID2, O.sumEnd);
+    if (sum !== stored(O.sum2, out)) continue;
+    out[O.sum1] = sum & 0xff;
+    out[O.sum1 + 1] = sum >> 8;
+    if (isGen2(out)) return out;
+  }
+  return null;
+}

@@ -336,3 +336,11 @@ export function fixupDs(f: DsFormat, m: Mon) {
   odd.delete(m);
   m.genderId = genderIdFor(f.data.species[m.species]?.g ?? 255, m.pid);
 }
+
+export function salvageDs(f: DsFormat, raw: Uint8Array, party: boolean): Mon | null {
+  const fixed = raw.slice();
+  w16le(fixed, 6, sum16(decryptDs(fixed)));
+  fixed[4] &= ~4;
+  const m = decodeDs(f, fixed, party);
+  return m && !m.bad ? m : null;
+}

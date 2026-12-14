@@ -575,3 +575,11 @@ export const PA9: PkLayout = {
   },
   stats: statsMain,
 };
+
+export function salvagePk(raw: Uint8Array, L: PkLayout, D: GenData, hasStats: boolean): Mon | null {
+  const fixed = raw.slice();
+  w16le(fixed, 6, checksumPk(decryptPk(fixed, L), L));
+  w16le(fixed, 4, 0);
+  const m = decodePk(fixed, L, D, hasStats, hasStats);
+  return m && !m.bad ? m : null;
+}

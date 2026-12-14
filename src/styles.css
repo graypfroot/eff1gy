@@ -802,3 +802,9 @@ textarea.field.showdown { width: 100%; min-height: 280px; height: auto; padding:
 .gift-row .btn svg { margin-right: 4px; }
 .dialog .quote { display: table; margin: 0 auto 4px; padding: 6px 14px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border-2); font-style: italic; color: var(--text-2); font-size: 12px; line-height: 1.4; }
 .set-error { color: var(--bad); font-size: 12px; font-weight: 600; }
+.rescue ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.rescue li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.4; }
+.rescue li svg { flex: none; margin-top: 2px; }
+.rescue li.fixed svg { color: var(--good); }
+.rescue li.info svg { color: var(--text-3); }
+.rescue li.lost svg { color: var(--bad); }

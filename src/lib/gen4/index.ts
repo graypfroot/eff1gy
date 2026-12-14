@@ -238,3 +238,23 @@ export class SaveGen4 extends SaveDS {
 export function open(file: Uint8Array): SaveFile {
   return new SaveGen4(file);
 }
+
+export function repair4(file: Uint8Array): { file: Uint8Array; fixed: string[] } | null {
+  const kind = kind4(file);
+  if (!kind) return null;
+  const L = LAYOUT[kind];
+  const out = file.slice();
+  const fixed: string[] = [];
+  for (const [begin, length, name] of [[0, L.general, "General block"], [L.storageAt, L.storage, "Storage block"]] as const) {
+    if (begin + PARTITION + length > out.length) continue;
+    const ok = (at: number) => crc16ccitt(out.subarray(at, at + length - L.footer)) === u16le(out, at + length - 2);
+    const active = activeCopy(out, begin, length);
+    const cur = begin + active * PARTITION;
+    const other = begin + (1 - active) * PARTITION;
+    if (!ok(cur) && ok(other)) {
+      out.copyWithin(cur, other, other + length);
+      fixed.push(name);
+    }
+  }
+  return fixed.length ? { file: out, fixed } : null;
+}

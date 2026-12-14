@@ -12,6 +12,8 @@ import { makePluginApi, type PluginContext } from "./pluginApi";
 import { EventsPanel } from "./components/Events";
 import { GiftDialog } from "./components/Gifts";
 import { buildGift, eventPlace, type Gift } from "./lib/giftdb";
+import type { Recovered } from "./lib/recover";
+import { Dialog } from "./components/Dialogs";
 import { BatchDialog, CheckDialog, LegalizeDialog, LivingDexDialog, ShowdownDialog, UpdateDialog, type LegalFix } from "./components/Dialogs";
 import { livingDex, type DexOptions } from "./lib/livingdex";
 import { applyShowdown, parseShowdown, toShowdown } from "./lib/showdown";
@@ -289,9 +291,17 @@ export function App() {
       }
       if (!next.checksOk) toast(t("This save has checksum errors"), true);
     } catch (e) {
-      toast(said(e), true);
+      toast(`${said(e)} · ${t("Try File > Holding an Eff1gy")}`, true);
     }
   }, [toast]);
+
+  const [rescue, setRescue] = useState<{ name: string; result: Recovered } | null>(null);
+  const holdEff1gy = useCallback(async () => {
+    const file = desktop ? await desktop.open() : await pickInBrowser();
+    if (!file) return;
+    const { recover } = await import("./lib/recover");
+    setRescue({ name: file.name, result: await recover(file.data, file.name) });
+  }, []);
 
   const openDialog = useCallback(async () => {
     const file = desktop ? await desktop.open() : await pickInBrowser();
@@ -669,6 +679,7 @@ export function App() {
         label: t("File"),
         items: [
           { label: t("Open…"), shortcut: "Ctrl+O", run: () => void openDialog() },
+          { label: "Holding an Eff1gy…", run: () => void holdEff1gy() },
           { label: desktop ? t("Save") : t("Export"), shortcut: "Ctrl+S", disabled: !has, run: () => void write(false) },
           ...(desktop ? [{ label: t("Save As…"), shortcut: "Ctrl+Shift+S", disabled: !has, run: () => void write(true) }] : []),
           ...(desktop && recent.length
@@ -763,7 +774,7 @@ export function App() {
         ],
       },
     ];
-  }, [save, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue, copyText, lang, pluginRev]);
+  }, [save, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, holdEff1gy, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue, copyText, lang, pluginRev]);
 
   useShortcuts(menus);
 
@@ -1008,6 +1019,27 @@ export function App() {
             if (loc.box !== PARTY) setBox(loc.box);
             setSel(loc);
           }} />
+      )}
+      {rescue && (
+        <Dialog title="Holding an Eff1gy" onClose={() => setRescue(null)}>
+          <div className="sheet-body rescue">
+            <ul>
+              {rescue.result.notes.map((n, i) => (
+                <li key={i} className={n.kind}><Icon name={n.kind === "lost" ? "alert" : "check"} size={15} />{n.text}</li>
+              ))}
+            </ul>
+          </div>
+          <footer>
+            <button className="btn" onClick={() => setRescue(null)}>{t("Close")}</button>
+            {rescue.result.bytes && (
+              <button className="btn primary" onClick={() => {
+                const bytes = rescue.result.bytes!;
+                setRescue(null);
+                void load({ path: "", name: rescue.name, data: bytes }).then(() => setUnsaved(true));
+              }}>{t("Open it")}</button>
+            )}
+          </footer>
+        </Dialog>
       )}
       {save && dialog === "gifts" && <GiftDialog save={save} learn={learn} make={makeFresh} onAdd={addGift} onClose={() => setDialog(null)} />}
       {save && dialog === "dex" && <LivingDexDialog onRun={fillDex} onClose={() => setDialog(null)} />}

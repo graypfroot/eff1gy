@@ -263,3 +263,11 @@ export const isShiny67 = (m: Mon) => ((m.tid ^ m.sid ^ (m.pid >>> 16) ^ (m.pid &
 
 export const HYPER_KEYS = HYPER;
 export const MARK_KEYS = MARKS;
+
+export function salvageMon(c: Codec, raw: Uint8Array, party: boolean): Mon | null {
+  const fixed = raw.slice();
+  w16le(fixed, 6, checksum67(decrypt67(fixed)));
+  w16le(fixed, 4, 0);
+  const m = decodeMon(c, fixed, party);
+  return m && !m.bad ? m : null;
+}
