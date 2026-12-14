@@ -1,6 +1,7 @@
 import { u16le, u32le, w16le, w32le } from "../bytes";
 import { levelForExp, type GenData, type SpeciesInfo } from "../data";
 import { newMon, type FieldSpec, type Mon, type Option } from "../model";
+import { readModern, writeModern } from "../ribbons";
 import { toInternal9, toNational9 } from "./species9";
 
 export interface PkLayout {
@@ -178,6 +179,7 @@ export function decodePk(bytes: Uint8Array, L: PkLayout, D: GenData, hasStats: b
   m.fateful = (d[0x22] & 1) === 1;
   m.genderId = (d[0x22] >> L.genderShift) & 3;
   m.form = d[0x24];
+  if (L.ext !== "pa8") m.ribbons = readModern(d, 0x34, 0x40, 111, 0x3c);
   for (let i = 0; i < 6; i++) m.evs[i] = d[0x26 + i];
   m.pokerus = d[0x32];
 
@@ -231,6 +233,7 @@ function encodeCore(m: Mon, L: PkLayout, D: GenData): Uint8Array {
   const had = m.raw !== null;
   if (m.raw) d.set(decryptPk(m.raw, L).subarray(0, L.stored));
   else d[L.affixed] = 0xff;
+  if (L.ext !== "pa8") writeModern(d, 0x34, 0x40, 111, 0x3c, m.ribbons);
 
   w32le(d, 0, m.ec);
   w16le(d, 4, 0);

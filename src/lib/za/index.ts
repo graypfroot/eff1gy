@@ -41,7 +41,7 @@ const CONFIG: SCConfig = {
   maxMoney: 9_999_999,
   maxBall: 37,
   maxGame: 52,
-  features: ["item", "friendship", "pid", "ec", "sid", "trainerGender", "met", "metDate", "eggMet",
+  features: ["ribbons", "item", "friendship", "pid", "ec", "sid", "trainerGender", "met", "metDate", "eggMet",
     "relearn", "fateful", "nicknamed", "statNature", "otGender", "language", "origin", "ball", "markings"],
   metLocation: 6,
   languages: [[1, "JPN"], [2, "ENG"], [3, "FRE"], [4, "ITA"], [5, "GER"], [7, "SPA"], [8, "KOR"], [9, "CHS"],

@@ -2,6 +2,7 @@ import { isZero, u16le, u32le, w16le, w32le } from "../bytes";
 import { levelForExp, type GenData, type SpeciesInfo } from "../data";
 import { newMon, type FieldSpec, type Mon, type Option } from "../model";
 import { BOX_SIZE, checksum67, cryptTail, decrypt67, encrypt67, PARTY_SIZE } from "./crypto";
+import { readModern, writeModern } from "../ribbons";
 import { readText, writeText } from "./text";
 
 export interface Codec {
@@ -102,6 +103,7 @@ export function decodeMon(c: Codec, bytes: Uint8Array, party: boolean): Mon | nu
   m.fateful = (p[0x1d] & 1) === 1;
   m.genderId = (p[0x1d] >> 1) & 3;
   m.form = p[0x1d] >> 3;
+  m.ribbons = readModern(p, 0x30, 0, c.gen === 6 ? 46 : 50, 0x38);
   for (let i = 0; i < 6; i++) m.evs[i] = p[0x1e + i];
   m.pokerus = p[0x2b];
   m.nickname = readText(p, NICK, NAME_BYTES);
@@ -155,6 +157,7 @@ export function encodePlain(c: Codec, m: Mon): Uint8Array {
   const p = new Uint8Array(BOX_SIZE);
   const fresh = !m.raw;
   if (m.raw) p.set(decrypt67(m.raw).subarray(0, BOX_SIZE));
+  writeModern(p, 0x30, 0, c.gen === 6 ? 46 : 50, 0x38, m.ribbons);
 
   w32le(p, 0x00, m.ec);
   w16le(p, 0x04, 0);

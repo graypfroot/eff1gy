@@ -87,7 +87,7 @@ const GAMES_7: Option[] = [
 ];
 const LANGUAGES: Option[] = [[1, "JPN"], [2, "ENG"], [3, "FRE"], [4, "ITA"], [5, "GER"], [7, "SPA"], [8, "KOR"]];
 
-const FEATURES: Feature[] = ["item", "friendship", "pokerus", "pid", "ec", "sid", "trainerGender", "met", "metDate",
+const FEATURES: Feature[] = ["ribbons", "item", "friendship", "pokerus", "pid", "ec", "sid", "trainerGender", "met", "metDate",
   "eggMet", "relearn", "egg", "fateful", "nicknamed", "otGender", "language", "origin", "ball"];
 
 interface Snapshot {

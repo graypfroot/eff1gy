@@ -35,7 +35,7 @@ const CONFIG: SCConfig = {
   maxMoney: 9_999_999,
   maxBall: 26,
   maxGame: 45,
-  features: ["item", "friendship", "pokerus", "pid", "ec", "sid", "trainerGender", "met", "metDate", "eggMet",
+  features: ["ribbons", "item", "friendship", "pokerus", "pid", "ec", "sid", "trainerGender", "met", "metDate", "eggMet",
     "relearn", "egg", "fateful", "nicknamed", "statNature", "otGender", "language", "origin", "ball", "markings"],
   metLocation: 12,
 };

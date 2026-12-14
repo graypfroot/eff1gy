@@ -2,6 +2,7 @@ import raw from "../../data/bdsp.json";
 import { u16le, u32le, w16le, w32le } from "../bytes";
 import { levelForExp, loadData, type RawData } from "../data";
 import { newMon, type Mon } from "../model";
+import { readModern, writeModern } from "../ribbons";
 import {
   applyNature, decryptMon, encryptMon, HT_BIT, HT_KEYS, readDate, readStr, sum16, writeDate, writeStr, type Info,
 } from "../lgpe/shared";
@@ -58,6 +59,7 @@ export function decode8b(bytes: Uint8Array, party: boolean): Mon | null {
   m.fateful = (d[0x22] & 1) === 1;
   m.genderId = (d[0x22] >> 2) & 3;
   m.form = d[0x24];
+  m.ribbons = readModern(d, 0x34, 0x40, 111, 0x3c);
   for (let i = 0; i < 6; i++) {
     m.evs[i] = d[0x26 + i];
     m.x[CONTEST_KEYS[i]] = d[0x2c + i];
@@ -128,6 +130,7 @@ function writeBattleStats(d: Uint8Array, m: Mon) {
 export function encode8b(m: Mon): Uint8Array {
   const fresh = !m.raw;
   const d = m.raw ? decrypt8b(m.raw) : new Uint8Array(SIZE);
+  writeModern(d, 0x34, 0x40, 111, 0x3c, m.ribbons);
 
   w32le(d, 0, m.ec);
   w16le(d, 4, 0);

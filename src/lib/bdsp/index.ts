@@ -76,7 +76,7 @@ export class SaveBDSP extends SwitchSave {
   readonly data = D;
   readonly boxNameLen = 16;
   readonly maxMoney = 999_999;
-  readonly features: ReadonlySet<Feature> = new Set<Feature>(["item", "friendship", "pokerus", "pid", "ec", "sid",
+  readonly features: ReadonlySet<Feature> = new Set<Feature>(["ribbons", "item", "friendship", "pokerus", "pid", "ec", "sid",
     "trainerGender", "met", "metDate", "eggMet", "relearn", "egg", "fateful", "nicknamed", "statNature", "otGender",
     "language", "origin", "ball", "markings"]);
   override readonly monExt = "pb8";

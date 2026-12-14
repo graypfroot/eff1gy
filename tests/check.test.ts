@@ -272,3 +272,43 @@ describe("ribbons", () => {
     }
   });
 });
+
+describe("ribbons on 3DS and Switch games", () => {
+  const sev = (s: SaveFile, m: Mon) => check(s, m, null).filter((i) => i.severe).map((i) => i.text);
+
+  it("knows Kalos and Alola ribbons and where marks come from", async () => {
+    const s = await open("usum");
+    const m = make(s, 25, [84], 50);
+    m.originGame = 30;
+    m.ribbons = ["Kalos Champion", "Alola Champion"];
+    expect(sev(s, m)).toEqual(["Kalos Champion Ribbon can't be earned in any game this Pokémon has been in"]);
+    m.originGame = 24;
+    expect(sev(s, m)).toEqual([]);
+
+    const sw = await open("swsh");
+    const n = make(sw, 25, [84], 50);
+    n.originGame = 30;
+    n.ribbons = ["Rare Mark"];
+    expect(sev(sw, n)).toContain("Rare Mark only goes to Pokémon caught in Sword, Shield, Scarlet or Violet");
+    n.originGame = 44;
+    expect(sev(sw, n)).toEqual([]);
+  });
+
+  it("keeps ribbons and marks through a save", async () => {
+    for (const [kind, ribbons] of [
+      ["oras", ["Kalos Champion", "Contest Star", "Hoenn Champion (ORAS)", "Effort"]],
+      ["usum", ["Alola Champion", "Battle Tree Great", "Best Friends"]],
+      ["swsh", ["Galar Champion", "Rare Mark", "Slump Mark", "Effort"]],
+      ["sv", ["Paldea Champion", "Mightiest Mark", "Lunchtime Mark"]],
+      ["bdsp", ["Sinnoh Champion", "Twinkling Star", "Contest Star"]],
+      ["za", ["Effort", "Best Friends"]],
+    ] as const) {
+      const s = await open(kind);
+      const m = make(s, 25, [84], 50);
+      m.ribbons = [...ribbons];
+      s.set({ box: 0, index: 0 }, m);
+      const again = await openSave(s.export(), "x.sav");
+      expect([...again.get({ box: 0, index: 0 })!.ribbons].sort(), kind).toEqual([...ribbons].sort());
+    }
+  });
+});
