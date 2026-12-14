@@ -53,7 +53,7 @@ const keepOf = (keep) => (Number.isInteger(keep) && keep > 0 ? Math.min(keep, 50
 async function keepCopy(prefix, data, keep, skipIfSame = false) {
   const dir = backupDir();
   await fs.mkdir(dir, { recursive: true });
-  const mine = (await fs.readdir(dir)).filter((f) => f.startsWith(prefix) && f.endsWith(".bak")).sort();
+  const mine = (await fs.readdir(dir)).filter((f) => f.startsWith(prefix) && /^\d{4}-\d\d-\d\dT[\d-]+\.bak$/.test(f.slice(prefix.length))).sort();
   if (skipIfSame && mine.length && (await fs.readFile(path.join(dir, mine[mine.length - 1]))).equals(data)) return false;
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 23);
   const taken = mine.filter((f) => f.startsWith(`${prefix}${stamp}-`)).map((f) => Number(f.slice(prefix.length + stamp.length + 1, -4)));
@@ -111,12 +111,27 @@ async function watch(file) {
   return true;
 }
 
-async function writeSave(file, data, keepBackup) {
+const writing = new Map();
+
+function writeSave(file, data, keepBackup) {
+  const key = path.resolve(file);
+  const run = (writing.get(key) ?? Promise.resolve()).catch(() => {}).then(() => writeNow(file, data, keepBackup));
+  writing.set(key, run);
+  run.catch(() => {}).finally(() => writing.get(key) === run && writing.delete(key));
+  return run;
+}
+
+async function writeNow(file, data, keepBackup) {
   if (watching?.file === file) watching.last = Buffer.from(data);
   if (keepBackup) await backup(file, keepOf(keepBackup));
-  const tmp = `${file}.eff1gy-tmp`;
-  await fs.writeFile(tmp, data);
-  await fs.rename(tmp, file);
+  const tmp = `${file}.${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.eff1gy-tmp`;
+  try {
+    await fs.writeFile(tmp, data);
+    await fs.rename(tmp, file);
+  } catch (e) {
+    await fs.rm(tmp, { force: true }).catch(() => {});
+    throw e;
+  }
 }
 
 function send(channel, payload) {
