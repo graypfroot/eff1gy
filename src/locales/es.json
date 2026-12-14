@@ -535,6 +535,7 @@
   "{name}'s hidden ability wasn't out yet in Gen {gen}": "La habilidad oculta de {name} aún no existía en la Gen {gen}",
   "{n} Pokémon can't be fixed automatically": "Pokémon que no se pueden arreglar automáticamente: {n}",
   "{n} Pokémon still couldn't be read, they're left as they were": "Pokémon que siguen ilegibles: {n}, se dejaron como estaban",
+  "{n} can never be shiny, so they're left out": "{n} nunca pueden ser variocolor, así que se omitieron",
   "{n} couldn't be made legal": "No se pudieron hacer legales: {n}",
   "{n} days left": "Quedan {n} días",
   "{n} events": "Eventos: {n}",

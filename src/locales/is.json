@@ -535,6 +535,7 @@
   "{name}'s hidden ability wasn't out yet in Gen {gen}": "Falinn hæfileiki tegundarinnar {name} var ekki enn kominn út í Gen {gen}",
   "{n} Pokémon can't be fixed automatically": "Ekki er hægt að laga {n} Pokémon sjálfkrafa",
   "{n} Pokémon still couldn't be read, they're left as they were": "Enn er ekki hægt að lesa {n} Pokémon, þeir voru látnir vera",
+  "{n} can never be shiny, so they're left out": "{n} geta aldrei verið shiny, svo þeim er sleppt",
   "{n} couldn't be made legal": "Ekki tókst að lögleiða {n}",
   "{n} days left": "{n} dagar eftir",
   "{n} events": "{n} viðburðir",

@@ -18,7 +18,7 @@ export function applyBatch(save: SaveFile, mons: Mon[], ops: BatchOps): number {
   const rows = save.has("gbStats") ? [1, 2, 3, 4] : [0, 1, 2, 3, 4, 5];
   for (const m of mons) {
     if (m.bad || m.isEgg) continue;
-    const before = JSON.stringify([m.ivs, m.evs, m.level, m.friendship, m.pid, m.pp, m.ppUps, m.item, m.otName, m.tid, m.sid, save.isShiny(m), m.pokerus]);
+    const before = JSON.stringify([m.ivs, m.evs, m.level, m.friendship, m.pid, m.pp, m.ppUps, m.item, m.otName, m.tid, m.sid, save.isShiny(m), m.pokerus, m.otGender]);
     if (ops.maxIvs) rows.forEach((i) => (m.ivs[i] = save.maxIv));
     if (ops.clearEvs) m.evs = [0, 0, 0, 0, 0, 0];
     save.fixup(m);
@@ -37,7 +37,7 @@ export function applyBatch(save: SaveFile, mons: Mon[], ops: BatchOps): number {
       if (ops.shiny === undefined && save.gen >= 3 && save.isShiny(m) !== was) save.setShiny(m, was);
     }
     save.fixup(m);
-    const after = JSON.stringify([m.ivs, m.evs, m.level, m.friendship, m.pid, m.pp, m.ppUps, m.item, m.otName, m.tid, m.sid, save.isShiny(m), m.pokerus]);
+    const after = JSON.stringify([m.ivs, m.evs, m.level, m.friendship, m.pid, m.pp, m.ppUps, m.item, m.otName, m.tid, m.sid, save.isShiny(m), m.pokerus, m.otGender]);
     if (after !== before) {
       m.dirty = true;
       count++;

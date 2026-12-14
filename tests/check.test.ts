@@ -94,6 +94,11 @@ describe("batch edit", () => {
     }
     expect(s.party[0].level).toBe(5);
     expect(applyBatch(s, box, { level: 100 })).toBe(0);
+    if (s.has("otGender")) {
+      for (const m of box) Object.assign(m, { otName: s.trainer.name, tid: s.trainer.tid, sid: s.trainer.sid, otGender: s.trainer.gender ^ 1, dirty: false });
+      expect(applyBatch(s, box, { claim: true })).toBe(5);
+      expect(box.every((m) => m.otGender === s.trainer.gender && m.dirty)).toBe(true);
+    }
     const again = await openSave(s.export(), "x.sav");
     expect(again.checksOk).toBe(true);
     for (const m of again.boxes[0].slots.slice(0, 5)) {

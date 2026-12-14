@@ -535,6 +535,7 @@
   "{name}'s hidden ability wasn't out yet in Gen {gen}": "{name} 的隐藏特性在 Gen {gen} 时还没有解禁",
   "{n} Pokémon can't be fixed automatically": "{n} 只宝可梦无法自动修正",
   "{n} Pokémon still couldn't be read, they're left as they were": "仍有 {n} 只宝可梦无法读取，已保持原样",
+  "{n} can never be shiny, so they're left out": "{n} 只无法成为异色，已略过",
   "{n} couldn't be made legal": "有 {n} 只无法修正为合法",
   "{n} days left": "剩余 {n} 天",
   "{n} events": "{n} 个配信",

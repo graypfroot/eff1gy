@@ -19,6 +19,15 @@ describe("living dex", () => {
     expect(illegal).toBeLessThan(mons.length);
   }, 120000);
 
+  it("keeps a shiny dex shiny and counts the ones that can't be", async () => {
+    const s = await open("e");
+    const learn = await loadLearnsets(s);
+    const { mons, plain } = livingDex(s, () => s.blank(), learn, { ...base, shiny: true, missingOnly: false });
+    expect(mons.length).toBeGreaterThan(300);
+    expect(mons.filter((m) => !s.isShiny(m)).map((m) => m.species)).toEqual([]);
+    expect(plain).toBeGreaterThan(0);
+  }, 120000);
+
   it("adds forms and skips what you already have", async () => {
     const s = await open("sv");
     const learn = await loadLearnsets(s);

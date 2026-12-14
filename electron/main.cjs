@@ -6,6 +6,7 @@ const { findSaves } = require("./emulators.cjs");
 const link = require("./link.cjs");
 const { createGrants } = require("./grants.cjs");
 const { watchFile, unwatchFile } = require("node:fs");
+const { createHash } = require("node:crypto");
 
 const DEV = process.argv.includes("--dev");
 const DEV_URL = "http://localhost:5188";
@@ -49,21 +50,31 @@ async function readSave(file) {
 
 const keepOf = (keep) => (Number.isInteger(keep) && keep > 0 ? Math.min(keep, 500) : KEEP_BACKUPS);
 
+async function keepCopy(prefix, data, keep, skipIfSame = false) {
+  const dir = backupDir();
+  await fs.mkdir(dir, { recursive: true });
+  const mine = (await fs.readdir(dir)).filter((f) => f.startsWith(prefix) && f.endsWith(".bak")).sort();
+  if (skipIfSame && mine.length && (await fs.readFile(path.join(dir, mine[mine.length - 1]))).equals(data)) return false;
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 23);
+  const taken = mine.filter((f) => f.startsWith(`${prefix}${stamp}-`)).map((f) => Number(f.slice(prefix.length + stamp.length + 1, -4)));
+  const n = taken.length ? Math.max(...taken) + 1 : 0;
+  const out = `${prefix}${stamp}-${String(n).padStart(2, "0")}.bak`;
+  await fs.writeFile(path.join(dir, out), data);
+  mine.push(out);
+  for (const old of mine.slice(0, Math.max(0, mine.length - keep))) await fs.rm(path.join(dir, old));
+  return true;
+}
+
+// every 3ds and switch save is called main, so the folder it lives in goes into the name
+const backupPrefix = (file) => {
+  const where = path.resolve(file);
+  const id = createHash("sha1").update(process.platform === "win32" ? where.toLowerCase() : where).digest("hex").slice(0, 8);
+  return `${path.basename(file)}.${id}.`;
+};
+
 async function backup(file, keep = KEEP_BACKUPS) {
   try {
-    const dir = backupDir();
-    await fs.mkdir(dir, { recursive: true });
-    const name = path.basename(file);
-    const mine = (await fs.readdir(dir)).filter((f) => f.startsWith(`${name}.`) && f.endsWith(".bak")).sort();
-    const current = await fs.readFile(file);
-    const newest = mine.length ? await fs.readFile(path.join(dir, mine[mine.length - 1])) : null;
-    if (newest && newest.equals(current)) return false;
-    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-    const out = `${name}.${stamp}.bak`;
-    await fs.writeFile(path.join(dir, out), current);
-    mine.push(out);
-    for (const old of mine.slice(0, Math.max(0, mine.length - keepOf(keep)))) await fs.rm(path.join(dir, old));
-    return true;
+    return await keepCopy(backupPrefix(file), await fs.readFile(file), keepOf(keep), true);
   } catch (e) {
     if (e.code !== "ENOENT") throw e;
     return false;
@@ -296,14 +307,8 @@ ipcMain.handle("link:get", async (_e, host, port, id, media, code) =>
 ipcMain.handle("link:put", (_e, host, port, id, media, data, code) =>
   link.put(String(host), Number(port), String(id), Number(media), Buffer.from(data), String(code ?? "")));
 ipcMain.handle("link:keep", async (_e, name, data) => {
-  const dir = backupDir();
-  await fs.mkdir(dir, { recursive: true });
   const safe = String(name).replace(/[^A-Za-z0-9 _-]/g, "").trim().slice(0, 40) || "console";
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  await fs.writeFile(path.join(dir, `${safe}.${stamp}.bak`), Buffer.from(data));
-  const mine = (await fs.readdir(dir)).filter((f) => f.startsWith(`${safe}.`) && f.endsWith(".bak")).sort();
-  for (const old of mine.slice(0, Math.max(0, mine.length - KEEP_BACKUPS))) await fs.rm(path.join(dir, old));
-  return true;
+  return keepCopy(`${safe}.link.`, Buffer.from(data), KEEP_BACKUPS);
 });
 ipcMain.handle("app:info", () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }));
 let stamp = null;

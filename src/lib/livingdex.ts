@@ -17,6 +17,9 @@ export function livingDex(save: SaveFile, make: () => Mon, learn: Learnsets | nu
   const owned = new Set([...save.all()].filter(([m]) => !m.bad && !m.isEgg).map(([m]) => tag(m)));
   const mons: Mon[] = [];
   let illegal = 0;
+  let plain = 0;
+  const shinyOk = (m: Mon) => !opts.shiny || save.gen < 2 || save.isShiny(m);
+  const done = (r: { m: Mon; ok: boolean } | null) => !!r && r.ok && shinyOk(r.m);
 
   const build = (species: number, form: number, level: number) => {
     const m = make();
@@ -34,10 +37,13 @@ export function livingDex(save: SaveFile, make: () => Mon, learn: Learnsets | nu
   };
 
   const events = gifts(save);
+  let plainEvent = false;
   const fromEvent = (species: number, form: number) => {
     for (const g of events.filter((e) => e.sp === species)) {
       const r = buildGift(save, g, make, learn);
-      if (r?.ok && r.mon.form === form) return { m: r.mon, ok: true };
+      if (!r?.ok || r.mon.form !== form) continue;
+      if (shinyOk(r.mon)) return { m: r.mon, ok: true };
+      plainEvent = true;
     }
     return null;
   };
@@ -50,12 +56,22 @@ export function livingDex(save: SaveFile, make: () => Mon, learn: Learnsets | nu
     for (const form of forms.length ? forms : [probe.form]) {
       if (opts.missingOnly && owned.has(`${species}:${opts.forms ? form : 0}`)) continue;
       let r = build(species, form, opts.level);
-      for (let tries = 0; r && !r.ok && tries < 8; tries++) r = build(species, form, tries < 4 ? opts.level : 100) ?? r;
-      if (r && !r.ok) r = fromEvent(species, form) ?? r;
+      let legal = !!r?.ok;
+      for (let tries = 0; r && !done(r) && tries < 8; tries++) {
+        r = build(species, form, tries < 4 ? opts.level : 100) ?? r;
+        legal ||= r.ok;
+      }
+      plainEvent = false;
+      if (r && !done(r)) r = fromEvent(species, form) ?? r;
+      legal ||= plainEvent;
       if (!r) continue;
-      if (r.ok || opts.keepIllegal) mons.push(r.m);
-      if (!r.ok) illegal++;
+      if (done(r)) mons.push(r.m);
+      else if (legal || r.ok) plain++;
+      else {
+        if (opts.keepIllegal) mons.push(r.m);
+        illegal++;
+      }
     }
   }
-  return { mons, illegal };
+  return { mons, illegal, plain };
 }

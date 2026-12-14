@@ -535,6 +535,7 @@
   "{name}'s hidden ability wasn't out yet in Gen {gen}": "Gen {gen}에는 {name}의 숨겨진 특성이 아직 나오지 않았어요",
   "{n} Pokémon can't be fixed automatically": "포켓몬 {n}마리는 자동으로 고칠 수 없어요",
   "{n} Pokémon still couldn't be read, they're left as they were": "포켓몬 {n}마리는 여전히 읽을 수 없어서 그대로 두었어요",
+  "{n} can never be shiny, so they're left out": "{n}마리는 색이 다른 모습이 될 수 없어서 제외했어요",
   "{n} couldn't be made legal": "{n}마리는 합법으로 만들지 못했어요",
   "{n} days left": "{n}일 남음",
   "{n} events": "이벤트 {n}개",

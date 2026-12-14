@@ -545,7 +545,7 @@ export function App() {
   const fillDex = useCallback((opts: DexOptions) => {
     if (!save) return;
     const s = getSettings();
-    const { mons, illegal } = livingDex(save, () => fresh()!, learn, opts, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer });
+    const { mons, illegal, plain } = livingDex(save, () => fresh()!, learn, opts, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer });
     const order = [box, ...save.boxes.map((_, i) => i).filter((i) => i !== box)].flatMap((b) => save.boxes[b].slots.map((_, index) => ({ box: b, index })));
     const free = order.filter((l) => !save.get(l));
     const placed = Math.min(free.length, mons.length);
@@ -558,6 +558,7 @@ export function App() {
     }
     const notes = [t("Added {n} Pokémon", { n: placed })];
     if (illegal && !opts.keepIllegal) notes.push(t("{n} couldn't be made legal", { n: illegal }));
+    if (plain) notes.push(t("{n} can never be shiny, so they're left out", { n: plain }));
     if (placed < mons.length) notes.push(t("No room left in the boxes"));
     toast(notes.join(" · "), placed < mons.length);
   }, [save, box, fresh, learn, changed, toast]);
