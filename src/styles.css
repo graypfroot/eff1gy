@@ -298,6 +298,9 @@ button.check { border: 0; background: none; padding: 0; }
 .disclaimer svg { flex: none; color: var(--bad); }
 .disclaimer b { display: block; margin-bottom: 3px; color: #ff8a8e; font-size: 15.5px; font-weight: 800; }
 .disclaimer p { margin: 0; color: var(--text); font-size: 14px; font-weight: 600; line-height: 1.45; }
+.disclaimer.free { border-color: rgba(242, 190, 60, 0.6); background: rgba(242, 190, 60, 0.12); }
+.disclaimer.free svg { color: #f2be3c; }
+.disclaimer.free b { color: #ffd36b; }
 .error-line { color: var(--bad); }
 
 .sprite { display: grid; place-items: center; flex: none; }

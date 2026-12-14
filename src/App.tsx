@@ -18,6 +18,8 @@ import { Seg } from "./components/controls";
 export const DISCLAIMER =
   "Eff1gy does not approve of cheating in competitive games. Do not use genned pokemon in competitive play.";
 
+export const FREE = "If someone sold you Eff1gy, you got scammed. The only real download is github.com/graypfroot/eff1gy.";
+
 type View = "Boxes" | "Trainer" | "Bag";
 
 interface Doc {
@@ -472,6 +474,13 @@ export function App() {
               <p>{DISCLAIMER}</p>
             </div>
           </div>
+          <div className="disclaimer free" role="note">
+            <Icon name="check" size={24} />
+            <div>
+              <b>Free and ad-free for life</b>
+              <p>{FREE}</p>
+            </div>
+          </div>
           <details className="games">
             <summary><Icon name="chevronDown" size={14} />Supported games</summary>
             <dl className="platforms">
@@ -630,6 +639,7 @@ export function App() {
             <h2>Eff<i>1</i>gy</h2>
             {version && <p>Version {version}</p>}
             <p>{DISCLAIMER}</p>
+            <p>Free and ad-free for life. {FREE}</p>
             <p className="fine">Not affiliated with Nintendo, Game Freak or The Pokémon Company. Pokémon and its sprites belong to their owners.</p>
             <p className="credit">
               made by <a href="https://github.com/graypfroot" target="_blank" rel="noreferrer">graypfroot</a> with
