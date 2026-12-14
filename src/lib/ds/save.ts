@@ -1,5 +1,6 @@
 import { rand32, u16le, w16le } from "../bytes";
 import { rollMethod1 } from "../rng";
+import { placeEncounter } from "../encounters";
 import { expForLevel, type GenData } from "../data";
 import { newMon, SaveFile, type Feature, type FieldSpec, type Gender, type Mon, type Option, type Pocket } from "../model";
 import {
@@ -189,6 +190,7 @@ export abstract class SaveDS extends SaveFile {
     m.metDate = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
     for (const key of X_KEYS[this.fmt.gen]) m.x[key] = 0;
     this.setMove(m, 0, 33);
+    placeEncounter(this, m);
     return m;
   }
 

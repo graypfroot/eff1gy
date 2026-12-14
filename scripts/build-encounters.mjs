@@ -15,12 +15,12 @@ const PATHS = [
   "/src/data/region_map/region_map_sections.json", "/src/tv.c", "/data/scripts/*.inc",
 ];
 
-function repo(name) {
+function repo(name, paths = PATHS) {
   const dir = join(work, name);
   if (!existsSync(dir)) {
     execFileSync("git", ["clone", "-q", "--depth", "1", "--filter=blob:none", "--sparse", `https://github.com/pret/${name}.git`, dir]);
   }
-  execFileSync("git", ["-C", dir, "sparse-checkout", "set", "--no-cone", ...PATHS]);
+  execFileSync("git", ["-C", dir, "sparse-checkout", "set", "--no-cone", ...paths]);
   return dir;
 }
 
@@ -29,7 +29,7 @@ function species(constant) {
   const id = constant.replace(/^SPECIES_/, "").toLowerCase().replace(/_/g, "");
   const s = Dex.species.get(id);
   if (!s?.exists || s.num < 1) {
-    missing.add(constant);
+    if (constant !== "SPECIES_NONE") missing.add(constant);
     return 0;
   }
   return s.num;
@@ -181,6 +181,66 @@ for (const g of [1, 2, 3]) {
 for (const sp of [380, 381]) add(3, sec("MAPSEC_SOUTHERN_ISLAND"), sp, 50, 50);
 for (const g of [1, 2]) for (const sp of [382, 383]) add(g, sec("MAPSEC_CAVE_OF_ORIGIN"), sp, 45, 45);
 for (const g of [4, 5]) for (const sp of [243, 244, 245]) add(g, "*", sp, 50, 50);
+
+const platinum = repo("pokeplatinum", [
+  "/res/field/maps/*/encounters.json", "/res/field/maps/*/header.json", "/res/field/maps/*/scripts.s",
+  "/res/field/maps/encounters_*.json", "/res/text/location_names.json", "/src/overlay005/honey_tree.c",
+]);
+{
+  const PT = 12;
+  const names = JSON.parse(readFileSync(join(platinum, "res/text/location_names.json"), "utf8")).messages.map((m) => m.id);
+  const root = join(platinum, "res/field/maps");
+  const read = (f) => JSON.parse(readFileSync(f, "utf8"));
+  const lookout = read(join(root, "encounters_great_marsh_lookout.json"));
+  const marsh = Object.values(lookout).flat().filter((x) => typeof x === "string");
+  const locOf = new Map();
+  for (const dir of readdirSync(root)) {
+    const header = join(root, dir, "header.json");
+    if (!existsSync(header)) continue;
+    const at = names.indexOf(read(header).locationName);
+    if (at < 0) continue;
+    locOf.set(dir, at);
+    const encFile = join(root, dir, "encounters.json");
+    if (existsSync(encFile)) {
+      const e = read(encFile);
+      const land = e.land_encounters ?? [];
+      const swap = { 0: e.swarms?.[0], 1: e.swarms?.[1], 4: e.radar?.[0], 5: e.radar?.[1], 10: e.radar?.[2], 11: e.radar?.[3] };
+      land.forEach((slot, i) => {
+        const extra = [swap[i]];
+        if (i === 2 || i === 3) extra.push(e.day?.[i - 2], e.night?.[i - 2]);
+        if (i === 6 || i === 7) extra.push(...(e.daily_encounters ?? []), ...(dir.startsWith("great_marsh") ? marsh : []));
+        if (i === 8 || i === 9) for (const g of ["ruby", "sapphire", "emerald", "firered", "leafgreen"]) extra.push(e[g]?.[i - 8]);
+        for (const c of [slot.species, ...extra]) if (c) add(PT, at, species(c), slot.level, slot.level);
+      });
+      for (const k of ["surf_encounters", "old_rod_encounters", "good_rod_encounters", "super_rod_encounters"]) {
+        for (const slot of e[k] ?? []) if (slot.species !== "SPECIES_NONE") add(PT, at, species(slot.species), slot.level_min, slot.level_max);
+      }
+    }
+    const script = join(root, dir, "scripts.s");
+    if (!existsSync(script)) continue;
+    for (const line of readFileSync(script, "utf8").split(/\r?\n/)) {
+      const cmd = line.trim().match(/^(Start\w*(?:Battle|Encounter)|GivePokemon)\s+(\w+),\s*(\d+)/);
+      if (!cmd || /Trainer|Tag|Link|Server|Client|First/.test(cmd[1])) continue;
+      const level = Number(cmd[3]);
+      const who = cmd[2] === "VAR_REVIVED_POKEMON_SPECIES" ? [138, 140, 142, 345, 347, 408, 410]
+        : dir === "route_201" && cmd[2].startsWith("VAR_") ? [387, 390, 393]
+        : cmd[2].startsWith("SPECIES_") ? [species(cmd[2])] : [];
+      for (const sp of who) add(PT, at, sp, level, level);
+    }
+  }
+  const honey = readFileSync(join(platinum, "src/overlay005/honey_tree.c"), "utf8");
+  const trees = [...(honey.match(/sHoneyTreeMapHeaderIDs[^{]*\{([^}]*)\}/)?.[1] ?? "").matchAll(/MAP_HEADER_(\w+)/g)].map((x) => x[1].toLowerCase());
+  const honeyMons = Object.values(read(join(root, "encounters_honey_tree.json"))).flat();
+  for (const t of trees) {
+    const at = locOf.get(t) ?? locOf.get(t.replace(/_(north|south|east|west|outside)$/, ""));
+    if (at === undefined) { console.log("no honey tree map", t); continue; }
+    for (const c of honeyMons) add(PT, at, species(c), 5, 15);
+  }
+  const coronet = [...locOf].find(([d]) => d === "mt_coronet_b1f")?.[1];
+  if (coronet !== undefined) add(PT, coronet, 349, 10, 20);
+  for (const sp of [481, 488]) add(PT, "*", sp, 50, 50);
+  for (const sp of [144, 145, 146]) add(PT, "*", sp, 60, 60);
+}
 
 const prevo = {};
 for (const s of Dex.species.all()) {

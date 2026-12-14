@@ -2,9 +2,15 @@ import raw from "../data/encounters.json";
 import type { Mon, SaveFile } from "./model";
 
 type Slot = [number, number, number];
-const DATA = raw as unknown as { prevo: Record<string, number>; games: Record<string, Record<string, Slot[]>> };
+type Table = Record<string, Slot[]>;
+const DATA = raw as unknown as { prevo: Record<string, number>; games: Record<string, Table> };
 
-const SPECIAL_MET = 253;
+const GEN3 = [1, 2, 3, 4, 5];
+const PAL_PARK = 55;
+const ORDER: Record<number, number[]> = {
+  1: [1, 2, 3, 4, 5], 2: [2, 1, 3, 4, 5], 3: [3, 2, 1, 4, 5], 4: [4, 5, 3, 2, 1], 5: [5, 4, 3, 2, 1],
+  12: [12],
+};
 
 function family(species: number) {
   const out = [species];
@@ -13,13 +19,15 @@ function family(species: number) {
 }
 
 function checked(save: SaveFile, m: Mon) {
-  if (m.isEgg || m.bad || m.fateful || save.gen !== 3) return null;
+  if (m.isEgg || m.bad || m.fateful) return null;
   const table = DATA.games[m.originGame];
-  if (!table || m.metLevel === 0 || m.metLocation >= SPECIAL_MET) return null;
-  return table;
+  if (!table) return null;
+  if (save.gen === 3 && GEN3.includes(m.originGame)) return m.metLevel > 0 && m.metLocation < 253 ? table : null;
+  if (save.gen === 4 && !GEN3.includes(m.originGame)) return m.eggLocation === 0 && m.metLocation < 2000 ? table : null;
+  return null;
 }
 
-function slots(table: Record<string, Slot[]>, at: number, m: Mon) {
+function slots(table: Table, at: number | string, m: Mon) {
   const fam = family(m.species);
   return [...(table[at] ?? []), ...(table["*"] ?? [])].filter(([sp]) => fam.includes(sp));
 }
@@ -43,25 +51,39 @@ export function encounterIssue(save: SaveFile, m: Mon): EncounterIssue | null {
   return { text: `Met at level ${m.metLevel}, but ${place} only has it at level ${lo === hi ? lo : `${lo}-${hi}`}`, severe: true };
 }
 
-const ORDER: Record<number, number[]> = { 1: [1, 2, 3, 4, 5], 2: [2, 1, 3, 4, 5], 3: [3, 2, 1, 4, 5], 4: [4, 5, 3, 2, 1], 5: [5, 4, 3, 2, 1] };
+function options(table: Table, m: Mon, prefer: number | null) {
+  const out: Slot[] = [];
+  if (prefer !== null) for (const [, lo, hi] of slots(table, prefer, m)) if (lo <= m.level) out.push([prefer, lo, hi]);
+  if (out.length) return out;
+  for (const at of Object.keys(table)) {
+    if (at === "*") continue;
+    for (const [, lo, hi] of slots({ [at]: table[at] }, at, m)) if (lo <= m.level) out.push([Number(at), lo, hi]);
+  }
+  return out;
+}
 
 export function placeEncounter(save: SaveFile, m: Mon) {
-  if (save.gen !== 3 || !ORDER[m.originGame]) return;
-  for (const game of ORDER[m.originGame]) {
+  const games = ORDER[m.originGame];
+  if (!games || (save.gen === 3) !== GEN3.includes(m.originGame) || save.gen > 4) return;
+  for (const game of games) {
     const table = DATA.games[game];
-    const options: Slot[] = [];
-    const here = game === m.originGame ? slots(table, m.metLocation, m) : [];
-    for (const [, lo, hi] of here) if (lo <= m.level) options.push([m.metLocation, lo, hi]);
-    for (const [at, list] of Object.entries(table)) {
-      if (at === "*" || options.length) continue;
-      for (const [, lo, hi] of slots({ [at]: list }, Number(at), m)) if (lo <= m.level) options.push([Number(at), lo, hi]);
-    }
-    if (!options.length) continue;
+    if (!table) continue;
+    const found = options(table, m, game === m.originGame ? m.metLocation : null);
+    if (!found.length) continue;
     const off = ([, a, b]: Slot) => (m.metLevel < a ? a - m.metLevel : m.metLevel > b ? m.metLevel - b : 0);
-    const [at, lo, hi] = options.reduce((best, o) => (off(o) < off(best) ? o : best));
+    const [at, lo, hi] = found.reduce((best, o) => (off(o) < off(best) ? o : best));
     m.originGame = game;
     m.metLocation = at;
     m.metLevel = Math.max(lo, Math.min(hi, m.metLevel, m.level));
+    return;
+  }
+  if (save.gen !== 4) return;
+  for (const game of ORDER[3]) {
+    if (!options(DATA.games[game], m, null).length) continue;
+    m.originGame = game;
+    m.metLocation = PAL_PARK;
+    m.metLevel = m.level;
+    m.eggLocation = 0;
     return;
   }
 }
