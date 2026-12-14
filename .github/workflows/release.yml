@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  MINOR_START: 41
+  MINOR_START: 42
 
 jobs:
   build:
@@ -40,7 +40,7 @@ jobs:
       - run: npm ci
       - if: runner.os == 'Linux'
         run: npm test
-      - run: npm version "$VERSION" --no-git-tag-version
+      - run: npm version "$VERSION" --no-git-tag-version --allow-same-version
       - run: npm run build
       - run: node scripts/sign-build.mjs
         env:
