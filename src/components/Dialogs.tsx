@@ -165,16 +165,23 @@ export interface LegalFix {
   still: string[];
 }
 
+export interface Stuck {
+  loc: Loc;
+  mon: Mon;
+  issues: string[];
+}
+
 interface LegalProps {
   save: SaveFile;
   fixes: LegalFix[];
+  stuck: Stuck[];
   left: number;
   onRevert: (fix: LegalFix, undo: boolean) => void;
   onJump: (loc: Loc) => void;
   onClose: () => void;
 }
 
-export function LegalizeDialog({ save, fixes, left, onRevert, onJump, onClose }: LegalProps) {
+export function LegalizeDialog({ save, fixes, stuck, left, onRevert, onJump, onClose }: LegalProps) {
   const [undone, setUndone] = useState<Set<LegalFix>>(new Set());
   const toggle = (fix: LegalFix) => {
     const undo = !undone.has(fix);
@@ -191,10 +198,17 @@ export function LegalizeDialog({ save, fixes, left, onRevert, onJump, onClose }:
 
   return (
     <Dialog title={t("Make Legal")} onClose={onClose} wide>
-      <div className="verdict-line ok">
-        <Icon name="check" size={16} />
-        {kept === fixes.length ? t("Fixed {n} Pokémon", { n: kept }) : t("Fixed {n} of {total} Pokémon", { n: kept, total: fixes.length })}
-      </div>
+      {fixes.length ? (
+        <div className="verdict-line ok">
+          <Icon name="check" size={16} />
+          {kept === fixes.length ? t("Fixed {n} Pokémon", { n: kept }) : t("Fixed {n} of {total} Pokémon", { n: kept, total: fixes.length })}
+        </div>
+      ) : (
+        <div className="verdict-line bad">
+          <Icon name="alert" size={16} />
+          {t("{n} Pokémon can't be fixed automatically", { n: left })}
+        </div>
+      )}
       <div className="report">
         {fixes.map((fix) => {
           const m = fix.after;
@@ -212,13 +226,28 @@ export function LegalizeDialog({ save, fixes, left, onRevert, onJump, onClose }:
                 {fix.fixed.map((t) => <span key={t}><Icon name="check" size={12} />{t}</span>)}
                 {fix.still.map((t) => <span key={t} className="still"><Icon name="alert" size={12} />{t}</span>)}
               </span>
-              <button className="btn sm" onClick={() => toggle(fix)}>{off ? "Redo" : "Undo"}</button>
+              <button className="btn sm" onClick={() => toggle(fix)}>{off ? t("Redo") : t("Undo")}</button>
             </div>
           );
         })}
+        {stuck.map(({ loc, mon: m, issues }) => (
+          <div key={`s${loc.box}-${loc.index}`} className="report-row fix-row">
+            <button className="jump" onClick={() => onJump(loc)}>
+              <Sprite species={m.species} form={formName(save, m)} shiny={save.isShiny(m)} egg={m.isEgg} />
+              <span className="who">
+                <b>{m.nickname || save.data.species[m.species]?.n}</b>
+                <small>{where(loc)}</small>
+              </span>
+            </button>
+            <span className="why">
+              {issues.map((t) => <span key={t} className="still"><Icon name="alert" size={12} />{t}</span>)}
+            </span>
+            <span />
+          </div>
+        ))}
       </div>
       <footer>
-        <span className="count">{left > 0 ? `${left} couldn't be fixed automatically` : ""}</span>
+        <span className="count">{left > 0 && fixes.length ? t("{n} Pokémon can't be fixed automatically", { n: left }) : ""}</span>
         {undone.size < fixes.length && (
           <button className="btn" onClick={() => fixes.filter((f) => !undone.has(f)).forEach(toggle)}>{t("Undo all")}</button>
         )}

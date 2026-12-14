@@ -14,7 +14,7 @@ import { GiftDialog } from "./components/Gifts";
 import { buildGift, eventPlace, type Gift } from "./lib/giftdb";
 import type { Recovered } from "./lib/recover";
 import { Dialog } from "./components/Dialogs";
-import { BatchDialog, CheckDialog, LegalizeDialog, LivingDexDialog, ShowdownDialog, UpdateDialog, type LegalFix } from "./components/Dialogs";
+import { BatchDialog, CheckDialog, LegalizeDialog, LivingDexDialog, ShowdownDialog, UpdateDialog, type LegalFix, type Stuck } from "./components/Dialogs";
 import { livingDex, type DexOptions } from "./lib/livingdex";
 import { applyShowdown, parseShowdown, toShowdown } from "./lib/showdown";
 import { NATURES } from "./lib/data";
@@ -117,7 +117,7 @@ export function App() {
   const backupOn = useRef(autoBackup);
   backupOn.current = autoBackup;
   const [dialog, setDialog] = useState<"batch" | "check" | "update" | "showdown" | "dex" | "gifts" | null>(null);
-  const [legal, setLegal] = useState<{ fixes: LegalFix[]; left: number } | null>(null);
+  const [legal, setLegal] = useState<{ fixes: LegalFix[]; stuck: Stuck[]; left: number } | null>(null);
   const [liveNote, setLiveNote] = useState<LiveNote | null>(null);
   const onDisk = useRef<Uint8Array | null>(null);
   const written = useRef<{ bytes: Uint8Array; before: Uint8Array | null } | null>(null);
@@ -238,7 +238,7 @@ export function App() {
     const fixes: LegalFix[] = [];
     for (const [m, loc] of mons) {
       const before = cloneMon(m);
-      const was = check(save, m, learn).map((i) => i.text);
+      const was = [...new Set(check(save, m, learn).map((i) => i.text))];
       const s = getSettings();
       if (!legalize(save, m, learn, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer })) continue;
       const now = check(save, m, learn);
@@ -247,12 +247,19 @@ export function App() {
         Object.assign(m, cloneMon(before));
         continue;
       }
-      fixes.push({ loc, before, after: cloneMon(m), fixed, still: now.filter((i) => i.severe).map((i) => i.text) });
+      fixes.push({ loc, before, after: cloneMon(m), fixed, still: [...new Set(now.filter((i) => i.severe).map((i) => i.text))] });
     }
-    const left = mons.filter(([m]) => m.bad || check(save, m, learn).some((i) => i.severe)).length;
-    if (!fixes.length) return toast(left ? t("{n} Pokémon can't be fixed automatically", { n: left }) : t("Nothing to fix"));
-    changed();
-    setLegal({ fixes, left });
+    const stuck: Stuck[] = [];
+    let left = 0;
+    for (const [m, loc] of mons) {
+      const issues = m.bad ? [t("Data is unreadable")] : [...new Set(check(save, m, learn).filter((i) => i.severe).map((i) => i.text))];
+      if (!issues.length) continue;
+      left++;
+      if (!fixes.some((f) => f.loc.box === loc.box && f.loc.index === loc.index)) stuck.push({ loc, mon: m, issues });
+    }
+    if (!fixes.length && !stuck.length) return toast(t("Nothing to fix"));
+    if (fixes.length) changed();
+    setLegal({ fixes, stuck, left });
   }, [save, learn, changed, toast]);
 
   const revertFix = useCallback((fix: LegalFix, undo: boolean) => {
@@ -1008,7 +1015,7 @@ export function App() {
           }} />
       )}
       {save && legal && (
-        <LegalizeDialog save={save} fixes={legal.fixes} left={legal.left} onRevert={revertFix} onClose={() => setLegal(null)}
+        <LegalizeDialog save={save} fixes={legal.fixes} stuck={legal.stuck} left={legal.left} onRevert={revertFix} onClose={() => setLegal(null)}
           onJump={(loc) => {
             setLegal(null);
             setView("Boxes");

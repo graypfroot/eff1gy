@@ -141,5 +141,12 @@ export function placeEncounter(save: SaveFile, m: Mon, ownGameOnly = false) {
 }
 
 export function fixEncounter(save: SaveFile, m: Mon) {
-  if (checked(save, m) && encounterIssue(save, m)) placeEncounter(save, m);
+  if (!checked(save, m) || !encounterIssue(save, m)) return;
+  placeEncounter(save, m);
+  const table = checked(save, m);
+  if (!table || !encounterIssue(save, m)) return;
+  const fits = Object.keys(table).flatMap((at) => slots(table, at, m)).filter(([sp]) => sp);
+  if (!fits.length || fits.some(([, lo]) => lo <= m.level)) return;
+  save.setLevel(m, Math.min(100, ...fits.map(([, lo]) => lo)));
+  placeEncounter(save, m);
 }

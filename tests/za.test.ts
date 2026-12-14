@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encounterIssue, placeEncounter } from "../src/lib/encounters";
+import { encounterIssue, fixEncounter, placeEncounter } from "../src/lib/encounters";
 import { PARTY } from "../src/lib/model";
 import { decryptPk, PA9 } from "../src/lib/scblock/pkm";
 import { isPLA } from "../src/lib/pla/detect";
@@ -120,6 +120,18 @@ describe("Legends: Z-A: specifics", () => {
     expect(encounterIssue(s, m)?.text).toMatch(/can't be found at Wild Zone 1/);
     placeEncounter(s, m);
     expect(m.metLocation).not.toBe(194);
+    expect(encounterIssue(s, m)).toBeNull();
+  });
+
+  it("raises a Pokémon to the lowest level it's found at when it's too low for anywhere", () => {
+    const s = open(blankZA());
+    const m = s.blank();
+    s.setSpecies(m, 716);
+    s.setLevel(m, 10);
+    Object.assign(m, { originGame: 52, metLocation: 209, metLevel: 10, eggLocation: 0, fateful: false });
+    expect(encounterIssue(s, m)?.text).toMatch(/only has it at level 75/);
+    fixEncounter(s, m);
+    expect([m.level, m.metLevel]).toEqual([75, 75]);
     expect(encounterIssue(s, m)).toBeNull();
   });
 
