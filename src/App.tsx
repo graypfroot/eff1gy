@@ -238,11 +238,16 @@ export function App() {
     const fixes: LegalFix[] = [];
     for (const [m, loc] of mons) {
       const before = cloneMon(m);
-      const was = check(save, m, learn).filter((i) => i.severe).map((i) => i.text);
+      const was = check(save, m, learn).map((i) => i.text);
       const s = getSettings();
       if (!legalize(save, m, learn, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer })) continue;
-      const now = new Set(check(save, m, learn).map((i) => i.text));
-      fixes.push({ loc, before, after: cloneMon(m), fixed: was.filter((t) => !now.has(t)) });
+      const now = check(save, m, learn);
+      const fixed = was.filter((t) => !now.some((i) => i.text === t));
+      if (!fixed.length) {
+        Object.assign(m, cloneMon(before));
+        continue;
+      }
+      fixes.push({ loc, before, after: cloneMon(m), fixed, still: now.filter((i) => i.severe).map((i) => i.text) });
     }
     const left = mons.filter(([m]) => m.bad || check(save, m, learn).some((i) => i.severe)).length;
     if (!fixes.length) return toast(left ? t("{n} Pokémon can't be fixed automatically", { n: left }) : t("Nothing to fix"));

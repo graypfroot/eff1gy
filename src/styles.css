@@ -808,3 +808,7 @@ textarea.field.showdown { width: 100%; min-height: 280px; height: auto; padding:
 .rescue li.fixed svg { color: var(--good); }
 .rescue li.info svg { color: var(--text-3); }
 .rescue li.lost svg { color: var(--bad); }
+.fix-row .why span { display: flex; align-items: baseline; gap: 6px; }
+.fix-row .why span svg { flex: none; color: var(--good); transform: translateY(1px); }
+.fix-row .why .still { color: var(--bad); }
+.fix-row .why .still svg { color: var(--bad); }

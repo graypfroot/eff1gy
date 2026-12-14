@@ -162,6 +162,7 @@ export interface LegalFix {
   before: Mon;
   after: Mon;
   fixed: string[];
+  still: string[];
 }
 
 interface LegalProps {
@@ -208,7 +209,8 @@ export function LegalizeDialog({ save, fixes, left, onRevert, onJump, onClose }:
                 </span>
               </button>
               <span className="why">
-                {fix.fixed.map((t) => <span key={t}>{t}</span>)}
+                {fix.fixed.map((t) => <span key={t}><Icon name="check" size={12} />{t}</span>)}
+                {fix.still.map((t) => <span key={t} className="still"><Icon name="alert" size={12} />{t}</span>)}
               </span>
               <button className="btn sm" onClick={() => toggle(fix)}>{off ? "Redo" : "Undo"}</button>
             </div>
