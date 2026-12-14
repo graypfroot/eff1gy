@@ -13,6 +13,25 @@ export interface Learnsets {
 const MAINLINE = new Set(["pk1", "pk2", "pk3", "pk4", "pk5", "pk6", "pk7", "pk8", "pk9"]);
 const SKETCH = 166;
 const SMEARGLE = 235;
+const SILCOON = new Set([266, 267]);
+const CASCOON = new Set([268, 269]);
+const AZURILL_LINE = new Set([183, 184, 298]);
+const IV_OF: Record<string, number> = { HP: 0, Atk: 1, Def: 2, Spe: 3, SpA: 4, SpD: 5 };
+
+function originGen(game: number) {
+  if ((game >= 1 && game <= 5) || game === 15) return 3;
+  if (game === 7 || game === 8 || (game >= 10 && game <= 12)) return 4;
+  if (game >= 20 && game <= 23) return 5;
+  if (game >= 24 && game <= 27) return 6;
+  if (game >= 30 && game <= 33) return 7;
+  return 0;
+}
+
+function realDate([y, mo, d]: number[]) {
+  if (!y && !mo && !d) return true;
+  if (mo < 1 || mo > 12 || d < 1) return false;
+  return d <= new Date(y, mo, 0).getDate();
+}
 
 const loaded = new Map<number, Promise<Learnsets | null>>();
 
@@ -104,5 +123,46 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   if (save.has("met") && !m.isEgg && m.metLevel > m.level) bad("Met at a higher level than it is now");
   if (save.has("item") && m.item && !d.items.has(m.item)) odd(`Held item #${m.item} is not a known item`);
   if (save.has("ball") && save.lists.balls.length && !save.lists.balls.some(([v]) => v === m.ball)) odd("Ball is not a known ball");
+
+  const foreign = save.nickLen < 10 && m.language !== 1;
+  if (!foreign && m.nickname.length > save.nickLen) bad("Nickname is too long");
+  if (!foreign && m.otName.length > save.otLen) bad("Trainer name is too long");
+  if (/�/.test(m.nickname + m.otName)) odd("Name has characters the game can't show");
+
+  if (save.gen >= 3) {
+    const v = save.gen >= 6 ? m.ec : m.pid;
+    const silcoon = ((v >>> 16) % 10) < 5;
+    if (SILCOON.has(m.species) && !silcoon) odd("Unless it was caught like this, its Wurmple would have become Cascoon");
+    if (CASCOON.has(m.species) && silcoon) odd("Unless it was caught like this, its Wurmple would have become Silcoon");
+  }
+
+  if (save.has("origin") && !m.isEgg && save.lists.games.length && !save.lists.games.some(([v]) => v === m.originGame)) {
+    if (m.originGame === 0) odd("Origin game is blank");
+    else bad("Came from a game that can't send Pokémon here");
+  }
+
+  const og = originGen(m.originGame);
+  if (save.gen >= 4 && og >= 3 && og <= 5 && info.g > 0 && info.g < 254 && !AZURILL_LINE.has(m.species)) {
+    const want = (m.pid & 0xff) >= info.g ? "M" : "F";
+    if (save.gender(m) !== want) bad("Gender doesn't match its PID");
+  }
+
+  if ((save.gen === 4 || save.gen === 5) && og >= 4 && !m.x.hiddenAbility) {
+    const ai = info.ai ?? [];
+    if (ai.length > 1 && ai[0] !== ai[1]) {
+      const shift = save.gen === 5 && m.originGame >= 20 ? 16 : 0;
+      if (m.ability !== ai[(m.pid >>> shift) & 1]) bad("Ability doesn't match its PID");
+    }
+  }
+
+  if (save.has("metDate") && !m.isEgg && !realDate(m.metDate)) bad("Met date isn't a real date");
+  if (save.has("eggMet") && m.eggDate.some(Boolean) && !realDate(m.eggDate)) bad("Egg date isn't a real date");
+
+  const htLevel = /Scarlet|Violet/.test(save.game) ? 50 : /Z-A|Arceus/.test(save.game) ? 0 : 100;
+  const trained = Object.keys(m.x).filter((k) => k.startsWith("hyper") && m.x[k] && k.slice(5) in IV_OF);
+  if (htLevel && trained.length) {
+    if (m.level < htLevel) bad(`Hyper Trained below level ${htLevel}`);
+    if (trained.some((k) => m.ivs[IV_OF[k.slice(5)]] === 31)) bad("Hyper Trained an IV that was already 31");
+  }
   return issues;
 }

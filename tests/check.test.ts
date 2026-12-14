@@ -106,3 +106,60 @@ describe("batch edit", () => {
     expect(s.isShiny(m)).toBe(true);
   });
 });
+
+describe("pid, origin and training rules", () => {
+  it("checks gender and ability against the PID on DS games", async () => {
+    const s = await open("hgss");
+    const m = make(s, 403, [33]);
+    m.pid = 0x00010011;
+    m.genderId = 0;
+    const ai = s.info(m)!.ai!;
+    m.ability = ai[0];
+    expect(texts(s, m, null)).toEqual(expect.arrayContaining(["Gender doesn't match its PID", "Ability doesn't match its PID"]));
+    m.genderId = 1;
+    m.ability = ai[1];
+    expect(texts(s, m, null)).not.toEqual(expect.arrayContaining(["Gender doesn't match its PID"]));
+    expect(texts(s, m, null)).not.toEqual(expect.arrayContaining(["Ability doesn't match its PID"]));
+  });
+
+  it("warns about the wrong Wurmple evolution without calling it illegal", async () => {
+    const s = await open("e");
+    const m = make(s, 266, [33]);
+    m.pid = 9 << 16;
+    const hit = check(s, m, null).find((i) => i.text.includes("Wurmple"));
+    expect(hit?.severe).toBe(false);
+    m.pid = 3 << 16;
+    expect(check(s, m, null).some((i) => i.text.includes("Wurmple"))).toBe(false);
+  });
+
+  it("flags origins, dates and names that can't happen", async () => {
+    const e = await open("e");
+    const m = make(e, 25, [84]);
+    m.originGame = 7;
+    m.nickname = "ABCDEFGHIJKLM";
+    expect(texts(e, m, null)).toEqual(expect.arrayContaining(["Came from a game that can't send Pokémon here", "Nickname is too long"]));
+    m.originGame = 0;
+    expect(check(e, m, null).find((i) => i.text === "Origin game is blank")?.severe).toBe(false);
+
+    const h = await open("hgss");
+    const n = make(h, 25, [84]);
+    n.metDate = [2020, 2, 30];
+    expect(texts(h, n, null)).toContain("Met date isn't a real date");
+  });
+
+  it("knows Hyper Training needs level 100, or 50 in Scarlet and Violet", async () => {
+    const sw = await open("swsh");
+    const m = make(sw, 25, [84], 60);
+    m.x.hyperAtk = 1;
+    m.ivs[1] = 31;
+    expect(texts(sw, m, null)).toEqual(expect.arrayContaining(["Hyper Trained below level 100", "Hyper Trained an IV that was already 31"]));
+
+    const sv = await open("sv");
+    const n = make(sv, 25, [84], 60);
+    n.x.hyperAtk = 1;
+    n.ivs[1] = 10;
+    expect(texts(sv, n, null).filter((t) => t.startsWith("Hyper"))).toEqual([]);
+    sv.setLevel(n, 40);
+    expect(texts(sv, n, null)).toContain("Hyper Trained below level 50");
+  });
+});
