@@ -25,11 +25,20 @@ async function csv(name) {
 const groupGen = new Map((await csv("version_groups")).filter((g) => !g.identifier.startsWith("lets-go")).map((g) => [g.id, +g.generation_id]));
 const speciesOf = new Map((await csv("pokemon")).map((p) => [p.id, +p.species_id]));
 const api = new Map();
+const how = new Map();
+const mark = (key, move, gen, egg) => {
+  const moves = how.get(key) ?? new Map();
+  const per = moves.get(move) ?? { egg: new Set(), other: new Set() };
+  per[egg ? "egg" : "other"].add(gen);
+  moves.set(move, per);
+  how.set(key, moves);
+};
 for (const r of await csv("pokemon_moves")) {
   const gen = groupGen.get(r.version_group_id);
   if (!gen || gen < 3 || gen > 7) continue;
   const num = speciesOf.get(r.pokemon_id);
   if (!num) continue;
+  mark(`n${num}`, +r.move_id, gen, r.pokemon_move_method_id === "2" || r.pokemon_move_method_id === "6");
   const level = r.pokemon_move_method_id === "1" && +r.level > 1 ? +r.level : 1;
   const moves = api.get(num) ?? new Map();
   const per = moves.get(+r.move_id) ?? new Map();
@@ -53,6 +62,7 @@ async function collect(dex, gens) {
         if (!m || m[2] === "V") continue;
         const gen = +m[1];
         if (!gens.includes(gen)) continue;
+        if (gen >= 3 && gen <= 7) mark(s.id, num, gen, m[2] === "E");
         const level = m[2] === "L" && gen >= 3 && gen <= 7 && +m[3] > 1 ? +m[3] : 1;
         const per = moves.get(num) ?? new Map();
         const was = per.get(gen);
@@ -100,6 +110,28 @@ for (let num = 1; num <= maxSpecies; num++) {
   sets[num] = Buffer.from(bytes).toString("base64");
 }
 
+const egg = {};
+for (let num = 1; num <= maxSpecies; num++) {
+  const ids = family(num);
+  const keys = [...ids, ...new Set(ids.map((id) => `n${Dex.species.get(id).num}`))];
+  const merged = new Map();
+  for (const key of keys) {
+    for (const [move, per] of how.get(key) ?? []) {
+      const into = merged.get(move) ?? { egg: new Set(), other: new Set() };
+      for (const g of per.egg) into.egg.add(g);
+      for (const g of per.other) into.other.add(g);
+      merged.set(move, into);
+    }
+  }
+  const bytes = [];
+  for (const [move, per] of [...merged].sort((a, b) => a[0] - b[0])) {
+    let mask = 0;
+    for (const g of per.egg) if (!per.other.has(g)) mask |= 1 << (g - 1);
+    if (mask && move <= maxMove) bytes.push(move & 0xff, move >> 8, mask);
+  }
+  if (bytes.length) egg[num] = Buffer.from(bytes).toString("base64");
+}
+
 for (let gen = 1; gen <= 9; gen++) await rm(join(out, `gen${gen}.json`), { force: true });
-await writeFile(join(out, "all.json"), JSON.stringify({ maxMove, sets }));
+await writeFile(join(out, "all.json"), JSON.stringify({ maxMove, sets, egg }));
 console.log(`${maxSpecies} species, moves to ${maxMove}`);

@@ -3,7 +3,7 @@ import type { Gender, Mon, SaveFile } from "./model";
 import { ribbonIssues } from "./ribbons";
 import { pidIvMethod } from "./rng";
 import { eventIssues } from "./events";
-import { encounterIssue } from "./encounters";
+import { encounterIssue, family, fromOutbreak } from "./encounters";
 import { ballIssues } from "./balls";
 import { transferIssues } from "./transfers";
 import { shinyIssue } from "./shiny";
@@ -18,6 +18,7 @@ export interface Learnsets {
   can(species: number, move: number): boolean;
   need(species: number, move: number, gens: number[]): number;
   list(species: number, gens: number[], level: number): number[];
+  eggOnly(species: number, move: number, gens: number[]): boolean;
 }
 
 const MAINLINE = new Set(["pk1", "pk2", "pk3", "pk4", "pk5", "pk6", "pk7", "pk8", "pk9"]);
@@ -79,6 +80,23 @@ export function wantAbility(save: SaveFile, m: Mon): number | null {
 export const hyperLevel = (save: SaveFile) => (/Scarlet|Violet/.test(save.game) ? 50 : /Z-A|Arceus/.test(save.game) ? 0 : 100);
 export const hyperKeys = (m: Mon) => Object.keys(m.x).filter((k) => k.startsWith("hyper") && m.x[k] && k.slice(5) in IV_OF);
 
+// dragons den dratini gets extremespeed if you ace the elder quiz. that one had me confused for a sec
+const GIFT_MOVES: [number[], number, number[]][] = [[[7, 8], 147, [245]]];
+
+export function giftMove(m: Mon, move: number) {
+  return GIFT_MOVES.some(([games, root, moves]) => games.includes(m.originGame) && moves.includes(move) && family(m.species).includes(root));
+}
+
+export function eggMovesBanned(save: SaveFile, m: Mon) {
+  const og = originGen(m.originGame);
+  const hatched = (save.gen === 3 && m.metLevel === 0) || m.eggLocation > 0 || m.eggDate.some(Boolean);
+  if (m.isEgg || hatched || m.fateful || save.gen > 7 || og < 3 || og > 6 || m.species === SMEARGLE) return false;
+  if ([15, 26, 27].includes(m.originGame)) return false;
+  if (og === 3 && (save.gen > 3 || m.metLocation >= 253 || fromOutbreak(m))) return false;
+  if (save.gen === og && og === 4 && (m.metLocation >= 2000 || m.metLocation === 233)) return false;
+  return true;
+}
+
 export function movesAnyLevel(save: SaveFile, m: Mon) {
   const hatched = (save.gen === 3 && m.metLevel === 0) || m.eggLocation > 0 || m.eggDate.some(Boolean);
   return hatched || (originGen(m.originGame) === 3 && save.gen > 3);
@@ -106,8 +124,8 @@ export function loadLearnsets(save: SaveFile): Promise<Learnsets | null> {
   const gen = save.gen;
   let hit = loaded.get(gen);
   if (!hit) {
-    hit = import("../data/learn/all.json").then((mod: { default: { maxMove: number; sets: Record<string, string> } }) => {
-      const { maxMove, sets } = mod.default;
+    hit = import("../data/learn/all.json").then((mod: { default: { maxMove: number; sets: Record<string, string>; egg?: Record<string, string> } }) => {
+      const { maxMove, sets, egg = {} } = mod.default;
       const cache = new Map<number, Map<number, number[]>>();
       const table = (species: number) => {
         let t = cache.get(species);
@@ -153,8 +171,29 @@ export function loadLearnsets(save: SaveFile): Promise<Learnsets | null> {
         }
         return scored.sort((a, b) => b[1] - a[1]).map(([move]) => move);
       };
+      const eggCache = new Map<number, Map<number, number>>();
+      const eggOnly = (species: number, move: number, gens: number[]) => {
+        if (species === SMEARGLE) return false;
+        let t = eggCache.get(species);
+        if (!t) {
+          t = new Map();
+          const b = Uint8Array.from(atob(egg[species] ?? ""), (c) => c.charCodeAt(0));
+          for (let i = 0; i + 3 <= b.length; i += 3) t.set(b[i] | (b[i + 1] << 8), b[i + 2]);
+          eggCache.set(species, t);
+        }
+        const mask = t.get(move);
+        const per = table(species).get(move);
+        if (!mask || !per) return false;
+        let seen = false;
+        for (const g of gens) {
+          if (!per[g]) continue;
+          if (!(mask & (1 << (g - 1)))) return false;
+          seen = true;
+        }
+        return seen;
+      };
       const reach = gen <= 2 ? [1, 2] : span(3, gen);
-      return { need, list, can: (species: number, move: number) => need(species, move, reach) > 0 };
+      return { need, list, eggOnly, can: (species: number, move: number) => need(species, move, reach) > 0 };
     }).catch(() => null);
     loaded.set(gen, hit);
   }
@@ -191,6 +230,7 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   const og = originGen(m.originGame);
   const hatched = (save.gen === 3 && m.metLevel === 0) || m.eggLocation > 0 || m.eggDate.some(Boolean);
   const anyLevel = hatched || (og === 3 && save.gen > 3);
+  const noEggMoves = eggMovesBanned(save, m);
   const known = m.moves.filter(Boolean);
   if (!known.length) bad("Has no moves");
   if (new Set(known).size !== known.length) bad("Knows the same move twice");
@@ -205,6 +245,7 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
       const lv = learn.need(m.species, move, gens);
       if (!lv) bad(`${name} cannot learn ${data.n}`);
       else if (lv > m.level && !anyLevel) bad(`${name} only learns ${data.n} at level ${lv}`);
+      else if (noEggMoves && !giftMove(m, move) && learn.eggOnly(m.species, move, gens)) bad(`${name} only gets ${data.n} from breeding, but it wasn't hatched`);
     }
   });
 

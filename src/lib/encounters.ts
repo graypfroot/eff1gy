@@ -3,7 +3,7 @@ import type { Mon, SaveFile } from "./model";
 
 type Slot = [number, number, number];
 type Table = Record<string, Slot[]>;
-const DATA = raw as unknown as { prevo: Record<string, number>; games: Record<string, Table> };
+const DATA = raw as unknown as { prevo: Record<string, number>; outbreaks: number[][]; games: Record<string, Table> };
 
 const PAL_PARK = 55;
 const POKEWALKER = 233;
@@ -22,6 +22,11 @@ const ORDER: Record<number, number[]> = {
 const FIRST: Record<number, number> = { 3: 3, 4: 12, 5: 21, 6: 24, 7: 30 };
 // pikachu in emerald only lives in the safari zone and that broke like 3 tests
 const SAFARI_SPOTS: Record<number, number[]> = { 3: [57, 136], 4: [52, 202] };
+
+export function fromOutbreak(m: Mon) {
+  const fam = family(m.species);
+  return DATA.outbreaks.some(([game, at, sp, level]) => game === m.originGame && at === m.metLocation && level === m.metLevel && fam.includes(sp));
+}
 
 export function family(species: number) {
   const out = [species];

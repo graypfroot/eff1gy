@@ -150,6 +150,7 @@ function scripts(dir, byId) {
   }
 }
 
+const outbreakList = [];
 function outbreaks(dir, byId) {
   const file = join(dir, "src/tv.c");
   if (!existsSync(file)) return;
@@ -162,7 +163,10 @@ function outbreaks(dir, byId) {
     const map = entry.match(/MAP_NUM\((MAP_\w+)\)/)?.[1];
     const where = map ? byId.get(map)?.sec : SECTIONS.get(dir).get(entry.match(/\.location\s*=\s*(MAPSEC_\w+)/)?.[1]);
     if (!sp || !level || where === undefined) continue;
-    for (const game of Object.values(VERSIONS[dir])) add(game, where, species(sp), level, level);
+    for (const game of Object.values(VERSIONS[dir])) {
+      add(game, where, species(sp), level, level);
+      outbreakList.push([game, where, species(sp), level]);
+    }
   }
 }
 
@@ -419,7 +423,7 @@ for (const s of Dex.species.all()) {
 }
 
 for (const t of Object.values(games)) for (const list of Object.values(t)) list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-await writeFile(out, JSON.stringify({ prevo, games }));
+await writeFile(out, JSON.stringify({ prevo, outbreaks: outbreakList, games }));
 const count = Object.values(games).reduce((n, t) => n + Object.values(t).reduce((k, l) => k + l.length, 0), 0);
 console.log(`${count} encounter entries for games ${Object.keys(games).join(", ")}`);
 if (missing.size) console.log("unknown species:", [...missing].join(" "));

@@ -700,3 +700,41 @@ describe("hidden abilities", () => {
     expect(ha(raikou.s, raikou.m)).toBeUndefined();
   });
 });
+
+describe("egg moves", () => {
+  const egg = (t: string[]) => t.find((x) => /from breeding/.test(x));
+  const mon = async (kind: string, species: number, moves: number[], origin: number, at: number, metLevel: number) => {
+    const s = await open(kind);
+    const learn = (await loadLearnsets(s))!;
+    const m = make(s, species, moves, Math.max(metLevel, 20));
+    m.originGame = origin;
+    m.metLocation = at;
+    m.metLevel = metLevel;
+    m.eggLocation = 0;
+    m.eggDate = [0, 0, 0];
+    m.fateful = false;
+    return { s, m, learn };
+  };
+
+  it("flags breeding-only moves on a caught Pokémon and Make Legal drops them", async () => {
+    const { s, m, learn } = await mon("hgss", 403, [33, 423], 12, 17, 4);
+    expect(egg(texts(s, m, learn))).toBe("Shinx only gets Ice Fang from breeding, but it wasn't hatched");
+    m.eggLocation = 2000;
+    expect(egg(texts(s, m, learn))).toBeUndefined();
+    m.eggLocation = 0;
+    expect(legalize(s, m, learn)).toBe(true);
+    expect(m.moves).toEqual([33, 0, 0, 0]);
+  });
+
+  it("allows the moves outbreak Pokémon come with", async () => {
+    const outbreak = await mon("e", 273, [117, 106, 73], 3, 17, 3);
+    expect(egg(texts(outbreak.s, outbreak.m, outbreak.learn))).toBeUndefined();
+    const wild = await mon("e", 273, [117, 106, 73], 3, 18, 3);
+    expect(egg(texts(wild.s, wild.m, wild.learn))).toBe("Seedot only gets Leech Seed from breeding, but it wasn't hatched");
+  });
+
+  it("allows the Dragon's Den Dratini's Extreme Speed", async () => {
+    const { s, m, learn } = await mon("hgss", 147, [245, 86], 7, 222, 15);
+    expect(egg(texts(s, m, learn))).toBeUndefined();
+  });
+});

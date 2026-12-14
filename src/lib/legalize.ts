@@ -1,5 +1,5 @@
 import {
-  check, rngIssue, hyperKeys, hyperLevel, IV_OF, movesAnyLevel, realDate, SKETCH, sourceGens, wantAbility, wantGender, type Learnsets,
+  check, eggMovesBanned, giftMove, rngIssue, hyperKeys, hyperLevel, IV_OF, movesAnyLevel, realDate, SKETCH, sourceGens, wantAbility, wantGender, type Learnsets,
 } from "./check";
 import { expForLevel, maxPP } from "./data";
 import type { Mon, SaveFile } from "./model";
@@ -28,10 +28,12 @@ function fixMoves(save: SaveFile, m: Mon, learn: Learnsets | null) {
   const d = save.data;
   const gens = sourceGens(save, m);
   const anyLevel = movesAnyLevel(save, m);
+  const noEgg = eggMovesBanned(save, m);
   const ok = (move: number) => {
     if (!d.moves[move]) return false;
     if (!learn || m.isEgg || move === SKETCH) return true;
     const lv = learn.need(m.species, move, gens);
+    if (noEgg && !giftMove(m, move) && learn.eggOnly(m.species, move, gens)) return false;
     return lv > 0 && (lv <= m.level || anyLevel);
   };
   const keep: [number, number, number][] = [];
@@ -43,7 +45,7 @@ function fixMoves(save: SaveFile, m: Mon, learn: Learnsets | null) {
   if (!keep.length && learn) {
     for (const move of learn.list(m.species, gens, anyLevel ? 100 : m.level)) {
       if (keep.length === 4) break;
-      if (d.moves[move]) keep.push([move, 0, Infinity]);
+      if (d.moves[move] && !(noEgg && learn.eggOnly(m.species, move, gens))) keep.push([move, 0, Infinity]);
     }
   }
   if (!keep.length) return;
