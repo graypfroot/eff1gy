@@ -84,9 +84,10 @@ gh attestation verify Eff1gy-Setup.exe --repo graypfroot/eff1gy
 - drag pokemon around, ctrl+drag (option+drag on mac) to copy, copy/paste between different games
 - undo/redo
 - batch edit a box or everything at once
-- basic legality check (impossible moves, bad stats, wrong ability/gender). it does not check encounters yet
+- legality check and make legal (moves, stats, encounters, balls, shiny locks, events, pid/iv rng, ribbons, pokerus and more)
 - import/export single pokemon files (.pk1 to .pk9, .pb7, .pb8, .pa8, .pa9)
 - keeps a backup every time it overwrites a save
+- desktop app finds your emulator saves (mGBA, melonDS, DeSmuME, RetroArch, Azahar/Citra, Ryujinx, yuzu forks) and reloads when the game saves
 
 ## Running from source
 

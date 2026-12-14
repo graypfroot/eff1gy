@@ -4,6 +4,13 @@ export interface OpenedFile {
   data: Uint8Array;
 }
 
+export interface EmuSave {
+  path: string;
+  emulator: string;
+  mtime: number;
+  size: number;
+}
+
 export interface UpdateStatus {
   state: "idle" | "checking" | "downloading" | "available" | "current" | "ready" | "error" | "unavailable";
   version?: string;
@@ -29,6 +36,10 @@ export interface Desktop {
   installUpdate(): Promise<boolean>;
   onUpdate(fn: (s: UpdateStatus) => void): () => void;
   onFileOpened(fn: (f: OpenedFile) => void): () => void;
+  onFileChanged?(fn: (f: OpenedFile) => void): () => void;
+  watch?(path: string | null): Promise<boolean>;
+  scanEmulators?(extra: string[]): Promise<EmuSave[]>;
+  pickFolder?(): Promise<string | null>;
   setDirty(value: boolean): void;
   setTheme(theme: string): void;
   quit(): void;

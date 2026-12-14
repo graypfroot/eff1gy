@@ -14,6 +14,7 @@ import { MenuPanel, TitleBar, useShortcuts, type MenuDef, type MenuEntry } from 
 import { BagPanel, TrainerPanel } from "./components/Panels";
 import { Storage } from "./components/Storage";
 import { Seg } from "./components/controls";
+import { EmuSaves } from "./components/EmuSaves";
 
 export const DISCLAIMER =
   "Eff1gy does not approve of cheating in competitive games. Do not use genned pokemon in competitive play.";
@@ -28,6 +29,30 @@ type View = "Boxes" | "Trainer" | "Bag";
 interface Doc {
   save: SaveFile;
   path: string;
+  emulator?: string;
+  live?: boolean;
+}
+
+type LiveNote = "restart" | "overwrote" | "conflict";
+
+const print = (m: Mon) => JSON.stringify([m.species, m.form, m.pid, m.level, m.ivs, m.evs, m.moves, m.nickname, m.item, m.ability, m.nature, m.ball, m.otName, m.pokerus]);
+
+async function clobbered(before: Uint8Array | null, mine: Uint8Array, now: Uint8Array, name: string) {
+  if (!before) return false;
+  try {
+    const saves = await Promise.all([before, mine, now].map((b) => openSave(b, name)));
+    const [o, w, n] = saves.map((s) => new Map([...s.all()].map(([m, loc]) => [`${loc.box}:${loc.index}`, print(m)])));
+    let kept = 0;
+    let lost = 0;
+    for (const k of new Set([...o.keys(), ...w.keys()])) {
+      if (o.get(k) === w.get(k)) continue;
+      if (n.get(k) === w.get(k)) kept++;
+      else if (n.get(k) === o.get(k)) lost++;
+    }
+    return !kept && lost > 0;
+  } catch {
+    return false;
+  }
 }
 
 interface Toast {
@@ -67,6 +92,14 @@ export function App() {
   backupOn.current = autoBackup;
   const [dialog, setDialog] = useState<"batch" | "check" | "update" | null>(null);
   const [legal, setLegal] = useState<{ fixes: LegalFix[]; left: number } | null>(null);
+  const [liveNote, setLiveNote] = useState<LiveNote | null>(null);
+  const onDisk = useRef<Uint8Array | null>(null);
+  const written = useRef<{ bytes: Uint8Array; before: Uint8Array | null } | null>(null);
+  const incoming = useRef<OpenedFile | null>(null);
+  const docRef = useRef<Doc | null>(null);
+  docRef.current = doc;
+  const noteRef = useRef(liveNote);
+  noteRef.current = liveNote;
   const history = useRef<History | null>(null);
   const verdicts = useRef(new Map<Mon, { rev: number; learn: Learnsets | null; bad: boolean }>());
   const [recent, setRecent] = useState<string[]>(() => {
@@ -154,11 +187,14 @@ export function App() {
     return bad;
   }, [save, learn, rev]);
 
-  const load = useCallback(async (file: OpenedFile) => {
+  const load = useCallback(async (file: OpenedFile, emulator?: string) => {
     if (dirty.current && !window.confirm("Discard unsaved changes?")) return;
     try {
       const next = await openSave(file.data, file.name);
-      setDoc({ save: next, path: file.path });
+      setDoc({ save: next, path: file.path, emulator, live: !!emulator });
+      onDisk.current = file.data;
+      written.current = null;
+      setLiveNote(null);
       setBox(Math.min(next.currentBox, next.boxes.length - 1));
       setSel(next.party.length ? { box: PARTY, index: 0 } : null);
       setView("Boxes");
@@ -204,16 +240,78 @@ export function App() {
       } else {
         download(name, bytes);
       }
-      setDoc({ save: await openSave(bytes, name), path });
+      const same = path === doc.path;
+      setDoc({ save: await openSave(bytes, name), path, emulator: same ? doc.emulator : undefined, live: same && doc.live });
       setUnsaved(false);
-      toast(desktop ? "Saved" : "Exported");
+      if (desktop && same && doc.live) {
+        written.current = { bytes, before: onDisk.current };
+        setLiveNote("restart");
+      } else {
+        setLiveNote(null);
+        toast(desktop ? "Saved" : "Exported");
+      }
+      onDisk.current = bytes;
     } catch (e) {
       toast(`Could not save: ${e instanceof Error ? e.message : e}`, true);
     }
   }, [doc, toast]);
 
+  const reload = useCallback(async (f: OpenedFile) => {
+    const d = docRef.current;
+    if (!d) return;
+    const next = await openSave(f.data, f.name);
+    onDisk.current = f.data;
+    setDoc({ save: next, path: d.path, emulator: d.emulator, live: true });
+    setBox((b) => Math.min(b, next.boxes.length - 1));
+    setUnsaved(false);
+  }, []);
+
+  useEffect(() => {
+    if (!desktop?.watch) return;
+    void desktop.watch(doc?.path || null);
+  }, [doc?.path]);
+
+  useEffect(() => {
+    if (!desktop?.onFileChanged) return;
+    return desktop.onFileChanged((f) => {
+      const d = docRef.current;
+      if (!d || f.path !== d.path) return;
+      if (dirty.current) {
+        incoming.current = f;
+        setLiveNote("conflict");
+        return;
+      }
+      void (async () => {
+        const w = written.current;
+        const lost = noteRef.current === "restart" && !!w && (await clobbered(w.before, w.bytes, f.data, f.name));
+        await reload(f).catch(() => {});
+        setLiveNote(lost ? "overwrote" : null);
+        if (!lost) toast("The game saved, so this is its latest save");
+      })();
+    });
+  }, [reload, toast]);
+
+  const putBack = useCallback(async () => {
+    const d = docRef.current;
+    const w = written.current;
+    if (!d || !w || !desktop) return;
+    const game = onDisk.current;
+    await desktop.write(d.path, w.bytes, !!backupOn.current);
+    await reload({ path: d.path, name: d.path.split(/[\\/]/).pop() ?? "", data: w.bytes });
+    written.current = { bytes: w.bytes, before: game };
+    setLiveNote("restart");
+  }, [reload]);
+
+  const takeGames = useCallback(async () => {
+    const f = incoming.current;
+    incoming.current = null;
+    setLiveNote(null);
+    if (f) await reload(f).catch(() => {});
+  }, [reload]);
+
   const closeDoc = useCallback(() => {
     if (dirty.current && !window.confirm("Discard unsaved changes?")) return;
+    setLiveNote(null);
     setDoc(null);
     setSel(null);
     setUnsaved(false);
@@ -475,6 +573,23 @@ export function App() {
         </div>
       )}
 
+      {save && liveNote && (
+        <div className={"livebar" + (liveNote === "restart" ? "" : " warn")} role="status">
+          <Icon name={liveNote === "restart" ? "check" : "alert"} size={16} />
+          {liveNote === "restart" && <span><b>Saved.</b> Restart the game in {doc?.emulator || "your emulator"} so it loads your changes. If it saves before that, it'll overwrite them.</span>}
+          {liveNote === "overwrote" && <span><b>The game overwrote your changes.</b> It saved before it was restarted.</span>}
+          {liveNote === "conflict" && <span><b>The game just saved this file</b> while you had unsaved edits.</span>}
+          {liveNote === "overwrote" && <button className="btn sm" onClick={() => void putBack()}>Put my changes back</button>}
+          {liveNote === "conflict" && (
+            <>
+              <button className="btn sm" onClick={() => void takeGames()}>Load the game's save</button>
+              <button className="btn sm ghost" onClick={() => setLiveNote(null)}>Keep my edits</button>
+            </>
+          )}
+          {liveNote !== "conflict" && <button className="btn ghost icon sm" onClick={() => setLiveNote(null)} aria-label="Dismiss"><Icon name="x" size={14} /></button>}
+        </div>
+      )}
+
       {!save ? (
         <div className="welcome">
           <div className="hero">
@@ -483,6 +598,7 @@ export function App() {
             <button className="btn primary lg" onClick={() => void openDialog()}><Icon name="folder" size={17} />Open save file</button>
             <span className="hint">or drop one anywhere</span>
           </div>
+          <EmuSaves onOpen={(p, emu) => void desktop!.read(p).then((f) => load(f, emu)).catch(() => toast("Couldn't open that save", true))} />
           <div className="disclaimer" role="note">
             <Icon name="alert" size={24} />
             <div>

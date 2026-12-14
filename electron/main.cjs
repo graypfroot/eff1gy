@@ -2,6 +2,8 @@ const { app, BrowserWindow, dialog, ipcMain, shell, nativeTheme, Menu } = requir
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const { official } = require("./official.cjs");
+const { findSaves } = require("./emulators.cjs");
+const { watchFile, unwatchFile } = require("node:fs");
 
 const DEV = process.argv.includes("--dev");
 const DEV_URL = "http://localhost:5188";
@@ -49,7 +51,38 @@ async function backup(file) {
   }
 }
 
+let watching = null;
+
+function stopWatching() {
+  if (!watching) return;
+  unwatchFile(watching.file, watching.listener);
+  clearTimeout(watching.timer);
+  watching = null;
+}
+
+async function watch(file) {
+  stopWatching();
+  if (!file) return false;
+  const w = { file, last: await fs.readFile(file).catch(() => null), timer: null };
+  const check = async () => {
+    if (watching !== w) return;
+    const data = await fs.readFile(file).catch(() => null);
+    if (watching !== w || !data?.length || (w.last && data.equals(w.last))) return;
+    w.last = data;
+    send("file:changed", { path: file, name: path.basename(file), data: new Uint8Array(data) });
+  };
+  w.listener = (now, before) => {
+    if (now.mtimeMs === before.mtimeMs && now.size === before.size) return;
+    clearTimeout(w.timer);
+    w.timer = setTimeout(check, 800);
+  };
+  watching = w;
+  watchFile(file, { interval: 1000 }, w.listener);
+  return true;
+}
+
 async function writeSave(file, data, keepBackup) {
+  if (watching?.file === file) watching.last = Buffer.from(data);
   if (keepBackup) await backup(file);
   const tmp = `${file}.eff1gy-tmp`;
   await fs.writeFile(tmp, data);
@@ -171,6 +204,13 @@ ipcMain.handle("file:pick", async (_e, exts) => {
     filters: [{ name: "Pokémon files", extensions: exts?.length ? exts : ["*"] }, { name: "All files", extensions: ["*"] }],
   });
   return r.canceled || !r.filePaths[0] ? null : readSave(r.filePaths[0]);
+});
+ipcMain.handle("file:watch", (_e, file) => watch(file ? String(file) : null));
+ipcMain.handle("emu:scan", (_e, extra) =>
+  findSaves({ home: app.getPath("home"), appData: app.getPath("appData"), extra: Array.isArray(extra) ? extra.map(String) : [] }));
+ipcMain.handle("emu:folder", async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"] });
+  return r.canceled ? null : r.filePaths[0] ?? null;
 });
 ipcMain.handle("app:info", () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }));
 let stamp = null;
