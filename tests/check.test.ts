@@ -833,3 +833,38 @@ describe("gift shiny locks", () => {
     expect(locked(s, m)).toBeUndefined();
   });
 });
+
+describe("tera types", () => {
+  const tera = (s: SaveFile, m: Mon) => check(s, m, null).find((i) => /Tera Type/.test(i.text));
+  const mon = async (species: number, origin: number, orig: number) => {
+    const s = await open("sv");
+    const m = make(s, species, [33], 50);
+    m.originGame = origin;
+    m.fateful = false;
+    m.eggLocation = 0;
+    m.x.teraOrig = orig;
+    m.x.teraOver = 19;
+    return { s, m };
+  };
+
+  it("keeps Terapagos Stellar and Ogerpon on its mask", async () => {
+    const t = await mon(1024, 50, 0);
+    expect(tera(t.s, t.m)?.text).toBe("Terapagos's Tera Type is always Stellar");
+    legalize(t.s, t.m, null);
+    expect(t.m.x.teraOrig).toBe(99);
+    const o = await mon(1017, 50, 10);
+    o.m.form = 2;
+    expect(tera(o.s, o.m)?.text).toBe("Ogerpon's Tera Type always matches its mask");
+    o.m.x.teraOrig = 9;
+    expect(tera(o.s, o.m)).toBeUndefined();
+  });
+
+  it("wants transferred Pokémon on one of their own types", async () => {
+    const home = await mon(6, 44, 10);
+    expect(tera(home.s, home.m)?.text).toBe("Pokémon brought in from other games get one of their own types as their Tera Type");
+    home.m.x.teraOrig = 2;
+    expect(tera(home.s, home.m)).toBeUndefined();
+    const wild = await mon(6, 50, 10);
+    expect(tera(wild.s, wild.m)).toBeUndefined();
+  });
+});

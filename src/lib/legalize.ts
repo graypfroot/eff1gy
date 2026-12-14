@@ -11,6 +11,7 @@ import { fixBalls } from "./balls";
 import { fixTransfers } from "./transfers";
 import { fixShiny } from "./shiny";
 import { fixHidden } from "./hidden";
+import { fixTera } from "./tera";
 import { rand32 } from "./bytes";
 
 const sig = (m: Mon) =>
@@ -122,6 +123,7 @@ export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null): boole
 
   fixShiny(save, m);
   fixHidden(save, m);
+  fixTera(save, m);
   fixTransfers(save, m);
   fixRng(save, m);
   fixEvents(save, m);
