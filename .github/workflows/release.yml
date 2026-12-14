@@ -8,10 +8,6 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: release
-  cancel-in-progress: false
-
 env:
   MINOR_START: 42
 
@@ -22,8 +18,6 @@ jobs:
         include:
           - os: windows-latest
             target: --win
-          - os: macos-15
-            target: --mac
           - os: ubuntu-latest
             target: --linux
     runs-on: ${{ matrix.os }}
@@ -52,7 +46,6 @@ jobs:
           if-no-files-found: error
           path: |
             release/*.exe
-            release/*.dmg
             release/*.AppImage
             release/*.deb
             release/*.exe.blockmap
@@ -60,27 +53,102 @@ jobs:
       - if: failure()
         run: echo "::error::$(tail -n 25 build.log 2>/dev/null | tr '\n' '~')"
 
+  # github's mac runners go missing for hours sometimes, so mac builds on the side and joins the release when it's done
+  mac:
+    runs-on: macos-15
+    concurrency:
+      group: mac
+      cancel-in-progress: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: echo "VERSION=0.3.$(( ${{ github.run_number }} - MINOR_START ))" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm version "$VERSION" --no-git-tag-version --allow-same-version
+      - run: npm run build
+      - run: node scripts/sign-build.mjs
+        env:
+          EFF1GY_SIGN_KEY: ${{ secrets.EFF1GY_SIGN_KEY }}
+      - run: npx electron-builder --mac --publish never --config electron-builder.config.cjs 2>&1 | tee build.log
+      - uses: actions/upload-artifact@v5
+        with:
+          name: macOS
+          if-no-files-found: error
+          path: |
+            release/*.dmg
+            release/latest-mac.yml
+      - if: failure()
+        run: echo "::error::$(tail -n 25 build.log 2>/dev/null | tr '\n' '~')"
+
   release:
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: publish
+      cancel-in-progress: false
     permissions:
       contents: write
       id-token: write
       attestations: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - run: echo "VERSION=0.3.$(( ${{ github.run_number }} - MINOR_START ))" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v5
         with:
+          name: Windows
           path: out
-          merge-multiple: true
-      - run: cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: actions/download-artifact@v5
+        with:
+          name: Linux
+          path: out
+      - run: gh release download --pattern Eff1gy-mac.dmg --pattern latest-mac.yml --dir carry || mkdir -p carry
+      - run: (cd out && sha256sum *; cd ../carry && sha256sum * 2>/dev/null || true) > SHA256SUMS.txt && mv SHA256SUMS.txt out/ && cat out/SHA256SUMS.txt
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: out/*
-      - run: gh release create "v$VERSION" out/* --title "v$VERSION" --notes ""
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
+      - run: |
+          shopt -s nullglob
+          latest=$(gh release view --json tagName --jq .tagName 2>/dev/null || echo v0.0.0)
+          newest=$(printf '%s\n' "$latest" "v$VERSION" | sort -V | tail -1)
+          gh release create "v$VERSION" out/* carry/* --title "v$VERSION" --notes "" --latest=$([ "$newest" = "v$VERSION" ] && echo true || echo false)
+
+  mac-release:
+    needs: [mac, release]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: publish
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: echo "VERSION=0.3.$(( ${{ github.run_number }} - MINOR_START ))" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v5
+        with:
+          name: macOS
+          path: out
+      - run: gh release download "v$VERSION" --pattern SHA256SUMS.txt --dir old
+      - run: |
+          grep -v -e ' Eff1gy-mac.dmg$' -e ' latest-mac.yml$' old/SHA256SUMS.txt > sums.txt || true
+          (cd out && sha256sum *) >> sums.txt
+          mv sums.txt out/SHA256SUMS.txt
+          cat out/SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: out/*
+      - run: gh release upload "v$VERSION" out/* --clobber
 
   web-build:
     needs: build
@@ -100,6 +168,9 @@ jobs:
   web:
     needs: web-build
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write
