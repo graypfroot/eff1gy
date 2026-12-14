@@ -693,5 +693,3 @@ button.check { border: 0; background: none; padding: 0; }
 .set-buttons { display: flex; gap: 8px; }
 .btn.danger { border-color: rgba(242, 85, 90, 0.45); color: var(--bad); }
 .btn.danger:hover:not(:disabled) { background: rgba(242, 85, 90, 0.12); }
-.menu-btn.gear { display: grid; place-items: center; padding: 0 9px; color: var(--text-2); }
-.menu-btn.gear:hover { color: var(--text); }

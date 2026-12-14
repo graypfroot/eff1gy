@@ -613,7 +613,7 @@ export function App() {
 
   return (
     <div className="app" {...fileDrop}>
-      <TitleBar menus={menus} title={save?.fileName} subtitle={save?.game} unsaved={unsaved} onSettings={() => setShowSettings(true)} />
+      <TitleBar menus={menus} title={save?.fileName} subtitle={save?.game} unsaved={unsaved} />
       {unofficial && (
         <div className="unofficial" role="alert">
           <Icon name="alert" size={18} />

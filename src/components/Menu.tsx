@@ -108,10 +108,9 @@ interface BarProps {
   title?: string;
   subtitle?: string;
   unsaved?: boolean;
-  onSettings?: () => void;
 }
 
-export function TitleBar({ menus, title, subtitle, unsaved, onSettings }: BarProps) {
+export function TitleBar({ menus, title, subtitle, unsaved }: BarProps) {
   const [open, setOpen] = useState(-1);
   const [at, setAt] = useState({ x: 0, y: 0 });
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -134,9 +133,6 @@ export function TitleBar({ menus, title, subtitle, unsaved, onSettings }: BarPro
           {m.label}
         </button>
       ))}
-      {onSettings && (
-        <button className="menu-btn gear" title="Settings" aria-label="Settings" onClick={onSettings}><Icon name="sliders" size={15} /></button>
-      )}
       {title && (
         <div className="doc-title">
           {unsaved && <span className="dot" />}
