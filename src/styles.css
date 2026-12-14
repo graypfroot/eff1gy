@@ -436,6 +436,9 @@ button.check { border: 0; background: none; padding: 0; }
 .slot {
   position: relative;
   aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   display: grid;
   place-items: center;
   padding: 0;
@@ -446,7 +449,7 @@ button.check { border: 0; background: none; padding: 0; }
 }
 .slot:hover { background: rgba(255, 255, 255, 0.07); }
 .slot.filled:hover .sprite { transform: translateY(-2px); }
-.slot .sprite { width: 100%; height: 100%; padding: 3px; transition: transform 0.12s ease; }
+.slot .sprite { position: absolute; inset: 0; padding: 3px; transition: transform 0.12s ease; }
 .slot.sel { background: var(--accent-soft); border-color: var(--accent-ring); box-shadow: 0 0 0 3px rgba(245, 196, 81, 0.08); }
 .slot.drop { border-color: var(--accent-ring); border-style: dashed; background: var(--accent-soft); }
 .slot .badge { position: absolute; top: 4px; right: 5px; color: var(--accent); display: flex; }

@@ -556,11 +556,9 @@ export function App() {
                 flagged={flagged}
                 onContext={(loc, x, y) => setCtx({ loc, x, y })}
                 onMove={(from, to, copyIt) => {
-                  const moving = save.get(from);
-                  const before = save.get(to);
+                  const kept = sel && save.get(sel);
                   save.move(from, to, copyIt);
-                  const landed = copyIt ? save.get(to) : moving;
-                  if (landed && (!copyIt || landed !== before)) setSel(save.find(landed));
+                  if (kept) setSel(save.find(kept) ?? sel);
                   changed();
                 }}
               />
