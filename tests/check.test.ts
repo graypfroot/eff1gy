@@ -774,3 +774,19 @@ describe("sword/shield encounters", () => {
     expect(enc(s, m)?.text).toBe("Dragapult can't be found where it was met in Sword");
   });
 });
+
+describe("hatched balls", () => {
+  it("never puts a hatched Pokémon in a Master Ball", async () => {
+    const s = await open("swsh");
+    const m = make(s, 810, [33], 20);
+    m.originGame = 44;
+    m.eggLocation = 60002;
+    m.fateful = false;
+    m.ball = 1;
+    const has = () => check(s, m, null).find((i) => /Hatched Pokémon can't be in/.test(i.text));
+    expect(has()?.text).toBe("Hatched Pokémon can't be in a Master Ball");
+    legalize(s, m, null);
+    expect(m.ball).toBe(4);
+    expect(has()).toBeUndefined();
+  });
+});

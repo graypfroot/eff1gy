@@ -1,5 +1,6 @@
 import type { Mon, SaveFile } from "./model";
 import { originGen } from "./check";
+import { eventGen } from "./events";
 
 const POKE = 4;
 const SAFARI = 5;
@@ -56,6 +57,10 @@ export function ballIssues(save: SaveFile, m: Mon): BallIssue[] {
   }
   if (m.ball === BEAST && [34, 42, 43, 47].includes(m.originGame)) {
     out.push({ text: `${game} can't catch Pokémon in a ${ball}`, severe: true, fix: POKE });
+  }
+  const bred = (m.eggLocation > 0 && m.eggLocation !== 0xffff) || m.eggDate.some(Boolean);
+  if (eventGen(m.originGame) >= 6 && bred && !m.fateful && [1, 16, 27].includes(m.ball)) {
+    out.push({ text: `Hatched Pokémon can't be in a ${ball}`, severe: true, fix: POKE });
   }
   if (og >= 3 && og <= 5 && hatched && !m.fateful && m.ball !== POKE) {
     out.push({ text: `Eggs in ${game} always hatch in a Poké Ball`, severe: true, fix: POKE });
