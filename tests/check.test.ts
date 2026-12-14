@@ -1212,3 +1212,36 @@ describe("bug hunt follow-ups", () => {
     expect(back.form).toBe(1);
   });
 });
+
+describe("bug hunt follow-ups, round 2", () => {
+  it("keeps scatterbug's pattern when make legal fixes something else", async () => {
+    for (const kind of ["usum", "sv"]) {
+      const s = await open(kind);
+      const learn = await loadLearnsets(s);
+      const m = make(s, 664, [33], 10);
+      m.form = 9;
+      m.evs = [255, 255, 255, 255, 255, 255];
+      legalize(s, m, learn);
+      expect(m.form).toBe(9);
+    }
+  });
+
+  it("round-trips unown ! and ? through showdown", async () => {
+    for (const kind of ["hgss", "b2w2", "usum"]) {
+      const s = await open(kind);
+      for (const form of [26, 27]) {
+        const m = s.blank();
+        s.setSpecies(m, 201);
+        m.form = form;
+        const text = toShowdown(s, m);
+        expect(text.split("\n")[0]).toMatch(form === 26 ? /^Unown-Exclamation/ : /^Unown-Question/);
+        const back = s.blank();
+        applyShowdown(s, back, parseShowdown(text)[0]);
+        expect(back.form).toBe(form);
+        const old = s.blank();
+        applyShowdown(s, old, parseShowdown(form === 26 ? "Unown-!" : "Unown-?")[0]);
+        expect(old.form).toBe(form);
+      }
+    }
+  });
+});

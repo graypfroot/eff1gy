@@ -1,5 +1,5 @@
 import {
-  battleOnly, check, eggMovesBanned, originGen, gen5PidIssue, giftMove, rngIssue, hyperKeys, hyperLevel, IV_OF, movesAnyLevel, realDate, SKETCH, sourceGens, wantAbility, wantGender, type Learnsets,
+  battleOnly, check, eggMovesBanned, HIDDEN_FORMS, originGen, gen5PidIssue, giftMove, rngIssue, hyperKeys, hyperLevel, IV_OF, movesAnyLevel, realDate, SKETCH, sourceGens, wantAbility, wantGender, type Learnsets,
 } from "./check";
 import { expForLevel, maxPP } from "./data";
 import type { Mon, SaveFile } from "./model";
@@ -84,7 +84,7 @@ function legalizeOnce(save: SaveFile, m: Mon, learn: Learnsets | null, opts: Leg
 
   const forms = save.formOptions(m);
   if (forms.length && (!forms.some(([v]) => v === m.form) || battleOnly(save, m))) m.form = forms.find(([v]) => !battleOnly(save, { ...m, form: v }))?.[0] ?? forms[0][0];
-  else if (!forms.length && save.gen >= 4) m.form = 0;
+  else if (!forms.length && save.gen >= 4 && m.form > (HIDDEN_FORMS[m.species] ?? 0)) m.form = 0;
 
   const level = Math.max(1, Math.min(100, m.level || 1));
   if (level !== m.level) save.setLevel(m, level);

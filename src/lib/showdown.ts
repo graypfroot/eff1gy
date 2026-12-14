@@ -30,6 +30,10 @@ const HP_TYPES = ["Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghos
 export const key = (s: string) =>
   s.replace(/♀/g, "f").replace(/♂/g, "m").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
+// gen 4 and 5 call unowns last two forms ! and ?, showdown spells them out
+const SPELLED: Record<string, string> = { "!": "Exclamation", "?": "Question" };
+const formKey = (label: string) => key(SPELLED[label] ?? label);
+
 const statOf = (s: string): Stat | null => {
   const k = key(s);
   return SD_STATS.find((x) => key(x) === k) ?? ({ spatk: "SpA", spdef: "SpD", speed: "Spe", spc: "SpA", special: "SpA" } as Record<string, Stat>)[k] ?? null;
@@ -148,8 +152,8 @@ export function applyShowdown(save: SaveFile, base: Mon, set: ShowdownSet): Impo
 
   save.setSpecies(m, species);
   const forms = save.formOptions(m);
-  const suffix = found.exact ? "" : key(set.species.slice(set.species.indexOf("-") + 1).replace(/-gmax$/i, ""));
-  const byLabel = suffix ? forms.find(([, label]) => key(label) === suffix)?.[0] : undefined;
+  const suffix = set.species.includes("-") ? formKey(set.species.slice(set.species.indexOf("-") + 1).replace(/-gmax$/i, "")) : "";
+  const byLabel = suffix ? forms.find(([, label]) => formKey(label) === suffix)?.[0] : undefined;
   if (byLabel !== undefined) m.form = byLabel;
   else if (form && forms.some(([v]) => v === form)) m.form = form;
   else if (form) warnings.push(t("{name} isn't in this game", { name: set.species }));
@@ -243,7 +247,7 @@ export function toShowdown(save: SaveFile, m: Mon): string {
   if (!base || m.bad) return "";
   const gb = save.has("gbStats");
   const label = save.formOptions(m).find(([v]) => v === m.form)?.[1];
-  const name = base.f?.[m.form]?.n || (m.form && label && label !== "Normal" ? `${base.n}-${label.replace(/ /g, "-")}` : base.n);
+  const name = base.f?.[m.form]?.n || (m.form && label && label !== "Normal" ? `${base.n}-${(SPELLED[label] ?? label).replace(/ /g, "-")}` : base.n);
   const lines: string[] = [];
   let head = m.isNicknamed && m.nickname && m.nickname !== base.n ? `${m.nickname} (${name})` : name;
   const g = save.gender(m);

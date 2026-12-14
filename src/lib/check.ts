@@ -142,7 +142,7 @@ export function movesAnyLevel(save: SaveFile, m: Mon) {
 // megas, primals and friends turn back once the battle ends, so they never sit in a box like that
 const BATTLE_FORMS = /^(Mega(-[XYZ])?|Primal|Zen|Galar-Zen|Blade|Ash|Complete|Ultra|Eternamax|Pirouette|Busted|Gulping|Gorging|Hangry|School|Sunshine|Sunny|Rainy|Snowy)$/;
 // scatterbug and spewpa already carry their vivillon pattern, mothim keeps the cloak it had as burmy
-const HIDDEN_FORMS: Record<number, number> = { 664: 19, 665: 19, 414: 2 };
+export const HIDDEN_FORMS: Record<number, number> = { 664: 19, 665: 19, 414: 2 };
 export const battleOnly = (save: SaveFile, m: Mon) => BATTLE_FORMS.test(save.formOptions(m).find(([v]) => v === m.form)?.[1] ?? "");
 
 const RNG_SKIP = new Set([151, 201, 251, 385, 386, 144, 145, 146, 243, 244, 245, 380, 381, 481, 488]);
