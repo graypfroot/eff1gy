@@ -64,13 +64,16 @@ jobs:
         with:
           name: macOS
           path: out
-      - run: gh release download "$TAG" --pattern SHA256SUMS.txt --dir old
-      - run: |
-          grep -v -e ' Eff1gy-mac.dmg$' -e ' latest-mac.yml$' old/SHA256SUMS.txt > sums.txt || true
-          (cd out && sha256sum *) >> sums.txt
-          mv sums.txt out/SHA256SUMS.txt
-          cat out/SHA256SUMS.txt
       - uses: actions/attest-build-provenance@v4
         with:
           subject-path: out/*
-      - run: gh release upload "$TAG" out/* --clobber
+      # releases keep coming while a mac build waits for a runner, so the newest one gets these files too
+      - run: |
+          latest=$(gh release view --json tagName --jq .tagName)
+          for tag in $(printf '%s\n' "$TAG" "$latest" | sort -u); do
+            rm -rf old && mkdir old
+            gh release download "$tag" --pattern SHA256SUMS.txt --dir old || true
+            { grep -v -e ' Eff1gy-mac.dmg$' -e ' latest-mac.yml$' old/SHA256SUMS.txt 2>/dev/null || true; (cd out && sha256sum Eff1gy-mac.dmg latest-mac.yml); } > SHA256SUMS.txt
+            cat SHA256SUMS.txt
+            gh release upload "$tag" out/Eff1gy-mac.dmg out/latest-mac.yml SHA256SUMS.txt --clobber
+          done
