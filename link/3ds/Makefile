@@ -42,7 +42,7 @@ export APP_ICON	:=	$(TOPDIR)/$(ICON)
 export _3DSXDEPS	:=	$(OUTPUT).smdh
 export _3DSXFLAGS	+=	--smdh=$(CURDIR)/$(TARGET).smdh
 
-.PHONY: all clean
+.PHONY: all clean cia
 
 all: $(BUILD)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
@@ -50,8 +50,13 @@ all: $(BUILD)
 $(BUILD):
 	@mkdir -p $@
 
+cia: all
+	@bannertool makebanner -i banner.png -a silence.wav -o $(BUILD)/banner.bnr
+	@makerom -f cia -o $(TARGET).cia -target t -exefslogo -elf $(TARGET).elf -rsf app.rsf -icon $(TARGET).smdh -banner $(BUILD)/banner.bnr
+	@echo built ... $(TARGET).cia
+
 clean:
-	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf
+	@rm -fr $(BUILD) $(TARGET).3dsx $(TARGET).cia $(OUTPUT).smdh $(TARGET).elf
 
 else
 

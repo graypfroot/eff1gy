@@ -15,7 +15,9 @@ Pokemon save editor for Windows, Mac, Linux and your phone. Opens saves from eve
 | Ubuntu, Debian, Mint, Pop!_OS | [Eff1gy-ubuntu.deb](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-ubuntu.deb) |
 | Any other Linux | [Eff1gy-linux.AppImage](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-linux.AppImage) |
 | Phone or any browser | [graypfroot.github.io/eff1gy](https://graypfroot.github.io/eff1gy/) |
-| 3DS (homebrew, see [Eff1gy Link](../../wiki/Eff1gy-Link)) | [Eff1gy-Link.3dsx](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-Link.3dsx) |
+| 3DS (homebrew, see [Eff1gy Link](../../wiki/Eff1gy-Link)) | scan the QR below with FBI, or [Eff1gy-Link.cia](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-Link.cia) / [Eff1gy-Link.3dsx](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-Link.3dsx) |
+
+<img src="public/link-qr.png" width="140" alt="QR code for Eff1gy Link"> On a 3DS with custom firmware: open FBI, Remote Install, Scan QR Code.
 
 The links always grab the newest version. Older ones are on the [releases](../../releases) page.
 

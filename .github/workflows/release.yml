@@ -58,12 +58,23 @@ jobs:
     container: devkitpro/devkitarm
     steps:
       - uses: actions/checkout@v5
-      - run: make -C link/3ds
+      - run: |
+          cd /tmp
+          curl -sSL -o makerom.zip https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.18.4/makerom-v0.18.4-ubuntu_x86_64.zip
+          curl -sSL -o bannertool.zip https://github.com/Epicpkmn11/bannertool/releases/download/v1.2.2/bannertool.zip
+          echo "dd596854718c195c6e3229286be485b122921715555af8ae5cf8e9a465d9f970  makerom.zip" | sha256sum -c
+          echo "e4259c08fe8944ebadd5f4b96f9a8603e5427338074cfc46323fbbc3410d51ed  bannertool.zip" | sha256sum -c
+          unzip -oq makerom.zip -d mr && unzip -oq bannertool.zip -d bt
+          install -m 755 mr/makerom /usr/local/bin/makerom
+          install -m 755 bt/linux-x86_64/bannertool /usr/local/bin/bannertool
+      - run: make -C link/3ds cia
       - uses: actions/upload-artifact@v5
         with:
           name: Link
           if-no-files-found: error
-          path: link/3ds/Eff1gy-Link.3dsx
+          path: |
+            link/3ds/Eff1gy-Link.3dsx
+            link/3ds/Eff1gy-Link.cia
 
   # github's mac runners go missing for hours sometimes, so mac builds on the side and joins the release when it's done
   mac:

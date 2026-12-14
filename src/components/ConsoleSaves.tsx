@@ -26,6 +26,7 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
   const [found, setFound] = useState<{ console: LinkConsole; saves: LinkSave[] }[] | null>(null);
   const [ip, setIp] = useState("");
   const [busy, setBusy] = useState(false);
+  const [install, setInstall] = useState(false);
 
   const search = useCallback(async (extra: string[] = []) => {
     if (!desktop?.linkFind) return;
@@ -59,8 +60,21 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
     <section className="emu">
       <div className="emu-head">
         <span>Consoles</span>
-        <button className="btn ghost sm" disabled={busy} onClick={() => void search()}>{busy ? "Looking…" : "Search again"}</button>
+        <span className="emu-actions">
+          <button className="btn ghost sm" onClick={() => setInstall(!install)}>Get Link</button>
+          <button className="btn ghost sm" disabled={busy} onClick={() => void search()}>{busy ? "Looking…" : "Search again"}</button>
+        </span>
       </div>
+      {install && (
+        <div className="link-install">
+          <img src="./link-qr.png" alt="QR code that installs Eff1gy Link" />
+          <div>
+            <b>Install Eff1gy Link</b>
+            <p>On your 3DS open FBI, then Remote Install, then Scan QR Code.</p>
+            <p className="muted">Needs a 3DS with custom firmware.</p>
+          </div>
+        </div>
+      )}
       {found === null ? (
         <div className="emu-empty">Looking…</div>
       ) : !rows.length ? (
