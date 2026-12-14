@@ -7,6 +7,8 @@ import { History } from "./lib/history";
 import { legalize } from "./lib/legalize";
 import { adopt } from "./lib/transfer";
 import { BlocksPanel } from "./components/Blocks";
+import { addPlugin, listPlugins, PluginHost, pluginsOff, removePlugin, setPluginOn, type PluginFile } from "./plugins";
+import { makePluginApi, type PluginContext } from "./pluginApi";
 import { EventsPanel } from "./components/Events";
 import { GiftDialog } from "./components/Gifts";
 import { buildGift, eventPlace, type Gift } from "./lib/giftdb";
@@ -550,6 +552,23 @@ export function App() {
     toast(t("Added {n} Pokémon", { n: 1 }));
   }, [save, makeFresh, learn, target, place, toast]);
 
+  const pluginCtx = useRef<PluginContext>({ save: null, learn: null, sel: null, box: 0, fresh: () => null, changed: () => {}, toast: () => {} });
+  pluginCtx.current = { save, learn, sel, box, fresh, changed, toast };
+  const host = useRef<PluginHost | null>(null);
+  const [pluginFiles, setPluginFiles] = useState<PluginFile[]>([]);
+  const [pluginRev, setPluginRev] = useState(0);
+  useEffect(() => {
+    const api = makePluginApi(() => pluginCtx.current);
+    const h = new PluginHost(() => api, () => setPluginRev((n) => n + 1));
+    host.current = h;
+    void listPlugins().then((files) => {
+      setPluginFiles(files);
+      const off = pluginsOff();
+      for (const f of files) if (!off.has(f.id)) h.load(f);
+    });
+    return () => h.dispose();
+  }, []);
+
   const copyText = useCallback((text: string, note: string) => {
     void navigator.clipboard.writeText(text).then(() => toast(note), () => toast(t("Couldn't copy"), true));
   }, [toast]);
@@ -728,6 +747,14 @@ export function App() {
         ],
       },
       {
+        label: t("Plugins"),
+        items: [
+          ...[...(host.current?.plugins.values() ?? [])].flatMap((p) => p.commands.map((c) => ({ label: c.label, run: () => host.current?.run(p.id, c.id) }))),
+          ...(host.current?.plugins.size && [...host.current.plugins.values()].some((p) => p.commands.length) ? [null] : []),
+          { label: t("Manage Plugins…"), run: () => setShowSettings(true) },
+        ],
+      },
+      {
         label: t("Help"),
         items: [
           { label: t("Check for Updates…"), run: () => setDialog("update") },
@@ -736,7 +763,7 @@ export function App() {
         ],
       },
     ];
-  }, [save, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue, copyText, lang]);
+  }, [save, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue, copyText, lang, pluginRev]);
 
   useShortcuts(menus);
 
@@ -998,7 +1025,26 @@ export function App() {
         <SettingsDialog onClose={() => setShowSettings(false)} onNotices={() => {
           localStorage.removeItem("noticesSeen");
           setNoticeKey((k) => k + 1);
-        }} />
+        }}
+          plugins={pluginFiles.map((f) => ({ id: f.id, on: !pluginsOff().has(f.id), loaded: host.current?.plugins.get(f.id) }))}
+          onAddPlugin={async () => {
+            const f = await addPlugin().catch((e) => { toast(said(e), true); return null; });
+            if (!f) return;
+            setPluginFiles((list) => [...list.filter((x) => x.id !== f.id), f]);
+            setPluginOn(f.id, true);
+            host.current?.load(f);
+          }}
+          onTogglePlugin={(id, on) => {
+            setPluginOn(id, on);
+            const f = pluginFiles.find((x) => x.id === id);
+            if (on && f) host.current?.load(f);
+            else host.current?.unload(id);
+          }}
+          onRemovePlugin={async (id) => {
+            await removePlugin(id);
+            host.current?.unload(id);
+            setPluginFiles((list) => list.filter((x) => x.id !== id));
+          }} />
       )}
       {askBackup && (
         <div className="scrim">

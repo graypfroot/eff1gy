@@ -250,6 +250,39 @@ ipcMain.handle("emu:scan", async (_e, extra) => {
   for (const f of found) allowed().file(f.path);
   return found;
 });
+const PLUGIN_MAX = 2 * 1024 * 1024;
+const pluginDir = () => path.join(app.getPath("userData"), "plugins");
+const pluginName = (id) => typeof id === "string" && /^[\w .()-]{1,80}\.js$/.test(id) && path.basename(id) === id;
+
+ipcMain.handle("plugins:list", async () => {
+  const dir = pluginDir();
+  await fs.mkdir(dir, { recursive: true });
+  const out = [];
+  for (const id of (await fs.readdir(dir)).filter(pluginName).sort()) {
+    const file = path.join(dir, id);
+    if ((await fs.stat(file)).size > PLUGIN_MAX) continue;
+    out.push({ id, code: await fs.readFile(file, "utf8") });
+  }
+  return out;
+});
+ipcMain.handle("plugins:add", async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ["openFile"], filters: [{ name: "JavaScript", extensions: ["js"] }] });
+  const src = r.canceled ? null : r.filePaths[0];
+  if (!src) return null;
+  if ((await fs.stat(src)).size > PLUGIN_MAX) throw new Error("That plugin is too big");
+  const id = path.basename(src).replace(/[^\w .()-]/g, "_").slice(-80);
+  if (!pluginName(id)) throw new Error("Plugins have to be .js files");
+  const code = await fs.readFile(src, "utf8");
+  await fs.mkdir(pluginDir(), { recursive: true });
+  await fs.writeFile(path.join(pluginDir(), id), code);
+  return { id, code };
+});
+ipcMain.handle("plugins:remove", async (_e, id) => {
+  if (!pluginName(id)) return false;
+  await fs.rm(path.join(pluginDir(), id), { force: true });
+  return true;
+});
+
 ipcMain.handle("emu:folder", async () => {
   const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"] });
   if (r.canceled || !r.filePaths[0]) return null;

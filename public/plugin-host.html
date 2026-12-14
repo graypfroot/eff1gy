@@ -1,0 +1,20 @@
+<!doctype html>
+<html><head><meta charset="utf-8" /><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; connect-src 'none'" /></head>
+<body><script>
+(() => {
+  let worker = null;
+  addEventListener("message", (e) => {
+    if (e.source !== parent) return;
+    const m = e.data;
+    if (!m || m.eff1gy !== 1) return;
+    if (m.type === "load" && typeof m.code === "string" && !worker) {
+      const url = URL.createObjectURL(new Blob([m.code], { type: "text/javascript" }));
+      worker = new Worker(url);
+      URL.revokeObjectURL(url);
+      worker.onmessage = (w) => parent.postMessage(w.data, "*");
+      worker.onerror = (err) => parent.postMessage({ eff1gy: 1, type: "error", text: String(err.message || err) }, "*");
+    } else if (worker) worker.postMessage(m);
+  });
+  parent.postMessage({ eff1gy: 1, type: "ready" }, "*");
+})();
+</script></body></html>

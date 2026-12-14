@@ -6,6 +6,7 @@ import { UI_LANGUAGES } from "../locale";
 import { resetEverything, setSettings, useSettings, type BoxSize, type Theme } from "../settings";
 import { Dialog } from "./Dialogs";
 import { Check, Combo, Num, Seg } from "./controls";
+import type { LoadedPlugin } from "../plugins";
 import { Flag } from "./Flag";
 
 const LANGUAGES: [number, string][] = [
@@ -20,7 +21,22 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   </div>
 );
 
-export function SettingsDialog({ onClose, onNotices }: { onClose: () => void; onNotices: () => void }) {
+export interface PluginRow {
+  id: string;
+  on: boolean;
+  loaded?: LoadedPlugin;
+}
+
+interface Props {
+  onClose: () => void;
+  onNotices: () => void;
+  plugins: PluginRow[];
+  onAddPlugin: () => void;
+  onTogglePlugin: (id: string, on: boolean) => void;
+  onRemovePlugin: (id: string) => void;
+}
+
+export function SettingsDialog({ onClose, onNotices, plugins, onAddPlugin, onTogglePlugin, onRemovePlugin }: Props) {
   const s = useSettings();
   const set = setSettings;
 
@@ -118,6 +134,22 @@ export function SettingsDialog({ onClose, onNotices }: { onClose: () => void; on
             </Row>
           </section>
         )}
+
+        <section>
+          <h3>{t("Plugins")}</h3>
+          {plugins.map((p) => (
+            <Row key={p.id} label={p.loaded ? `${p.loaded.name}${p.loaded.version ? ` ${p.loaded.version}` : ""}` : p.id.replace(/\.js$/, "")}>
+              <div className="set-pair">
+                {p.loaded?.error && <span className="set-error" title={p.loaded.error}>{t("Error")}</span>}
+                <Check value={p.on} onChange={(v) => onTogglePlugin(p.id, v)} />
+                <button className="btn ghost sm" onClick={() => window.confirm(t("Remove {name}?", { name: p.loaded?.name ?? p.id })) && onRemovePlugin(p.id)}>{t("Remove")}</button>
+              </div>
+            </Row>
+          ))}
+          <div className="set-buttons">
+            <button className="btn" onClick={onAddPlugin}>{t("Add plugin…")}</button>
+          </div>
+        </section>
 
         <section>
           <h3>{t("Reset")}</h3>

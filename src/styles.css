@@ -801,3 +801,4 @@ textarea.field.showdown { width: 100%; min-height: 280px; height: auto; padding:
 .gift-tags .tag.shiny { background: var(--accent-soft); color: var(--accent); }
 .gift-row .btn svg { margin-right: 4px; }
 .dialog .quote { display: table; margin: 0 auto 4px; padding: 6px 14px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border-2); font-style: italic; color: var(--text-2); font-size: 12px; line-height: 1.4; }
+.set-error { color: var(--bad); font-size: 12px; font-weight: 600; }

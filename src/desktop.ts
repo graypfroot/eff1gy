@@ -66,6 +66,9 @@ export interface Desktop {
   quit(): void;
   reload?(): void;
   setWords?(map: Record<string, string>): void;
+  pluginsList?(): Promise<{ id: string; code: string }[]>;
+  pluginsAdd?(): Promise<{ id: string; code: string } | null>;
+  pluginsRemove?(id: string): Promise<boolean>;
   devtools(): void;
 }
 
