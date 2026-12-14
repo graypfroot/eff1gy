@@ -510,3 +510,100 @@ describe("diamond/pearl encounters", () => {
     expect(enc()).toBeUndefined();
   });
 });
+
+describe("balls", () => {
+  const has = (s: SaveFile, m: Mon, re: RegExp) => check(s, m, null).find((i) => re.test(i.text));
+  const mon = async (kind: string, species: number, origin: number, at: number, metLevel: number) => {
+    const s = await open(kind);
+    const m = make(s, species, [33], 30);
+    m.originGame = origin;
+    m.metLocation = at;
+    m.metLevel = metLevel;
+    m.eggLocation = 0;
+    m.eggDate = [0, 0, 0];
+    m.fateful = false;
+    return { s, m };
+  };
+
+  it("knows which balls each game has", async () => {
+    const { s, m } = await mon("e", 263, 3, 16, 3);
+    m.ball = 24;
+    expect(has(s, m, /doesn't exist/)?.text).toBe("Sport Ball doesn't exist in Emerald");
+    expect(legalize(s, m, null)).toBe(true);
+    expect(m.ball).toBe(4);
+  });
+
+  it("wants eggs from older games in a Poké Ball", async () => {
+    const { s, m } = await mon("e", 263, 3, 16, 0);
+    m.ball = 3;
+    expect(has(s, m, /hatch in a Poké Ball/)?.severe).toBe(true);
+    legalize(s, m, null);
+    expect(m.ball).toBe(4);
+  });
+
+  it("ties Safari Balls to the Safari Zone both ways", async () => {
+    const away = await mon("e", 263, 3, 16, 3);
+    away.m.ball = 5;
+    expect(has(away.s, away.m, /Safari Balls only work/)).toBeTruthy();
+    const inside = await mon("e", 43, 3, 57, 25);
+    inside.m.ball = 4;
+    expect(has(inside.s, inside.m, /Only Safari Balls can be used in the Safari Zone/)).toBeTruthy();
+    legalize(inside.s, inside.m, null);
+    expect(inside.m.ball).toBe(5);
+    expect(has(inside.s, inside.m, /Safari/)).toBeUndefined();
+  });
+
+  it("ties Sport Balls to the Bug-Catching Contest", async () => {
+    const { s, m } = await mon("hgss", 10, 7, 177, 3);
+    m.ball = 24;
+    expect(has(s, m, /Sport Balls only/)).toBeTruthy();
+    m.metLocation = 207;
+    expect(has(s, m, /Sport Balls only/)).toBeUndefined();
+  });
+
+  it("keeps Hisui balls on Legends: Arceus Pokémon", async () => {
+    const { s, m } = await mon("swsh", 25, 44, 6, 5);
+    m.ball = 31;
+    expect(has(s, m, /Only Legends: Arceus/)).toBeTruthy();
+    m.originGame = 47;
+    expect(has(s, m, /Only Legends: Arceus/)).toBeUndefined();
+  });
+});
+
+describe("transfers", () => {
+  const has = (s: SaveFile, m: Mon, re: RegExp) => check(s, m, null).find((i) => re.test(i.text));
+
+  it("wants Gen 3 Pokémon in a Gen 4 game to come from Pal Park", async () => {
+    const s = await open("hgss");
+    const m = make(s, 263, [33], 20);
+    m.originGame = 3;
+    m.metLocation = 16;
+    m.fateful = false;
+    expect(has(s, m, /Pal Park/)?.severe).toBe(true);
+    legalize(s, m, null);
+    expect(m.metLocation).toBe(55);
+    expect(has(s, m, /Pal Park/)).toBeUndefined();
+  });
+
+  it("wants Gen 4 Pokémon in a Gen 5 game to come from Poké Transfer", async () => {
+    const s = await open("b2w2");
+    const m = make(s, 399, [33], 20);
+    m.originGame = 12;
+    m.metLocation = 16;
+    m.fateful = false;
+    expect(has(s, m, /Poké Transfer/)?.severe).toBe(true);
+    legalize(s, m, null);
+    expect(m.metLocation).toBe(30001);
+  });
+
+  it("wants transferred Gen 3-5 Pokémon to keep their PID as the encryption constant", async () => {
+    const s = await open("oras");
+    const m = make(s, 495, [33], 20);
+    m.originGame = 21;
+    m.metLocation = 16;
+    m.ec = (m.pid ^ 0x1234) >>> 0;
+    expect(has(s, m, /encryption constant/)?.severe).toBe(true);
+    legalize(s, m, null);
+    expect(m.ec).toBe(m.pid);
+  });
+});

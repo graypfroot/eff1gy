@@ -7,11 +7,13 @@ import { fixRibbons } from "./ribbons";
 import { rollMethod1 } from "./rng";
 import { fixEvents } from "./events";
 import { fixEncounter } from "./encounters";
+import { fixBalls } from "./balls";
+import { fixTransfers } from "./transfers";
 import { rand32 } from "./bytes";
 
 const sig = (m: Mon) =>
   JSON.stringify([
-    m.pid, m.form, m.level, m.exp, m.moves, m.pp, m.ppUps, m.ivs, m.evs, m.ability, m.abilityNum, m.genderId, m.otName, m.nickname,
+    m.pid, m.ec, m.form, m.level, m.exp, m.moves, m.pp, m.ppUps, m.ivs, m.evs, m.ability, m.abilityNum, m.genderId, m.otName, m.nickname,
     m.metLevel, m.metLocation, m.item, m.ball, m.fateful, m.originGame, m.metDate, m.eggDate, m.x, m.ribbons,
   ]);
 
@@ -113,9 +115,11 @@ export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null): boole
     if (htLevel && (m.level < htLevel || m.ivs[IV_OF[k.slice(5)]] === 31)) m.x[k] = 0;
   }
 
+  fixTransfers(save, m);
   fixRng(save, m);
   fixEvents(save, m);
   fixEncounter(save, m);
+  fixBalls(save, m);
 
   save.fixup(m);
   if (sig(m) === before) return false;

@@ -20,6 +20,7 @@ const ORDER: Record<number, number[]> = {
   30: [30, 31, 32, 33], 31: [31, 30, 33, 32], 32: [32, 33, 30, 31], 33: [33, 32, 31, 30],
 };
 const FIRST: Record<number, number> = { 3: 3, 4: 12, 5: 21, 6: 24, 7: 30 };
+const SAFARI_SPOTS: Record<number, number[]> = { 3: [57, 136], 4: [52, 202] };
 
 function family(species: number) {
   const out = [species];
@@ -77,8 +78,12 @@ function tryGames(games: number[], m: Mon, keepPlace: boolean) {
     if (!table) continue;
     const found = options(table, m, keepPlace && game === m.originGame ? m.metLocation : null);
     if (!found.length) continue;
-    const off = ([, a, b]: Slot) => (m.metLevel < a ? a - m.metLevel : m.metLevel > b ? m.metLevel - b : 0);
+    const safari = SAFARI_SPOTS[GEN_OF[game]] ?? [];
+    const off = ([at, a, b]: Slot) =>
+      (m.metLevel < a ? a - m.metLevel : m.metLevel > b ? m.metLevel - b : 0) + (safari.includes(at) !== (m.ball === 5) ? 1000 : 0);
     const [at, lo, hi] = found.reduce((best, o) => (off(o) < off(best) ? o : best));
+    if (safari.length && safari.includes(at)) m.ball = 5;
+    else if (safari.length && m.ball === 5) m.ball = 4;
     m.originGame = game;
     m.metLocation = at;
     m.metLevel = Math.max(lo, Math.min(hi, m.metLevel, m.level));
