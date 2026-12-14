@@ -10,6 +10,7 @@ interface Props {
   sel: Loc | null;
   filter: string;
   onSelect: (loc: Loc) => void;
+  onOpen?: (loc: Loc) => void;
   onMove: (from: Loc, to: Loc, copy: boolean) => void;
   onChange: () => void;
   onHover: (m: Mon | null) => void;
@@ -29,7 +30,7 @@ export function matches(save: SaveFile, m: Mon | null, filter: string) {
   return m.nickname.toLowerCase().includes(q) || (save.data.species[m.species]?.n ?? "").toLowerCase().includes(q);
 }
 
-export function Storage({ save, box, setBox, sel, filter, onSelect, onMove, onChange, onHover, flagged, onContext }: Props) {
+export function Storage({ save, box, setBox, sel, filter, onSelect, onOpen, onMove, onChange, onHover, flagged, onContext }: Props) {
   const [over, setOver] = useState<Loc | null>(null);
   const count = save.boxes.length;
   const current = save.boxes[box];
@@ -38,7 +39,10 @@ export function Storage({ save, box, setBox, sel, filter, onSelect, onMove, onCh
 
   const slotProps = (loc: Loc, m: Mon | null) => ({
     draggable: !!m,
-    onClick: () => onSelect(loc),
+    onClick: () => {
+      onSelect(loc);
+      if (m) onOpen?.(loc);
+    },
     onMouseEnter: () => onHover(m),
     onMouseLeave: () => onHover(null),
     onContextMenu: (e: React.MouseEvent) => {

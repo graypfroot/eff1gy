@@ -9,3 +9,7 @@ createRoot(document.getElementById("root")!).render(
     <App />
   </StrictMode>,
 );
+
+if (!("desktop" in window) && import.meta.env.PROD && location.protocol === "https:" && "serviceWorker" in navigator) {
+  void navigator.serviceWorker.register("./sw.js").catch(() => {});
+}

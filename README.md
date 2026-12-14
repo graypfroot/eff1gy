@@ -1,8 +1,8 @@
 # Eff1gy
 
-Pokemon save editor for Windows, Mac and Linux. Opens saves from every main game, Red/Blue up to Scarlet/Violet and Legends Z-A.
+Pokemon save editor for Windows, Mac, Linux and your phone. Opens saves from every main game, Red/Blue up to Scarlet/Violet and Legends Z-A.
 
-> Eff1gy does not approve of cheating in competitive games. Do not use genned pokemon in competitive play.
+> **Not for competitive play.** Eff1gy does not approve of cheating in competitive games. Do not use genned pokemon in competitive play.
 
 ## Download
 
@@ -12,6 +12,7 @@ Pokemon save editor for Windows, Mac and Linux. Opens saves from every main game
 | Mac (Intel and Apple Silicon) | [Eff1gy-mac.dmg](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-mac.dmg) |
 | Ubuntu, Debian, Mint, Pop!_OS | [Eff1gy-ubuntu.deb](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-ubuntu.deb) |
 | Any other Linux | [Eff1gy-linux.AppImage](https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-linux.AppImage) |
+| Phone or any browser | [graypfroot.github.io/eff1gy](https://graypfroot.github.io/eff1gy/) |
 
 The links always grab the newest version. Older ones are on the [releases](../../releases) page.
 
@@ -57,6 +58,12 @@ chmod +x Eff1gy-linux.AppImage
 ```
 
 Don't use the AppImage on Ubuntu 24.04 or newer, it won't start there. Use the deb.
+
+### Phone
+
+Open [graypfroot.github.io/eff1gy](https://graypfroot.github.io/eff1gy/) in Chrome or Safari, open your save from your emulator's save folder, edit, then hit Export. The edited save goes to your Downloads, copy it over the old one (keep a copy of the old one first).
+
+You can add it to your home screen and it works offline after the first time.
 
 ## What it does
 

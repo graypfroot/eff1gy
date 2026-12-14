@@ -40,6 +40,8 @@ export function App() {
   const [sel, setSel] = useState<Loc | null>(null);
   const [box, setBox] = useState(0);
   const [view, setView] = useState<View>("Boxes");
+  const [pane, setPane] = useState<"boxes" | "mon">("boxes");
+  const narrow = useNarrow();
   const [filter, setFilter] = useState("");
   const [hover, setHover] = useState<Mon | null>(null);
   const [ctx, setCtx] = useState<{ loc: Loc; x: number; y: number } | null>(null);
@@ -456,6 +458,13 @@ export function App() {
             <button className="btn primary lg" onClick={() => void openDialog()}><Icon name="folder" size={17} />Open save file</button>
             <span className="hint">or drop one anywhere</span>
           </div>
+          <div className="disclaimer" role="note">
+            <Icon name="alert" size={24} />
+            <div>
+              <b>Not for competitive play</b>
+              <p>{DISCLAIMER}</p>
+            </div>
+          </div>
           <details className="games">
             <summary><Icon name="chevronDown" size={14} />Supported games</summary>
             <dl className="platforms">
@@ -464,10 +473,9 @@ export function App() {
               ))}
             </dl>
           </details>
-          <div className="disclaimer">{DISCLAIMER}</div>
         </div>
       ) : (
-        <div className="work">
+        <div className={"work pane-" + pane}>
           <section className="card">
             <Editor
               save={save}
@@ -510,6 +518,7 @@ export function App() {
                 sel={sel}
                 filter={filter.trim()}
                 onSelect={setSel}
+                onOpen={() => narrow && setPane("mon")}
                 onChange={changed}
                 onHover={setHover}
                 flagged={flagged}
@@ -528,6 +537,13 @@ export function App() {
             {view === "Bag" && <BagPanel save={save} onChange={changed} />}
           </section>
         </div>
+      )}
+
+      {save && (
+        <nav className="mobile-nav">
+          <button className={pane === "boxes" ? "on" : ""} onClick={() => setPane("boxes")}><Icon name="box" size={18} />Boxes</button>
+          <button className={pane === "mon" ? "on" : ""} onClick={() => setPane("mon")}><Icon name="sparkle" size={16} />Pokémon</button>
+        </nav>
       )}
 
       <footer className="statusbar">
@@ -625,6 +641,17 @@ export function App() {
       </div>
     </div>
   );
+}
+
+function useNarrow() {
+  const [narrow, setNarrow] = useState(() => matchMedia("(max-width: 760px)").matches);
+  useEffect(() => {
+    const q = matchMedia("(max-width: 760px)");
+    const update = () => setNarrow(q.matches);
+    q.addEventListener("change", update);
+    return () => q.removeEventListener("change", update);
+  }, []);
+  return narrow;
 }
 
 function Platform({ name, games }: { name: string; games: string }) {
