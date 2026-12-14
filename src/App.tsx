@@ -15,6 +15,7 @@ import { BagPanel, TrainerPanel } from "./components/Panels";
 import { Storage } from "./components/Storage";
 import { Seg } from "./components/controls";
 import { EmuSaves } from "./components/EmuSaves";
+import { OnceNotices, type Notice } from "./components/Notices";
 
 export const DISCLAIMER =
   "Eff1gy does not approve of cheating in competitive games. Do not use genned pokemon in competitive play.";
@@ -23,6 +24,11 @@ const OFFICIAL_HOSTS = ["graypfroot.github.io", "localhost", "127.0.0.1"];
 const OFFICIAL_URL = "https://github.com/graypfroot/eff1gy";
 
 export const FREE = "If someone sold you Eff1gy, you got scammed. The only real download is github.com/graypfroot/eff1gy.";
+
+const NOTICES: Notice[] = [
+  { tone: "warn", title: "Not for competitive play", text: DISCLAIMER },
+  { tone: "free", title: "Free and ad-free for life", text: FREE },
+];
 
 type View = "Boxes" | "Trainer" | "Bag";
 
@@ -599,20 +605,6 @@ export function App() {
             <span className="hint">or drop one anywhere</span>
           </div>
           <EmuSaves onOpen={(p, emu) => void desktop!.read(p).then((f) => load(f, emu)).catch(() => toast("Couldn't open that save", true))} />
-          <div className="disclaimer" role="note">
-            <Icon name="alert" size={24} />
-            <div>
-              <b>Not for competitive play</b>
-              <p>{DISCLAIMER}</p>
-            </div>
-          </div>
-          <div className="disclaimer free" role="note">
-            <Icon name="check" size={24} />
-            <div>
-              <b>Free and ad-free for life</b>
-              <p>{FREE}</p>
-            </div>
-          </div>
           <details className="games">
             <summary><Icon name="chevronDown" size={14} />Supported games</summary>
             <dl className="platforms">
@@ -748,6 +740,7 @@ export function App() {
             setTimeout(() => setUpdate({ state: "unavailable" }), 1300);
           }} />
       )}
+      <OnceNotices notices={NOTICES} />
       {askBackup && (
         <div className="scrim">
           <div className="dialog">
