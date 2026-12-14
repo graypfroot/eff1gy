@@ -34,10 +34,14 @@ function byName(names: [number, string][], v: unknown) {
 
 function apply(save: SaveFile, m: Mon, patch: unknown) {
   if (!patch || typeof patch !== "object") throw new Error("patch has to be an object");
+  if (m.bad) throw new Error("that Pokémon can't be read, so it can't be edited");
   const p = patch as Record<string, unknown>;
   const d = save.data;
-  const sp = int(p.species, 1, d.maxSpecies) ?? byName(d.species.map((s, i): [number, string] => [i, s?.n ?? ""]), p.species);
-  if (sp) save.setSpecies(m, sp);
+  if (p.species !== undefined) {
+    const sp = typeof p.species === "number" ? p.species : byName(d.species.map((s, i): [number, string] => [i, s?.n ?? ""]), p.species);
+    if (!sp || !Number.isInteger(sp) || !d.species[sp]) throw new Error("that species isn't in this game");
+    save.setSpecies(m, sp);
+  }
   if (typeof p.form === "number" && save.formOptions(m).some(([v]) => v === p.form)) m.form = p.form;
   const lv = int(p.level, 1, 100);
   if (lv) save.setLevel(m, lv);
@@ -45,7 +49,7 @@ function apply(save: SaveFile, m: Mon, patch: unknown) {
     const names = d.moves.map((mv, i): [number, string] => [i, mv?.n ?? ""]);
     p.moves.slice(0, 4).forEach((mv, i) => {
       const id = int(mv, 0, d.maxMove) ?? byName(names, mv);
-      if (id !== undefined) save.setMove(m, i, id);
+      if (id !== undefined && (id === 0 || d.moves[id])) save.setMove(m, i, id);
     });
   }
   if (Array.isArray(p.ivs)) p.ivs.forEach((v, i) => i < m.ivs.length && (m.ivs[i] = int(v, 0, save.maxIv) ?? m.ivs[i]));

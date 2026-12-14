@@ -23,6 +23,8 @@ interface Props {
 const DRAG = "application/x-eff1gy-slot";
 const same = (a: Loc | null, b: Loc) => !!a && a.box === b.box && a.index === b.index;
 
+const plainName = (name: string, i: number) => !name.trim() || name.trim() === `Box ${i + 1}`;
+export const boxLabel = (save: SaveFile, i: number) => (plainName(save.boxes[i]?.name ?? "", i) ? t("Box {n}", { n: i + 1 }) : save.boxes[i].name.trim());
 export const formName = (save: SaveFile, m: Mon) => (m.form && !m.bad ? save.info(m)?.n : undefined);
 
 const IllegalMark = () => (
@@ -124,7 +126,7 @@ export function Storage({ save, box, setBox, sel, filter, onSelect, onOpen, onMo
         <div className="box-head">
           <button className="btn ghost icon" onClick={() => setBox((box + count - 1) % count)}><Icon name="chevronLeft" /></button>
           <div className="box-name">
-            <input value={save.boxNameLen ? current.name.trimEnd() : t("Box {n}", { n: box + 1 })} placeholder={t("Box {n}", { n: box + 1 })} readOnly={!save.boxNameLen}
+            <input value={save.boxNameLen && !plainName(current.name, box) ? current.name.trimEnd() : save.boxNameLen ? "" : t("Box {n}", { n: box + 1 })} placeholder={t("Box {n}", { n: box + 1 })} readOnly={!save.boxNameLen}
               maxLength={save.boxNameLen || undefined} spellCheck={false}
               onChange={(e) => { current.name = save.cleanText(e.target.value, save.boxNameLen); onChange(); }} />
           </div>
@@ -159,7 +161,7 @@ export function Storage({ save, box, setBox, sel, filter, onSelect, onOpen, onMo
             const n = b.slots.filter(Boolean).length;
             const hit = !!filter && b.slots.some((m) => m && matches(save, m, filter));
             return (
-              <button key={i} className={"pip" + (i === box ? " on" : "") + (hit ? " hit" : "")} title={b.name.trim() || `Box ${i + 1}`}
+              <button key={i} className={"pip" + (i === box ? " on" : "") + (hit ? " hit" : "")} title={boxLabel(save, i)}
                 onClick={() => setBox(i)}
                 onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG)) { e.preventDefault(); if (i !== box) setBox(i); } }}>
                 {i + 1}

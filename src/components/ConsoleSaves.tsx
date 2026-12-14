@@ -46,27 +46,30 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
   const search = useCallback(async (extra: string[] = []) => {
     if (!desktop?.linkFind) return;
     setBusy(true);
-    const remembered = JSON.parse(localStorage.getItem(KEY) ?? "[]") as string[];
-    const direct = [...remembered, ...extra];
-    const lists = await Promise.all([desktop.linkFind(), direct.length ? desktop.linkFind(direct) : []]);
-    const consoles = lists.flat();
-    const unique = consoles.filter((c, i) => consoles.findIndex((d) => d.host === c.host) === i);
-    const out: { console: LinkConsole; saves: LinkSave[] }[] = [];
-    const needCode: LinkConsole[] = [];
-    for (const c of unique) {
-      const saves = await desktop.linkList!(c.host, c.port, codes()[c.host]).catch((e: unknown) => {
-        if (String(e).includes("wrong code")) needCode.push(c);
-        return null;
-      });
-      if (saves) out.push({ console: c, saves });
+    try {
+      const remembered = JSON.parse(localStorage.getItem(KEY) ?? "[]") as string[];
+      const direct = [...remembered, ...extra];
+      const lists = await Promise.all([desktop.linkFind(), direct.length ? desktop.linkFind(direct) : []]);
+      const consoles = lists.flat();
+      const unique = consoles.filter((c, i) => consoles.findIndex((d) => d.host === c.host) === i);
+      const out: { console: LinkConsole; saves: LinkSave[] }[] = [];
+      const needCode: LinkConsole[] = [];
+      for (const c of unique) {
+        const saves = await desktop.linkList!(c.host, c.port, codes()[c.host]).catch((e: unknown) => {
+          if (String(e).includes("wrong code")) needCode.push(c);
+          return null;
+        });
+        if (saves) out.push({ console: c, saves });
+      }
+      setLocked(needCode);
+      for (const host of extra) {
+        if (!out.some((o) => o.console.host === host) && !needCode.some((c) => c.host === host)) continue;
+        localStorage.setItem(KEY, JSON.stringify([host, ...remembered.filter((h) => h !== host)].slice(0, 4)));
+      }
+      setFound(out);
+    } finally {
+      setBusy(false);
     }
-    setLocked(needCode);
-    for (const host of extra) {
-      if (!out.some((o) => o.console.host === host) && !needCode.some((c) => c.host === host)) continue;
-      localStorage.setItem(KEY, JSON.stringify([host, ...remembered.filter((h) => h !== host)].slice(0, 4)));
-    }
-    setFound(out);
-    setBusy(false);
   }, []);
 
   useEffect(() => {

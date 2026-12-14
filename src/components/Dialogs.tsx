@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { said, t } from "../lib/i18n";
 import type { UpdateStatus } from "../desktop";
 import { PARTY, type Loc, type Mon, type SaveFile } from "../lib";
@@ -8,12 +8,34 @@ import type { PokerusState } from "../lib/pokerus";
 import { check, type Issue, type Learnsets } from "../lib/check";
 import { Icon } from "./Icon";
 import { Sprite } from "./Sprite";
-import { formName, matches } from "./Storage";
+import { boxLabel, formName, matches } from "./Storage";
 import { Check, Num, Seg } from "./controls";
 
+const stack: object[] = [];
+
+export function useEscape(onClose: () => void) {
+  const latest = useRef(onClose);
+  latest.current = onClose;
+  useEffect(() => {
+    const me = {};
+    stack.push(me);
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || stack[stack.length - 1] !== me) return;
+      e.preventDefault();
+      latest.current();
+    };
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+      stack.splice(stack.indexOf(me), 1);
+    };
+  }, []);
+}
+
 export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  useEscape(onClose);
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === "Escape" && onClose()}>
+    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={"sheet" + (wide ? " wide" : "")} role="dialog" aria-label={title}>
         <header>
           <h2>{title}</h2>
@@ -145,7 +167,7 @@ export function CheckDialog({ save, learn, onJump, onClose, seriousOnly }: Check
             <Sprite species={m.species} form={formName(save, m)} shiny={!m.bad && save.isShiny(m)} egg={m.isEgg} bad={m.bad} />
             <span className="who">
               <b>{m.bad ? t("Unreadable") : m.nickname || save.data.species[m.species]?.n}</b>
-              <small>{t("{box} · slot {n}", { box: loc.box === PARTY ? t("Party") : save.boxes[loc.box].name.trim() || t("Box {n}", { n: loc.box + 1 }), n: loc.index + 1 })}</small>
+              <small>{t("{box} · slot {n}", { box: loc.box === PARTY ? t("Party") : boxLabel(save, loc.box), n: loc.index + 1 })}</small>
             </span>
             <span className="why">
               {issues.map((i) => <span key={i.text} className={i.severe ? "sev" : ""}>{i.text}</span>)}
@@ -194,7 +216,7 @@ export function LegalizeDialog({ save, fixes, stuck, left, onRevert, onJump, onC
     });
   };
   const kept = fixes.length - undone.size;
-  const where = (loc: Loc) => t("{box} · slot {n}", { box: loc.box === PARTY ? t("Party") : save.boxes[loc.box].name.trim() || t("Box {n}", { n: loc.box + 1 }), n: loc.index + 1 });
+  const where = (loc: Loc) => t("{box} · slot {n}", { box: loc.box === PARTY ? t("Party") : boxLabel(save, loc.box), n: loc.index + 1 });
 
   return (
     <Dialog title={t("Make Legal")} onClose={onClose} wide>
@@ -279,6 +301,7 @@ export function UpdateDialog({ status, version, onCheck, onInstall, onClose }: U
     onCheck();
   };
 
+  useEscape(onClose);
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="dialog updater">

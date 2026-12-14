@@ -13,7 +13,7 @@ import { EventsPanel } from "./components/Events";
 import { GiftDialog } from "./components/Gifts";
 import { buildGift, eventPlace, type Gift } from "./lib/giftdb";
 import type { Recovered } from "./lib/recover";
-import { Dialog } from "./components/Dialogs";
+import { Dialog, useEscape } from "./components/Dialogs";
 import { BatchDialog, CheckDialog, LegalizeDialog, LivingDexDialog, ShowdownDialog, UpdateDialog, type LegalFix, type Stuck } from "./components/Dialogs";
 import { livingDex, type DexOptions } from "./lib/livingdex";
 import { applyShowdown, parseShowdown, toShowdown } from "./lib/showdown";
@@ -86,8 +86,14 @@ interface Toast {
 
 let toastId = 0;
 
+function AboutEscape({ onClose }: { onClose: () => void }) {
+  useEscape(onClose);
+  return null;
+}
+
 export function App() {
   const [doc, setDoc] = useState<Doc | null>(null);
+  const docGen = useRef(0);
   const [rev, setRev] = useState(0);
   const [unsaved, setUnsaved] = useState(false);
   const [sel, setSel] = useState<Loc | null>(null);
@@ -137,7 +143,6 @@ export function App() {
   });
   const search = useRef<HTMLInputElement>(null);
   const dirty = useRef(false);
-  dirty.current = unsaved;
 
   const save = doc?.save ?? null;
 
@@ -172,16 +177,19 @@ export function App() {
     };
   }, [view, save, work]);
 
-  const applyBlocks = useCallback(async () => {
+  dirty.current = unsaved || !!work?.dirty;
+
+  const applyBlocks = useCallback(async (): Promise<SaveFile | boolean> => {
     if (!work?.dirty || !save) return true;
     try {
       const next = await openSave(work.save.packRaw() ?? work.save.export(), save.fileName || "main");
+      docGen.current++;
       setDoc((d) => (d ? { ...d, save: next } : d));
       setBox((b) => Math.min(b, next.boxes.length - 1));
       setUnsaved(true);
       setWork(null);
       toast(t("Block edits applied"));
-      return true;
+      return next;
     } catch (e) {
       toast(t("The edited save doesn't open anymore, so nothing was applied: {error}", { error: said(e) }), true);
       return false;
@@ -200,6 +208,7 @@ export function App() {
   const changed = useCallback(() => {
     history.current?.record();
     edits.current++;
+    setHover(null);
     setRev((r) => r + 1);
     setUnsaved(true);
   }, []);
@@ -221,6 +230,7 @@ export function App() {
     const h = history.current;
     if (!h || !(redo ? h.redo() : h.undo())) return;
     edits.current++;
+    setHover(null);
     setRev((r) => r + 1);
     setUnsaved(true);
   }, []);
@@ -284,6 +294,7 @@ export function App() {
     if (dirty.current && !window.confirm(t("Discard unsaved changes?"))) return;
     try {
       const next = await openSave(file.data, file.name);
+      docGen.current++;
       setDoc({ save: next, path: file.path, emulator, live: !!emulator, link });
       onDisk.current = file.data;
       written.current = null;
@@ -323,20 +334,28 @@ export function App() {
     if (file) await load(file);
   }, [load]);
 
-  const write = useCallback(async (saveAs: boolean) => {
+  const saveNowRef = useRef<(saveAs: boolean) => Promise<void>>(async () => {});
+  const saveNow = useCallback((saveAs: boolean) => saveNowRef.current(saveAs), []);
+  const writeDoc = useCallback(async (doc: Doc | null, saveAs: boolean) => {
     if (!doc) return;
     const keep = backupOn.current ? getSettings().keepBackups : 0;
     const target = doc.link ? t("the {game} save on your {console}", { game: doc.link.game, console: doc.link.console }) : doc.path.split(/[\\/]/).pop();
     if (desktop && !saveAs && (doc.path || doc.link) && getSettings().confirmSave && !window.confirm(t("Overwrite {target}?", { target: target ?? "" }))) return;
     try {
       const at = edits.current;
+      const gen = docGen.current;
       const bytes = doc.save.export();
       if (desktop?.linkPut && doc.link && !saveAs) {
         const l = doc.link;
         await desktop.linkPut(l.host, l.port, l.id, l.media, bytes, l.code);
         const sent = await openSave(bytes, doc.save.fileName || "main");
-        if (edits.current === at) setDoc({ save: sent, path: "", link: l });
-        setUnsaved(edits.current !== at);
+        if (docGen.current === gen) {
+          if (edits.current === at) {
+            docGen.current++;
+            setDoc({ save: sent, path: "", link: l });
+          }
+          setUnsaved(edits.current !== at);
+        }
         toast(t("Saved to your {console}. Start the game to see your changes.", { console: l.console }));
         return;
       }
@@ -356,6 +375,11 @@ export function App() {
       }
       const same = path === doc.path;
       const saved = await openSave(bytes, name);
+      if (docGen.current !== gen) {
+        toast(desktop ? t("Saved") : t("Exported"));
+        return;
+      }
+      docGen.current++;
       const newer = edits.current !== at;
       setDoc({ save: newer ? doc.save : saved, path, emulator: same ? doc.emulator : undefined, live: same && doc.live });
       setUnsaved(newer);
@@ -371,13 +395,19 @@ export function App() {
     } catch (e) {
       toast(t("Could not save: {error}", { error: said(e) }), true);
     }
-  }, [doc, toast]);
+  }, [toast]);
+  const write = useCallback((saveAs: boolean, fresh?: SaveFile) => writeDoc(fresh && doc ? { ...doc, save: fresh } : doc, saveAs), [doc, writeDoc]);
+  saveNowRef.current = async (saveAs: boolean) => {
+    const applied = view === "Blocks" ? await applyBlocks() : true;
+    if (applied) await write(saveAs, applied === true ? undefined : applied);
+  };
 
   const reload = useCallback(async (f: OpenedFile) => {
     const d = docRef.current;
     if (!d) return;
     const next = await openSave(f.data, f.name);
     onDisk.current = f.data;
+    docGen.current++;
     setDoc({ save: next, path: d.path, emulator: d.emulator, live: true });
     setBox((b) => Math.min(b, next.boxes.length - 1));
     setUnsaved(false);
@@ -460,6 +490,7 @@ export function App() {
   const closeDoc = useCallback(() => {
     if (dirty.current && !window.confirm(t("Discard unsaved changes?"))) return;
     setLiveNote(null);
+    docGen.current++;
     setDoc(null);
     setSel(null);
     setUnsaved(false);
@@ -614,7 +645,7 @@ export function App() {
     if (!save || !clip || !sel) return;
     if (sel.box === PARTY && !save.get(sel) && save.party.length >= 6) return;
     const { mon: arrived, reason, dropped } = adopt(clip.from, save, clip.mon);
-    if (!arrived) return toast(reason ?? "That Pokémon cannot be pasted here", true);
+    if (!arrived) return toast(reason ?? t("That Pokémon cannot be pasted here"), true);
     place(sel, arrived);
     if (dropped.length) toast(t("Left behind: {list}", { list: dropped.join(", ") }));
   }, [save, clip, sel, place, toast]);
@@ -629,7 +660,7 @@ export function App() {
     if (!save || !mon || mon.bad) return;
     const bytes = save.exportMon(mon);
     if (!bytes) return;
-    const name = `${String(mon.species).padStart(3, "0")} - ${mon.nickname || save.data.species[mon.species]?.n}.${save.monExt}`;
+    const name = `${String(mon.species).padStart(3, "0")} - ${mon.nickname || save.data.species[mon.species]?.n}`.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_") + `.${save.monExt}`;
     if (desktop) await desktop.saveAs(name, bytes, save.monExt);
     else download(name, bytes);
   }, [save, mon]);
@@ -700,8 +731,8 @@ export function App() {
         items: [
           { label: t("Open…"), shortcut: "Ctrl+O", run: () => void openDialog() },
           { label: "Holding an Eff1gy…", run: () => void holdEff1gy() },
-          { label: desktop ? t("Save") : t("Export"), shortcut: "Ctrl+S", disabled: !has, run: () => void write(false) },
-          ...(desktop ? [{ label: t("Save As…"), shortcut: "Ctrl+Shift+S", disabled: !has, run: () => void write(true) }] : []),
+          { label: desktop ? t("Save") : t("Export"), shortcut: "Ctrl+S", disabled: !has, run: () => void saveNow(false) },
+          ...(desktop ? [{ label: t("Save As…"), shortcut: "Ctrl+Shift+S", disabled: !has, run: () => void saveNow(true) }] : []),
           ...(desktop && recent.length
             ? [null, ...recent.map((p) => ({
                 label: p.split(/[\\/]/).slice(-2).join(" / "),
@@ -837,7 +868,7 @@ export function App() {
     },
   };
 
-  const total = useMemo(() => (save ? [...save.all()].length : 0), [save, unsaved, doc]);
+  const total = useMemo(() => (save ? [...save.all()].length : 0), [save, unsaved, doc, rev]);
   const failed = save?.checks.filter((c) => !c.ok) ?? [];
   const hoverText = save && hover && !hover.bad
     ? [hover.isEgg ? t("Egg") : hover.nickname || save.data.species[hover.species]?.n, t("Lv. {level}", { level: hover.level }),
@@ -940,7 +971,7 @@ export function App() {
                   <button className="btn" onClick={() => void applyBlocks()}>{t("Apply changes")}</button>
                 </>
               )}
-              <button className="btn primary" disabled={!unsaved && !work?.dirty} onClick={() => void applyBlocks().then((ok) => { if (ok) void write(false); })}>{desktop ? t("Save") : t("Export")}</button>
+              <button className="btn primary" disabled={!unsaved && !work?.dirty} onClick={() => void saveNow(false)}>{desktop ? t("Save") : t("Export")}</button>
             </div>
             {view === "Boxes" && (
               <Storage
@@ -1112,6 +1143,7 @@ export function App() {
       )}
       {ctx && <MenuPanel items={contextItems} x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} />}
       {fileOver && <div className="dropzone">{t("Drop to open")}</div>}
+      {about && <AboutEscape onClose={() => setAbout(false)} />}
       {about && (
         <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && setAbout(false)}>
           <div className="dialog">

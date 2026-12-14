@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { cloneMon, type Mon, type Option, type SaveFile } from "./model";
 
 const plain = (label: string) => label.replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase();
@@ -9,8 +10,8 @@ export function adopt(from: SaveFile, to: SaveFile, src: Mon): { mon: Mon | null
   if (from.constructor === to.constructor) return { mon: cloneMon(src), dropped: [] };
   const dropped: string[] = [];
   const name = from.data.species[src.species]?.n;
-  if (src.bad || !name) return { mon: null, reason: "That Pokémon could not be read", dropped };
-  if (to.data.species[src.species]?.n !== name) return { mon: null, reason: `${name} is not in ${to.game}`, dropped };
+  if (src.bad || !name) return { mon: null, reason: t("That Pokémon could not be read"), dropped };
+  if (to.data.species[src.species]?.n !== name) return { mon: null, reason: t("{name} is not in {game}", { name, game: to.game }), dropped };
 
   const m = to.blank();
   to.setSpecies(m, src.species);
@@ -18,7 +19,7 @@ export function adopt(from: SaveFile, to: SaveFile, src: Mon): { mon: Mon | null
     const label = from.formOptions(src).find(([v]) => v === src.form)?.[1];
     const hit = byLabel(to.formOptions(m), label);
     if (hit) m.form = hit[0];
-    else dropped.push("form");
+    else dropped.push(t("Form"));
   }
 
   const isDefault = !src.nickname || plain(src.nickname) === plain(name);
@@ -34,7 +35,7 @@ export function adopt(from: SaveFile, to: SaveFile, src: Mon): { mon: Mon | null
   m.ppUps = [0, 0, 0, 0];
   src.moves.forEach((move, i) => {
     if (!move) return;
-    if (to.data.moves[move]?.n !== from.data.moves[move]?.n) return void dropped.push(from.data.moves[move]?.n ?? `move ${move}`);
+    if (to.data.moves[move]?.n !== from.data.moves[move]?.n) return void dropped.push(from.data.moves[move]?.n ?? `#${move}`);
     m.ppUps[slot] = src.ppUps[i];
     to.setMove(m, slot++, move);
   });
@@ -68,7 +69,7 @@ export function adopt(from: SaveFile, to: SaveFile, src: Mon): { mon: Mon | null
     const label = from.data.items.get(src.item);
     const hit = label ? [...to.data.items].find(([, l]) => l === label) : undefined;
     if (hit) m.item = hit[0];
-    else dropped.push(label ?? "held item");
+    else dropped.push(label ?? t("Held item"));
   }
   const ball = byLabel(to.lists.balls, from.lists.balls.find(([v]) => v === src.ball)?.[1]);
   if (ball) m.ball = ball[0];

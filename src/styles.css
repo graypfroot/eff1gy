@@ -812,3 +812,11 @@ textarea.field.showdown { width: 100%; min-height: 280px; height: auto; padding:
 .fix-row .why span svg { flex: none; color: var(--good); transform: translateY(1px); }
 .fix-row .why .still { color: var(--bad); }
 .fix-row .why .still svg { color: var(--bad); }
+.verdict { white-space: nowrap; flex: none; }
+.seg button { white-space: nowrap; flex: none; }
+@media (max-width: 760px) {
+  .titlebar { overflow-x: auto; scrollbar-width: none; }
+  .titlebar::-webkit-scrollbar, .toolbar > .seg::-webkit-scrollbar { display: none; }
+  .menu-btn { flex: none; }
+  .toolbar > .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+}

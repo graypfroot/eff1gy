@@ -162,8 +162,8 @@ export function useShortcuts(menus: MenuDef[]) {
         for (const item of menu.items) {
           if (!item?.shortcut || item.shortcut !== combo) continue;
           const plain = !e.ctrlKey && !e.metaKey;
-          const clipboard = combo === "Ctrl+C" || combo === "Ctrl+V" || combo === "Ctrl+X";
-          if (typing && (plain || clipboard)) return;
+          const editing = /^Ctrl\+(Shift\+)?(C|V|X|A|Z|Y|ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Home|End|Backspace|Delete)$/.test(combo);
+          if (typing && (plain || editing)) return;
           if (document.querySelector(".combo-pop, .scrim")) return;
           e.preventDefault();
           if (!item.disabled) item.run?.();

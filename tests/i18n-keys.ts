@@ -20,7 +20,8 @@ export const RUNTIME_KEYS = [
   "can't read the current save", "couldn't write the save", "unknown request", "can't read that save, close the game first",
   "can't read the current save, close the game first", "couldn't write the save, the old one was put back",
   "The console stopped answering", "The console sent something unexpected", "The console sent something too big to be a save", "The connection dropped",
-  "File is too large to be a save", "Eff1gy can only open files you picked",
+  "File is too large to be a save", "Eff1gy can only open files you picked", "Eff1gy Link isn't open on the console", "That plugin is too big",
+  "Plugins have to be .js files",
   "Discard unsaved changes?", "Discard", "Cancel", "Save files", "All files", "Pokémon files", "Edit",
   "PC storage", "Misc", "Save data", "General block", "Storage block", "Current box", "Clock offset", "Berries last grew",
 ];

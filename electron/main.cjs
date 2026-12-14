@@ -67,7 +67,7 @@ async function copyNow(prefix, data, keep, skipIfSame) {
   for (const f of await fs.readdir(dir)) {
     if (!f.startsWith(prefix) || !f.endsWith(".bak")) continue;
     const rest = f.slice(prefix.length);
-    const n = /^(\d{6})\.\d{4}-\d\d-\d\dT[\d-]+\.bak$/.exec(rest);
+    const n = /^(\d{6,})\.\d{4}-\d\d-\d\dT[\d-]+\.bak$/.exec(rest);
     if (n) mine.push({ f, n: Number(n[1]) });
     else if (/^\d{4}-\d\d-\d\dT[\d-]+\.bak$/.test(rest)) mine.push({ f, n: -1 });
   }
@@ -321,7 +321,7 @@ ipcMain.handle("plugins:add", async () => {
   const src = r.canceled ? null : r.filePaths[0];
   if (!src) return null;
   if ((await fs.stat(src)).size > PLUGIN_MAX) throw new Error("That plugin is too big");
-  const id = path.basename(src).replace(/[^\w .()-]/g, "_").slice(-80);
+  const id = path.basename(src).replace(/\.js$/i, ".js").replace(/[^\w .()-]/g, "_").slice(-80);
   if (!pluginName(id)) throw new Error("Plugins have to be .js files");
   const code = await fs.readFile(src, "utf8");
   await fs.mkdir(pluginDir(), { recursive: true });
