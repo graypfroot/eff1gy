@@ -37,7 +37,7 @@ export function family(species: number) {
 
 function checked(save: SaveFile, m: Mon) {
   const og = GEN_OF[m.originGame];
-  if (m.isEgg || m.bad || m.fateful || !og || (og >= 7 ? save.gen < og : og !== save.gen)) return null;
+  if (m.isEgg || m.bad || m.fateful || !og || (og >= 6 ? save.gen < og : og !== save.gen)) return null;
   const table = DATA.games[m.originGame];
   if (!table || m.x?.nSparkle) return null;
   if (save.gen === 3) return m.metLevel > 0 && m.metLocation < 253 ? table : null;
@@ -119,7 +119,7 @@ function transfer(games: number[], m: Mon, at: number) {
 export function placeEncounter(save: SaveFile, m: Mon, ownGameOnly = false) {
   const gen = save.gen;
   const og = GEN_OF[m.originGame];
-  if (og === 8 || (og === 7 && gen > 7)) {
+  if (og === 8 || ((og === 6 || og === 7) && gen > og)) {
     if (gen >= og) tryGames(ownGameOnly ? [m.originGame] : ORDER[m.originGame], m, true);
     return;
   }

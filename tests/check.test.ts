@@ -1054,3 +1054,29 @@ describe("gen 5 encounters", () => {
     expect(enc(c.s, c.m)).toBeUndefined();
   });
 });
+
+describe("x/y encounters", () => {
+  const enc = (s: SaveFile, m: Mon) => check(s, m, null).find((i) => /can't be found|only has it/.test(i.text));
+  const caught = async (kind: string, species: number, origin: number, at: number, metLevel: number) => {
+    const s = await open(kind);
+    const m = make(s, species, [33], 70);
+    Object.assign(m, { originGame: origin, metLocation: at, metLevel, eggLocation: 0, fateful: false });
+    return { s, m };
+  };
+
+  it("checks kalos tables, ambushes and fossils", async () => {
+    let c = await caught("oras", 659, 24, 12, 3);
+    expect(enc(c.s, c.m)).toBeUndefined();
+    c = await caught("oras", 445, 24, 12, 3);
+    expect(enc(c.s, c.m)?.text).toBe("Garchomp can't be found at Route 2 in X");
+    c = await caught("oras", 528, 25, 132, 17);
+    expect(enc(c.s, c.m)).toBeUndefined();
+    c = await caught("oras", 697, 25, 44, 20);
+    expect(enc(c.s, c.m)).toBeUndefined();
+  });
+
+  it("keeps checking after bank and home", async () => {
+    const c = await caught("sv", 445, 24, 12, 3);
+    expect(enc(c.s, c.m)?.text).toBe("Garchomp can't be found where it was met in X");
+  });
+});

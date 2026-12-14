@@ -484,12 +484,12 @@ const heartgold = repo("pokeheartgold", [
     if (!g || at === undefined || at >= 30000 || !sp) continue;
     add(g, at, sp, Number(lo), Number(hi));
   }
-  const UNOVA = { black: 21, white: 20, "black-2": 23, "white-2": 22 };
-  const unova = new Map(versions.map((r) => [r[0], UNOVA[r[2]]]));
-  const index5 = new Map(indices.filter((r) => r[1] === "5").map((r) => [r[0], Number(r[2])]));
+  const OLDER = { black: [21, "5"], white: [20, "5"], "black-2": [23, "5"], "white-2": [22, "5"], x: [24, "6"], y: [25, "6"] };
+  const older = new Map(versions.map((r) => [r[0], OLDER[r[2]]]));
+  const indexOf = { 5: new Map(indices.filter((r) => r[1] === "5").map((r) => [r[0], Number(r[2])])), 6: new Map(indices.filter((r) => r[1] === "6").map((r) => [r[0], Number(r[2])])) };
   for (const [, ver, area, , mon, lo, hi] of rows) {
-    const g = unova.get(ver);
-    const at = g && index5.get(areaLoc.get(area));
+    const [g, gen] = older.get(ver) ?? [];
+    const at = g && indexOf[gen].get(areaLoc.get(area));
     const sp = speciesOf.get(mon);
     if (!g || at === undefined || at >= 30000 || !sp) continue;
     add(g, at, sp, Number(lo), Number(hi));
@@ -514,9 +514,11 @@ const heartgold = repo("pokeheartgold", [
 }
 
 {
-  const gen5 = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "data", "gen5-encounters.json"), "utf8"));
-  for (const [g, places] of Object.entries(gen5)) {
-    for (const [at, list] of Object.entries(places)) for (const [sp, lo, hi] of list) add(Number(g), Number(at), sp, lo, hi);
+  for (const file of ["gen5-encounters.json", "gen6-encounters.json"]) {
+    const dumped = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "data", file), "utf8"));
+    for (const [g, places] of Object.entries(dumped)) {
+      for (const [at, list] of Object.entries(places)) for (const [sp, lo, hi] of list) add(Number(g), Number(at), sp, lo, hi);
+    }
   }
 }
 
@@ -588,6 +590,13 @@ const heartgold = repo("pokeheartgold", [
   put(B2W2, "Driftveil City", ["Zorua"], 25);
   put(B2W2, "Floccesy Town", ["Gible", "Dratini"], 1);
   put([...BW, ...B2W2], "Marvelous Bridge", ["Magikarp"], 5);
+}
+
+{
+  const L6 = JSON.parse(readFileSync(join(dirname(out), "gen6.json"), "utf8")).locations;
+  const at = (name) => Object.keys(L6).filter((k) => L6[k] === name).map(Number);
+  const fossils = ["Tyrunt", "Amaura", "Omanyte", "Kabuto", "Aerodactyl", "Lileep", "Anorith", "Cranidos", "Shieldon", "Tirtouga", "Archen"];
+  for (const g of [24, 25]) for (const a of at("Ambrette Town")) for (const n of fossils) add(g, a, Dex.species.get(n).num, 20, 20);
 }
 
 const prevo = {};
