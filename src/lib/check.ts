@@ -7,6 +7,7 @@ import { encounterIssue } from "./encounters";
 import { ballIssues } from "./balls";
 import { transferIssues } from "./transfers";
 import { shinyIssue } from "./shiny";
+import { hiddenIssues } from "./hidden";
 
 export interface Issue {
   text: string;
@@ -270,6 +271,7 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   for (const t of transferIssues(save, m)) issues.push(t);
   const locked = shinyIssue(save, m);
   if (locked) issues.push(locked);
+  for (const h of hiddenIssues(save, m)) issues.push(h);
 
   const htLevel = /Scarlet|Violet/.test(save.game) ? 50 : /Z-A|Arceus/.test(save.game) ? 0 : 100;
   const trained = Object.keys(m.x).filter((k) => k.startsWith("hyper") && m.x[k] && k.slice(5) in IV_OF);

@@ -48,3 +48,17 @@ for (const s of Dex.species.all()) {
 
 await writeFile(out, JSON.stringify(events));
 console.log(`${Object.keys(events).length} species with events`);
+
+const hidden = { unreleased: {}, maleOnly: {} };
+for (const gen of [5, 6, 7]) {
+  const dex = Dex.forGen(gen);
+  hidden.unreleased[gen] = [];
+  hidden.maleOnly[gen] = [];
+  for (const s of dex.species.all()) {
+    if (s.num < 1 || s.forme || !s.exists || !s.abilities.H) continue;
+    if (s.unreleasedHidden) hidden.unreleased[gen].push(s.num);
+    if (s.maleOnlyHidden) hidden.maleOnly[gen].push(s.num);
+  }
+}
+await writeFile(join(dirname(out), "hidden.json"), JSON.stringify(hidden));
+console.log(`hidden abilities: ${[5, 6, 7].map((g) => `gen ${g} ${hidden.unreleased[g].length} unreleased, ${hidden.maleOnly[g].length} male only`).join("; ")}`);

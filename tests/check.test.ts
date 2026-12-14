@@ -656,3 +656,47 @@ describe("shiny locks", () => {
     expect(locked(s, m)?.text).toBe("Pokémon from the Dream Radar are never shiny");
   });
 });
+
+describe("hidden abilities", () => {
+  const ha = (s: SaveFile, m: Mon) => check(s, m, null).find((i) => /hidden ability/.test(i.text));
+  const mon = async (kind: string, species: number, origin: number, gender?: "M" | "F") => {
+    const s = await open(kind);
+    const m = make(s, species, [33], 50);
+    m.originGame = origin;
+    m.fateful = false;
+    if (gender) m.genderId = gender === "M" ? 0 : 1;
+    if (s.gen === 5) s.setAbility(m, (s.info(m) as unknown as { h: number }).h);
+    else s.setAbility(m, 4);
+    return { s, m };
+  };
+
+  it("never lets Gen 3/4 Pokémon have one", async () => {
+    const { s, m } = await mon("oras", 399, 12);
+    m.metLocation = 30001;
+    expect(ha(s, m)?.text).toBe("Pokémon from Gen 3 and 4 games never have their hidden ability");
+    expect(legalize(s, m, null)).toBe(true);
+    expect(m.abilityNum).not.toBe(4);
+    expect(ha(s, m)).toBeUndefined();
+  });
+
+  it("knows what Gen 5 never handed out", async () => {
+    const { s, m } = await mon("b2w2", 152, 23);
+    expect(ha(s, m)?.text).toBe("Chikorita's hidden ability wasn't out yet in Gen 5");
+    legalize(s, m, null);
+    expect(m.x.hiddenAbility).toBe(0);
+  });
+
+  it("knows Gen 5 Kanto starters only had it as males", async () => {
+    const female = await mon("b2w2", 1, 23, "F");
+    expect(ha(female.s, female.m)?.text).toBe("In Gen 5, Bulbasaur could only have its hidden ability as a male");
+    const male = await mon("b2w2", 1, 23, "M");
+    expect(ha(male.s, male.m)).toBeUndefined();
+  });
+
+  it("tracks releases per generation", async () => {
+    const heatran = await mon("usum", 485, 32);
+    expect(ha(heatran.s, heatran.m)).toBeTruthy();
+    const raikou = await mon("usum", 243, 32);
+    expect(ha(raikou.s, raikou.m)).toBeUndefined();
+  });
+});
