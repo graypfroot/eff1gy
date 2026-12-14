@@ -1,6 +1,8 @@
 import { Dex } from "@pkmn/dex";
+import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { baseSpecies, buildAbilities, buildMoves, loadTables, outDir } from "./lib-lgpe-bdsp.mjs";
 
 const MAX_SPECIES = 493;
@@ -38,7 +40,8 @@ for (let n = 1; n <= MAX_SPECIES; n++) {
 
 const { moves, missing } = buildMoves(dex, MAX_MOVE);
 
-const locations = { 446: "Solaceon Town", 30001: "Link Trade (NPC)", 60010: "Nursery Couple", 65535: "(None)" };
+const placeNames = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "data", "bdsp-locations.txt"), "utf8").split(/\r?\n/).filter(Boolean);
+const locations = { ...Object.fromEntries(placeNames.map((n, i) => [i, n])), 30001: "Link Trade (NPC)", 60010: "Nursery Couple", 65535: "(None)" };
 
 const itemNames = items(8, MAX_ITEM);
 for (let i = 0; i < 100; i++) itemNames[328 + i] = `TM${String(i + 1).padStart(2, "0")}`;
