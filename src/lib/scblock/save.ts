@@ -1,8 +1,8 @@
 import { clamp, rand32, u16le, w16le } from "../bytes";
 import { placeEncounter } from "../encounters";
 import { type GenData, type SpeciesInfo } from "../data";
-import { newMon, SaveFile, type Box, type Feature, type Gender, type Mon, type Option } from "../model";
-import { decryptSave, encryptSave, indexBlocks, type Block } from "./block";
+import { newMon, SaveFile, type Box, type Feature, type Gender, type Mon, type Option, type RawBlock } from "../model";
+import { decryptSave, encryptSave, indexBlocks, T, typeSize, type Block } from "./block";
 import {
   cleanText16, decodePk, emptySlot, exportPk, HYPER_KEYS, importPk, packPk, readText, writeText, type PkLayout,
 } from "./pkm";
@@ -234,6 +234,28 @@ export abstract class SCSave extends SaveFile {
     if (cur && cur.data.length && this.currentBox !== loaded.currentBox) cur.data[0] = this.currentBox;
 
     this.writeGame();
+    return encryptSave(this.blocks);
+  }
+
+  override rawBlocks(): RawBlock[] {
+    const pretty: Record<string, string> = { box: "Boxes", party: "Party", status: "Trainer", boxNames: "Box names", currentBox: "Current box" };
+    const names = new Map(Object.entries(this.cfg.keys).map(([k, v]) => [v as number, pretty[k] ?? k]));
+    const TYPE = Object.fromEntries(Object.entries(T).map(([k, v]) => [v, k]));
+    return this.blocks.map((b) => ({
+      id: b.key.toString(16).padStart(8, "0"),
+      label: names.get(b.key) ?? b.key.toString(16).padStart(8, "0").toUpperCase(),
+      kind: b.type === T.Bool1 || b.type === T.Bool2 ? "Bool" : b.type === T.Array ? `${TYPE[b.sub]}[${b.data.length / typeSize(b.sub)}]` : TYPE[b.type] ?? "?",
+      data: b.data,
+      flag: b.type === T.Bool1 ? false : b.type === T.Bool2 ? true : undefined,
+    }));
+  }
+
+  override setRawFlag(id: string, on: boolean) {
+    const b = this.blocks.find((x) => x.key === parseInt(id, 16));
+    if (b && (b.type === T.Bool1 || b.type === T.Bool2)) b.type = on ? T.Bool2 : T.Bool1;
+  }
+
+  override packRaw() {
     return encryptSave(this.blocks);
   }
 

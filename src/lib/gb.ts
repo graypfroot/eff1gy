@@ -2,6 +2,7 @@ import { bcd, clamp, padded, rand32, same, u16be, u24be, w16be, w24be, wbcd } fr
 import { DATA, type GenData } from "./data";
 import { newMon, SaveFile, type Box, type Feature, type Gender, type Loc, type Mon, type Pocket } from "./model";
 import { decodeText, encodeText, GB, GB_JP, sanitize, type Charset } from "./text";
+import type { RawBlock } from "./model";
 
 interface Region { cs: Charset; name: number; perBox: number; nick: number; ot: number; lang: number }
 
@@ -415,6 +416,11 @@ export class SaveGen1 extends SaveGB {
       }
     });
     d[O.boxIndex] = (init ? 0x80 : 0) | cur;
+    return this.seal(d, banks);
+  }
+
+  private seal(d: Uint8Array, banks: boolean) {
+    const { O, r } = this;
     if (banks) {
       const list = listSize(r, BOX1);
       const half = O.boxes / 2;
@@ -426,6 +432,17 @@ export class SaveGen1 extends SaveGB {
     }
     d[O.sum] = sum8(d, O.name, O.sum);
     return d;
+  }
+
+  private raw: Uint8Array | null = null;
+
+  override rawBlocks(): RawBlock[] {
+    return [{ id: "save", label: "Save data", kind: "SRAM", data: (this.raw ??= this.file.slice()) }];
+  }
+
+  override packRaw() {
+    const d = (this.raw ?? this.file).slice();
+    return this.seal(d, !same(d.subarray(0x4000, 0x8000), this.file.subarray(0x4000, 0x8000)));
   }
 
   override exportMon(m: Mon) {
@@ -677,6 +694,11 @@ export class SaveGen2 extends SaveGB {
       if (b === this.currentBox) writeList(d, O.box, r.perBox, BOX2, false, mons, pack2, r);
     });
 
+    return this.seal(d);
+  }
+
+  private seal(d: Uint8Array) {
+    const { O } = this;
     if (!same(d.subarray(TID2, O.sum1), this.file.subarray(TID2, O.sum1))) {
       const sum = sum16(d, TID2, O.sumEnd);
       for (const o of [O.sum1, O.sum2]) {
@@ -686,6 +708,16 @@ export class SaveGen2 extends SaveGB {
       for (const [from, to, dest] of O.backup) d.copyWithin(dest, from, to);
     }
     return d;
+  }
+
+  private raw: Uint8Array | null = null;
+
+  override rawBlocks(): RawBlock[] {
+    return [{ id: "save", label: "Save data", kind: "SRAM", data: (this.raw ??= this.file.slice()) }];
+  }
+
+  override packRaw() {
+    return this.seal((this.raw ?? this.file).slice());
   }
 
   override exportMon(m: Mon) {

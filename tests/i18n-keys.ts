@@ -22,6 +22,7 @@ export const RUNTIME_KEYS = [
   "The console stopped answering", "The console sent something unexpected", "The console sent something too big to be a save", "The connection dropped",
   "File is too large to be a save", "Eff1gy can only open files you picked",
   "Discard unsaved changes?", "Discard", "Cancel", "Save files", "All files", "Pokémon files", "Edit",
+  "PC storage", "Misc", "Save data", "General block", "Storage block", "Current box",
 ];
 
 const walk = (d: string): string[] =>

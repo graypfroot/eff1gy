@@ -107,6 +107,7 @@ export function Storage({ save, box, setBox, sel, filter, onSelect, onOpen, onMo
                   {!m.bad && <>{t("Lv. {level}", { level: m.level })}{g !== "-" && <span className={g === "M" ? "male" : "female"}> {g === "M" ? "♂" : "♀"}</span>}</>}
                 </span>
               </span>
+              {!m.bad && m.item > 0 && save.has("item") && <HeldItem name={save.data.items.get(m.item)} />}
             </button>
           );
         })}

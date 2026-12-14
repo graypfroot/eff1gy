@@ -6,6 +6,7 @@ import {
 import { BLOCK_INFO, isLGPE } from "./detect";
 import { AV_KEYS, D, decode7b, decrypt7b, encrypt7b, pack7b, SIZE, stats7b, valid7b } from "./pb7";
 import { HT_KEYS, LANGUAGES, readStr, statLabel, SwitchSave, today, writeStr } from "./shared";
+import type { RawBlock } from "../model";
 
 const BLOCKS: [ofs: number, len: number][] = [
   [0x00000, 0x00d90], [0x00e00, 0x00200], [0x01000, 0x00168], [0x01200, 0x01800], [0x02a00, 0x020e8],
@@ -260,8 +261,24 @@ export class SaveLGPE extends SwitchSave {
       });
     });
 
+    return this.seal(out);
+  }
+
+  private seal(out: Uint8Array) {
     BLOCKS.forEach(([ofs, len], id) => w16le(out, checksumOfs(id), crc16(out.subarray(ofs, ofs + len))));
     return out;
+  }
+
+  private raw: Uint8Array | null = null;
+
+  override rawBlocks(): RawBlock[] {
+    const work = (this.raw ??= this.file.slice());
+    const names: Record<number, string> = { 0: "Bag", 2: "Trainer", 5: "Misc", 8: "Party", 9: "Boxes", 10: "Play time" };
+    return BLOCKS.map(([ofs, len], i) => ({ id: String(i), label: names[i] ?? `Block ${i}`, kind: `Block ${i}`, data: work.subarray(ofs, ofs + len) }));
+  }
+
+  override packRaw() {
+    return this.seal((this.raw ?? this.file).slice());
   }
 
   blank(): Mon {

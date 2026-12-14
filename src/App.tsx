@@ -6,6 +6,7 @@ import { check, loadLearnsets, type Learnsets } from "./lib/check";
 import { History } from "./lib/history";
 import { legalize } from "./lib/legalize";
 import { adopt } from "./lib/transfer";
+import { BlocksPanel } from "./components/Blocks";
 import { BatchDialog, CheckDialog, LegalizeDialog, LivingDexDialog, ShowdownDialog, UpdateDialog, type LegalFix } from "./components/Dialogs";
 import { livingDex, type DexOptions } from "./lib/livingdex";
 import { applyShowdown, parseShowdown, toShowdown } from "./lib/showdown";
@@ -38,7 +39,7 @@ const NOTICES: Notice[] = [
   { tone: "free", title: "Free and ad-free for life", text: FREE },
 ];
 
-type View = "Boxes" | "Trainer" | "Bag";
+type View = "Boxes" | "Trainer" | "Bag" | "Blocks";
 
 interface Doc {
   save: SaveFile;
@@ -84,7 +85,8 @@ export function App() {
   const [unsaved, setUnsaved] = useState(false);
   const [sel, setSel] = useState<Loc | null>(null);
   const [box, setBox] = useState(0);
-  const [view, setView] = useState<View>("Boxes");
+  const [view, setViewNow] = useState<View>("Boxes");
+  const [work, setWork] = useState<{ save: SaveFile; dirty: boolean } | null>(null);
   const [pane, setPane] = useState<"boxes" | "mon">("boxes");
   const narrow = useNarrow();
   const [filter, setFilter] = useState("");
@@ -130,6 +132,7 @@ export function App() {
   dirty.current = unsaved;
 
   const save = doc?.save ?? null;
+
   const mon = save && sel ? save.get(sel) : null;
 
   const toast = useCallback((text: string, err = false) => {
@@ -137,6 +140,41 @@ export function App() {
     setToasts((t) => [...t, { id, text, err }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), err ? 5000 : 2400);
   }, []);
+
+  useEffect(() => setWork(null), [save]);
+
+  useEffect(() => {
+    if (view !== "Blocks" || !save || work) return;
+    let live = true;
+    void openSave(save.export(), save.fileName || "main").then((w) => live && setWork({ save: w, dirty: false }));
+    return () => {
+      live = false;
+    };
+  }, [view, save, work]);
+
+  const applyBlocks = useCallback(async () => {
+    if (!work?.dirty || !save) return true;
+    try {
+      const next = await openSave(work.save.packRaw() ?? work.save.export(), save.fileName || "main");
+      setDoc((d) => (d ? { ...d, save: next } : d));
+      setBox((b) => Math.min(b, next.boxes.length - 1));
+      setUnsaved(true);
+      setWork(null);
+      toast(t("Block edits applied"));
+      return true;
+    } catch (e) {
+      toast(t("The edited save doesn't open anymore, so nothing was applied: {error}", { error: said(e) }), true);
+      return false;
+    }
+  }, [work, save, toast]);
+
+  const setView = useCallback((to: View) => {
+    if (view === "Blocks" && to !== "Blocks" && work?.dirty) void applyBlocks().then((ok) => ok && setViewNow(to));
+    else {
+      if (to !== "Blocks") setWork(null);
+      setViewNow(to);
+    }
+  }, [view, work, applyBlocks]);
 
   const changed = useCallback(() => {
     history.current?.record();
@@ -629,6 +667,7 @@ export function App() {
           { label: t("Boxes"), shortcut: "Ctrl+1", disabled: !has, run: () => setView("Boxes") },
           { label: t("Trainer"), shortcut: "Ctrl+2", disabled: !has, run: () => setView("Trainer") },
           { label: t("Bag"), shortcut: "Ctrl+3", disabled: !has, run: () => setView("Bag") },
+          { label: t("Blocks"), shortcut: "Ctrl+4", disabled: !has || !save?.rawBlocks().length, run: () => setView("Blocks") },
           null,
           { label: t("Find"), shortcut: "Ctrl+F", disabled: !has, run: () => { setView("Boxes"); setTimeout(() => search.current?.focus()); } },
           { label: t("Previous Box"), shortcut: "Ctrl+ArrowLeft", disabled: !has, run: () => save && setBox((b) => (b + save.boxes.length - 1) % save.boxes.length) },
@@ -795,6 +834,7 @@ export function App() {
                 { id: "Boxes", label: <><Icon name="box" size={14} />{t("Boxes")}</> },
                 { id: "Trainer", label: <><Icon name="user" size={14} />{t("Trainer")}</> },
                 { id: "Bag", label: <><Icon name="bag" size={14} />{t("Bag")}</> },
+                { id: "Blocks", label: <><Icon name="grid" size={14} />{t("Blocks")}</> },
               ]} />
               <span className="grow" />
               {view === "Boxes" && (
@@ -805,7 +845,13 @@ export function App() {
                   {filter && <button onClick={() => setFilter("")}><Icon name="x" size={13} /></button>}
                 </div>
               )}
-              <button className="btn primary" disabled={!unsaved} onClick={() => void write(false)}>{desktop ? "Save" : "Export"}</button>
+              {view === "Blocks" && work?.dirty && (
+                <>
+                  <button className="btn" onClick={() => setWork(null)}>{t("Discard")}</button>
+                  <button className="btn" onClick={() => void applyBlocks()}>{t("Apply changes")}</button>
+                </>
+              )}
+              <button className="btn primary" disabled={!unsaved && !work?.dirty} onClick={() => void applyBlocks().then((ok) => { if (ok) void write(false); })}>{desktop ? t("Save") : t("Export")}</button>
             </div>
             {view === "Boxes" && (
               <Storage
@@ -830,6 +876,21 @@ export function App() {
             )}
             {view === "Trainer" && <TrainerPanel save={save} onChange={changed} />}
             {view === "Bag" && <BagPanel save={save} onChange={changed} />}
+            {view === "Blocks" && work && (
+              <BlocksPanel save={work.save} onEdit={() => setWork((w) => (w && !w.dirty ? { ...w, dirty: true } : w))}
+                onExport={(b) => {
+                  const name = `${b.label.replace(/[^\w -]/g, "")}.bin`;
+                  if (desktop) void desktop.saveAs(name, b.data.slice(), "bin");
+                  else download(name, b.data.slice());
+                }}
+                onImport={async (b) => {
+                  const file = desktop ? await desktop.pick(["bin"]) : await pickInBrowser();
+                  if (!file) return;
+                  if (file.data.length !== b.data.length) return toast(t("That file is {got} bytes but this block is {want}", { got: file.data.length, want: b.data.length }), true);
+                  b.data.set(file.data);
+                  setWork((w) => (w ? { save: w.save, dirty: true } : w));
+                }} />
+            )}
           </section>
         </div>
       )}

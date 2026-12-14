@@ -7,6 +7,7 @@ import { BOX_SIZE, type DsFormat } from "../ds/pkm";
 import { ids, SaveDS, type PocketDef } from "../ds/save";
 import { TEXT4 } from "../ds/text";
 import { GENERAL_SIZE, kind4, PARTITION, type Kind4 } from "./detect";
+import type { RawBlock } from "../model";
 
 const D = loadData(4, raw as unknown as RawData, (d) => {
   if (!d.locations.has(0)) d.locations.set(0, "Mystery Zone");
@@ -207,8 +208,30 @@ export class SaveGen4 extends SaveDS {
     });
     if (boxesChanged && L.boxFlags >= 0) w32le(st, L.boxFlags, (1 << BOXES) - 1);
 
+    return this.seal(out);
+  }
+
+  private seal(out: Uint8Array) {
+    const L = this.L;
+    const g = out.subarray(this.generalAt, this.generalAt + L.general);
+    const st = out.subarray(this.storageAt, this.storageAt + L.storage);
     for (const block of [g, st]) w16le(block, block.length - 2, this.crc(block));
     return out;
+  }
+
+  private raw: Uint8Array | null = null;
+
+  override rawBlocks(): RawBlock[] {
+    const L = this.L;
+    const work = (this.raw ??= this.file.slice());
+    return [
+      { id: "general", label: "General block", kind: "General", data: work.subarray(this.generalAt, this.generalAt + L.general - L.footer) },
+      { id: "storage", label: "Storage block", kind: "Storage", data: work.subarray(this.storageAt, this.storageAt + L.storage - L.footer) },
+    ];
+  }
+
+  override packRaw() {
+    return this.seal((this.raw ?? this.file).slice());
   }
 }
 

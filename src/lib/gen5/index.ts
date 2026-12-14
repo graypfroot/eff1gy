@@ -7,6 +7,7 @@ import { BOX_SIZE, type DsFormat } from "../ds/pkm";
 import { ids, SaveDS, type PocketDef } from "../ds/save";
 import { TEXT5 } from "../ds/text";
 import { kind5, type Kind5 } from "./detect";
+import type { RawBlock } from "../model";
 
 const D = loadData(5, raw as unknown as RawData, (d) => {
   if (!d.locations.has(30001)) d.locations.set(30001, "Poké Transfer");
@@ -198,6 +199,11 @@ export class SaveGen5 extends SaveDS {
       });
     });
 
+    return this.seal(out);
+  }
+
+  private seal(out: Uint8Array) {
+    const B = this.L.blocks;
     const table = B[B.length - 1];
     const span = (d: Uint8Array, b: Block) => d.subarray(b.at, b.at + b.length);
     B.forEach((block, i) => {
@@ -208,6 +214,17 @@ export class SaveGen5 extends SaveDS {
     });
     if (!same(span(out, table), span(this.file, table))) w16le(out, table.at + table.length + 0x0e, crc16ccitt(span(out, table)));
     return out;
+  }
+
+  private raw: Uint8Array | null = null;
+
+  override rawBlocks(): RawBlock[] {
+    const work = (this.raw ??= this.file.slice());
+    return this.L.blocks.slice(0, -1).map((b, i) => ({ id: String(i), label: `Block ${i}`, kind: `Block ${i}`, data: work.subarray(b.at, b.at + b.length) }));
+  }
+
+  override packRaw() {
+    return this.seal((this.raw ?? this.file).slice());
   }
 }
 

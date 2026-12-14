@@ -7,6 +7,7 @@ import { SIGNATURE_SIZE, signTable, verifyTable } from "./memecrypto";
 import { MEMORY_KEYS, decodeMon, encodePlain, extraFields, HYPER_KEYS, isShiny67, MARK_KEYS, markingWord, packMon, statsOf, type Codec } from "./pkm";
 import { readText, sanitizeText, writeText } from "./text";
 import { placeEncounter } from "../encounters";
+import type { RawBlock } from "../model";
 
 const PER_BOX = 30;
 const BOX_NAME_BYTES = 0x22;
@@ -321,6 +322,11 @@ export class Save3DS extends SaveFile {
       }
     });
 
+    return this.seal(out);
+  }
+
+  private seal(out: Uint8Array) {
+    const L = this.L;
     if (L.signature) this.signature(out).fill(0);
     L.blocks.forEach((_, i) => w16le(out, this.crcAt(i), this.blockCrc(out, i)));
     if (L.signature) {
@@ -329,6 +335,19 @@ export class Save3DS extends SaveFile {
       this.signature(out).set(verifyTable(old, table) ? old : signTable(table));
     }
     return out;
+  }
+
+  private raw: Uint8Array | null = null;
+
+  override rawBlocks(): RawBlock[] {
+    const L = this.L;
+    const work = (this.raw ??= this.file.slice());
+    const names: Record<number, string> = { [L.items]: "Bag", [L.status]: "Trainer", [L.party]: "Party", [L.misc]: "Misc", [L.playTime]: "Play time", [L.boxNames]: "Box names", [L.boxes]: "Boxes" };
+    return L.blocks.map((size, i) => ({ id: String(i), label: names[i] ?? `Block ${i}`, kind: `Block ${i}`, data: work.subarray(this.at[i], this.at[i] + size) }));
+  }
+
+  override packRaw() {
+    return this.seal((this.raw ?? this.file).slice());
   }
 
   private defaults(): Record<string, number> {

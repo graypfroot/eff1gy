@@ -441,11 +441,12 @@ button.check { border: 0; background: none; padding: 0; }
 .search button:hover { background: var(--surface-3); color: var(--text); }
 
 .storage { flex: 1; min-height: 0; display: grid; grid-template-columns: 204px minmax(0, 1fr); }
-.party { border-right: 1px solid var(--border); padding: 12px 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.party { border-right: 1px solid var(--border); padding: 12px 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .cap { padding: 0 6px 6px; color: var(--text-3); font-size: 11.5px; font-weight: 600; display: flex; justify-content: space-between; }
 .member {
   position: relative;
-  height: 54px;
+  flex: none;
+  height: 60px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -463,6 +464,11 @@ button.check { border: 0; background: none; padding: 0; }
 .member .who { min-width: 0; flex: 1; }
 .member .nm { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .member .lv { display: block; color: var(--text-3); font-size: 12px; }
+.member .held-wrap { flex: none; display: grid; place-items: center; width: 28px; height: 28px; }
+.member .held-icon { width: 26px; height: 26px; padding: 2px; box-sizing: border-box; object-fit: contain; border-radius: 7px; background: rgb(12 12 16 / 0.45); }
+:root[data-theme="light"] .member .held-icon { background: rgb(0 0 0 / 0.06); }
+.member .held { width: 7px; height: 7px; border-radius: 50%; background: #d9d9e3; }
+:root[data-marks="off"] .member .held-wrap { display: none; }
 .dim { opacity: 0.22; }
 
 .boxes { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 12px 14px 12px; gap: 10px; overflow-y: auto; }
@@ -662,7 +668,10 @@ button.check { border: 0; background: none; padding: 0; }
   .storage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .party { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 6px; border-right: 0; border-bottom: 1px solid var(--border); }
   .party .cap { display: none; }
-  .member, .member.empty { flex: none; width: 54px; height: 54px; padding: 0; justify-content: center; }
+  .party { gap: 10px; padding: 8px; }
+  .member, .member.empty { flex: none; width: 62px; height: 62px; padding: 0; justify-content: center; }
+  .member .held-wrap { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; }
+  .member .held-icon { width: 22px; height: 22px; }
   .member .who { display: none; }
   .boxes { padding: 10px 6px; }
   .wall { padding: 8px; border-radius: 12px; }
@@ -714,3 +723,39 @@ textarea.field.showdown { width: 100%; min-height: 280px; height: auto; padding:
 :root[data-theme="light"] .slot .held-icon { background: rgb(255 255 255 / 0.85); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1); }
 :root[data-marks="off"] .slot .held-icon { display: none; }
 .opt-icon img.item-img { image-rendering: auto; max-width: 20px; max-height: 20px; }
+
+.blocks { display: grid; grid-template-columns: 250px 1fr; gap: 14px; min-height: 0; flex: 1; padding: 4px 2px 2px; overflow: auto; }
+.block-list { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.block-search { position: relative; display: flex; align-items: center; }
+.block-search svg { position: absolute; left: 10px; color: var(--text-3); pointer-events: none; }
+.block-search .field { width: 100%; padding-left: 30px; }
+.block-rows { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding-right: 4px; }
+.block-row { background: none; border: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 7px 10px; border-radius: 8px; text-align: left; color: var(--text-2); }
+.block-row b { font-weight: 600; color: var(--text); font-size: 12.5px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.block-row small { font-size: 11px; color: var(--text-3); }
+.block-row:hover { background: var(--surface-2); }
+.block-row.on { background: var(--accent-soft); }
+.block-row.on b { color: var(--accent); }
+.block-view { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+.block-head { display: flex; align-items: center; gap: 8px; }
+.block-head h3 { margin: 0; font-size: 15px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.block-head small { color: var(--text-3); font-size: 11.5px; }
+.block-head .btn svg { margin-right: 5px; }
+.block-flag { padding: 14px 0; }
+.hexwrap { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+.hex { flex: 1; min-height: 240px; overflow: auto; position: relative; border-radius: 10px; background: var(--well); border: 1px solid var(--border); outline: none; font: 12.5px/22px ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.hex:focus-visible { border-color: var(--accent-ring); }
+.hex-row { position: absolute; left: 0; right: 0; height: 22px; display: flex; gap: 14px; padding: 0 12px; white-space: nowrap; }
+.hex-off { color: var(--text-3); width: 52px; flex: none; }
+.hex-bytes { display: flex; gap: 2px; }
+.hb { width: 20px; text-align: center; border-radius: 4px; cursor: default; color: var(--text); }
+.hb:nth-child(8n) { margin-right: 6px; }
+.hb.zero { color: var(--text-3); }
+.hb.changed { color: var(--accent); font-weight: 700; }
+.hb.cur, .hex-asc .cur { background: var(--accent); color: var(--accent-ink); }
+.hex-asc { color: var(--text-2); letter-spacing: 0.5px; }
+.hex-asc span { display: inline-block; width: 8px; text-align: center; border-radius: 2px; }
+.hex-inspect { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.hex-inspect label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text-3); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.hex-inspect .field { height: 30px; font: 12.5px ui-monospace, "Cascadia Mono", Consolas, monospace; }
+@media (max-width: 900px) { .blocks { grid-template-columns: 1fr; grid-auto-rows: max-content; } .block-rows { max-height: 180px; } .hex { flex: none; height: 300px; } }

@@ -5,6 +5,7 @@ import { readGen3, writeGen3 } from "./ribbons";
 import { rollMethod1 } from "./rng";
 import { placeEncounter } from "./encounters";
 import { decodeText, encodeText, GBA, GBA_JP, sanitize, type Charset } from "./text";
+import type { RawBlock } from "./model";
 
 const SECTOR = 0x1000;
 const USED = 0xf80;
@@ -492,6 +493,10 @@ export class SaveGen3 extends SaveFile {
       });
     });
 
+    return this.seal();
+  }
+
+  private seal() {
     const out = this.file.slice();
     for (let i = 0; i < SECTORS; i++) {
       const ofs = this.slot * MAIN + i * SECTOR;
@@ -500,6 +505,18 @@ export class SaveGen3 extends SaveFile {
       w16le(sector, 0xff6, checksum3(sector));
     }
     return out;
+  }
+
+  override rawBlocks(): RawBlock[] {
+    return [
+      { id: "small", label: "Trainer", kind: "Section 0", data: this.small },
+      { id: "large", label: "Game", kind: "Sections 1-4", data: this.large },
+      { id: "storage", label: "PC storage", kind: "Sections 5-13", data: this.storage },
+    ];
+  }
+
+  override packRaw() {
+    return this.seal();
   }
 
   blank(): Mon {

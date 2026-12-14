@@ -127,6 +127,14 @@ export interface FieldSpec {
   vars?: Record<string, string | number>;
 }
 
+export interface RawBlock {
+  id: string;
+  label: string;
+  kind: string;
+  data: Uint8Array;
+  flag?: boolean;
+}
+
 export type Loc = { box: number; index: number };
 
 export const PARTY = -1;
@@ -190,6 +198,13 @@ export abstract class SaveFile {
     return base?.f?.[m.form] ?? base;
   }
   fixup(_m: Mon): void {}
+  rawBlocks(): RawBlock[] {
+    return [];
+  }
+  setRawFlag(_id: string, _on: boolean): void {}
+  packRaw(): Uint8Array | null {
+    return null;
+  }
   exportMon(_m: Mon): Uint8Array | null {
     return null;
   }

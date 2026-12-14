@@ -6,6 +6,7 @@ import { HT_KEYS, LANGUAGES, readStr, statLabel, SwitchSave, today, writeStr } f
 import { newMon, type Box, type Feature, type FieldSpec, type Mon, type Option, type Pocket, type SaveFile } from "../model";
 import { isBDSP, REVISIONS } from "./detect";
 import { CONTEST_KEYS, D, decode8b, decrypt8b, EMPTY, encrypt8b, NO_LOCATION, pack8b, SIZE, stats8b, STORED, valid8b } from "./pb8";
+import type { RawBlock } from "../model";
 
 const ITEMS = 0x0563c;
 const PARTY_OFS = 0x14098;
@@ -212,6 +213,19 @@ export class SaveBDSP extends SwitchSave {
       }
     });
 
+    out.set(hash(out), HASH);
+    return out;
+  }
+
+  private raw: Uint8Array | null = null;
+
+  override rawBlocks(): RawBlock[] {
+    const work = (this.raw ??= this.file.slice());
+    return [{ id: "save", label: "Save data", kind: "MD5", data: work.subarray(0, HASH) }];
+  }
+
+  override packRaw() {
+    const out = (this.raw ?? this.file).slice();
     out.set(hash(out), HASH);
     return out;
   }
