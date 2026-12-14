@@ -357,3 +357,48 @@ describe("gen 3/4 rng", () => {
     expect(check(s, m, null).some((i) => i.text.startsWith("PID and IVs"))).toBe(false);
   });
 });
+
+describe("events", () => {
+  const has = (s: SaveFile, m: Mon, start: string) => check(s, m, null).find((i) => i.text.startsWith(start));
+  const caught = async (species: number, level: number) => {
+    const s = await open("hgss");
+    const m = make(s, species, [33], level);
+    m.originGame = 12;
+    m.metLevel = level;
+    m.metLocation = 10;
+    m.eggLocation = 0;
+    m.eggDate = [0, 0, 0];
+    return { s, m };
+  };
+
+  it("wants a Cherish Ball Pokémon to be an event Pokémon", async () => {
+    const { s, m } = await caught(25, 20);
+    m.ball = 16;
+    m.fateful = false;
+    expect(has(s, m, "Cherish Ball")?.severe).toBe(true);
+    expect(legalize(s, m, null)).toBe(true);
+    expect(m.ball).toBe(4);
+    expect(has(s, m, "Cherish Ball")).toBeUndefined();
+  });
+
+  it("wants mythicals marked as event Pokémon", async () => {
+    const { s, m } = await caught(492, 30);
+    m.fateful = false;
+    expect(has(s, m, "Shaymin only comes from events")?.severe).toBe(true);
+    expect(legalize(s, m, null)).toBe(true);
+    expect(m.fateful).toBe(true);
+    expect(has(s, m, "Shaymin only comes from events")).toBeUndefined();
+    const darkrai = await caught(491, 50);
+    darkrai.m.fateful = false;
+    expect(has(darkrai.s, darkrai.m, "Darkrai only")).toBeUndefined();
+  });
+
+  it("matches event Pokémon against real events", async () => {
+    const { s, m } = await caught(492, 30);
+    m.fateful = true;
+    m.ball = 2;
+    expect(has(s, m, "Doesn't match")).toBeUndefined();
+    m.metLevel = 31;
+    expect(has(s, m, "Doesn't match")?.severe).toBe(false);
+  });
+});

@@ -1,0 +1,50 @@
+import { Dex } from "@pkmn/dex";
+import { writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const out = join(dirname(fileURLToPath(import.meta.url)), "..", "src", "data", "events.json");
+const ORDER = ["hp", "atk", "def", "spe", "spa", "spd"];
+
+function pack(e, kind) {
+  const ev = { g: e.generation, lv: e.level ?? 0 };
+  if (kind === "gift") ev.gift = 1;
+  ev.shiny = e.shiny === true ? 2 : e.shiny === 1 ? 1 : 0;
+  if (e.nature) ev.nature = e.nature;
+  if (e.gender) ev.gender = e.gender;
+  if (e.ivs) ev.ivs = ORDER.map((k) => e.ivs[k] ?? -1);
+  if (e.perfectIVs) ev.perfect = e.perfectIVs;
+  if (e.pokeball) ev.ball = e.pokeball;
+  if (e.japan) ev.jp = 1;
+  return ev;
+}
+
+const own = new Map();
+for (const s of Dex.species.all()) {
+  if (s.num < 1) continue;
+  const data = await Dex.learnsets.get(s.id);
+  const list = [...(data?.eventData ?? []).map((e) => pack(e, "event")), ...(data?.encounters ?? []).map((e) => pack(e, "gift"))];
+  if (!list.length) continue;
+  own.set(s.num, [...(own.get(s.num) ?? []), ...list]);
+}
+
+const events = {};
+for (const s of Dex.species.all()) {
+  if (s.num < 1 || events[s.num]) continue;
+  const nums = new Set();
+  for (const f of Dex.species.all().filter((x) => x.num === s.num)) {
+    for (let cur = f; cur?.exists; cur = cur.prevo ? Dex.species.get(cur.prevo) : null) nums.add(cur.num);
+  }
+  const list = [...nums].flatMap((n) => own.get(n) ?? []);
+  const seen = new Set();
+  const uniq = list.filter((e) => {
+    const k = JSON.stringify(e);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  if (uniq.length) events[s.num] = uniq;
+}
+
+await writeFile(out, JSON.stringify(events));
+console.log(`${Object.keys(events).length} species with events`);
