@@ -589,8 +589,10 @@ button.check { border: 0; background: none; padding: 0; }
 .issues .sev svg { color: var(--bad); }
 .issues .make-legal { align-self: flex-end; margin-top: 4px; gap: 5px; }
 .issues .make-legal svg { color: inherit; margin: 0; }
-.flag { position: absolute; left: 5px; bottom: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 0 2px var(--surface); }
-.member .flag { left: auto; right: 8px; bottom: auto; top: 8px; }
+.flag { position: absolute; left: 4px; top: 4px; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
+.flag-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--bad); color: #fff; font: 800 11px/16px var(--font); text-align: center; box-shadow: 0 0 0 2px var(--surface); }
+.flag small { font: 800 7.5px/1 var(--font); letter-spacing: 0.06em; color: #fff; background: var(--bad); padding: 2px 3px 1.5px; border-radius: 3px; box-shadow: 0 0 0 1.5px var(--surface); white-space: nowrap; }
+.member .flag { left: 3px; top: 3px; }
 
 .sheet { width: 420px; max-width: calc(100% - 40px); max-height: calc(100% - 60px); display: flex; flex-direction: column; background: var(--surface-2); border: 1px solid var(--border-2); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
 .sheet.wide { width: 640px; }

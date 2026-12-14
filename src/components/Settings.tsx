@@ -58,7 +58,7 @@ export function SettingsDialog({ onClose, onNotices }: { onClose: () => void; on
           <Row label={t("Only show serious problems")}>
             <Check value={s.seriousOnly} onChange={(v) => set({ seriousOnly: v })} />
           </Row>
-          <Row label={t("Flag dots in boxes")}>
+          <Row label={t("Illegal marks in boxes")}>
             <Check value={s.flagDots} onChange={(v) => set({ flagDots: v })} />
           </Row>
           <Row label={t("Make Legal can change")}>

@@ -25,6 +25,13 @@ const same = (a: Loc | null, b: Loc) => !!a && a.box === b.box && a.index === b.
 
 export const formName = (save: SaveFile, m: Mon) => (m.form && !m.bad ? save.info(m)?.n : undefined);
 
+const IllegalMark = () => (
+  <span className="flag" title={t("ILLEGAL")}>
+    <span className="flag-dot">!</span>
+    <small>{t("ILLEGAL")}</small>
+  </span>
+);
+
 export function matches(save: SaveFile, m: Mon | null, filter: string) {
   if (!filter) return true;
   if (!m || m.bad) return false;
@@ -100,7 +107,7 @@ export function Storage({ save, box, setBox, sel, filter, onSelect, onOpen, onMo
           return (
             <button key={i} className={cls + (matches(save, m, filter) ? "" : " dim")} {...slotProps(loc, m)}>
               <Sprite species={m.species} form={formName(save, m)} shiny={!m.bad && save.isShiny(m)} egg={m.isEgg} bad={m.bad} />
-              {flagged(m) && <span className="flag" />}
+              {flagged(m) && <IllegalMark />}
               <span className="who">
                 <span className="nm">{m.bad ? t("Unreadable") : m.isEgg ? t("Egg") : m.nickname || info?.n}</span>
                 <span className="lv">
@@ -138,7 +145,7 @@ export function Storage({ save, box, setBox, sel, filter, onSelect, onOpen, onMo
                       <Sprite species={m.species} form={formName(save, m)} shiny={!m.bad && save.isShiny(m)} egg={m.isEgg} bad={m.bad} />
                       {!m.bad && save.isShiny(m) && <span className="badge"><Icon name="sparkle" size={12} /></span>}
                       {!m.bad && m.item > 0 && save.has("item") && <HeldItem name={save.data.items.get(m.item)} />}
-                      {flagged(m) && <span className="flag" />}
+                      {flagged(m) && <IllegalMark />}
                     </>
                   )}
                 </button>
