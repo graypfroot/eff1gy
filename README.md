@@ -1,5 +1,7 @@
 # Eff1gy
 
+*like effigy. or eff 1 guy. the guy is me.*
+
 Pokemon save editor for Windows, Mac, Linux and your phone. Opens saves from every main game, Red/Blue up to Scarlet/Violet and Legends Z-A.
 
 > **Not for competitive play.** Eff1gy does not approve of cheating in competitive games. Do not use genned pokemon in competitive play.
