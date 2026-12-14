@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ItemIcon } from "./ItemIcon";
 import { t } from "../lib/i18n";
 import type { FieldSpec, Mon, Option, SaveFile } from "../lib";
 import type { Issue } from "../lib/check";
@@ -184,7 +185,7 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, chec
             {save.has("item") && (
               <>
                 <label>{t("Held item")}</label>
-                <Combo value={m.item} options={lists.items} onChange={(v) => edit(() => (m.item = v))} />
+                <Combo value={m.item} options={lists.items} icon={(v) => <ItemIcon name={save.data.items.get(v)} />} onChange={(v) => edit(() => (m.item = v))} />
               </>
             )}
             {save.has("friendship") && (

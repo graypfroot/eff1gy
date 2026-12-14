@@ -709,3 +709,8 @@ button.check { border: 0; background: none; padding: 0; }
 :root:lang(ko) { --font: "Nunito Variable", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
 :root:lang(zh-Hans) { --font: "Nunito Variable", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif; }
 textarea.field.showdown { width: 100%; min-height: 280px; height: auto; padding: 10px 12px; resize: vertical; font: 12.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; margin-bottom: 10px; }
+.slot .held-wrap { position: absolute; bottom: 0; right: 0; display: grid; place-items: center; pointer-events: none; }
+.slot .held-icon { position: absolute; bottom: 3px; right: 3px; box-sizing: border-box; width: calc(var(--slot) * 0.34); height: calc(var(--slot) * 0.34); padding: 2px; object-fit: contain; border-radius: 7px; background: rgb(12 12 16 / 0.62); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08); }
+:root[data-theme="light"] .slot .held-icon { background: rgb(255 255 255 / 0.85); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.1); }
+:root[data-marks="off"] .slot .held-icon { display: none; }
+.opt-icon img.item-img { image-rendering: auto; max-width: 20px; max-height: 20px; }

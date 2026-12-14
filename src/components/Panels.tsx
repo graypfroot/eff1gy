@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ItemIcon } from "./ItemIcon";
 import { t } from "../lib/i18n";
 import type { Option, SaveFile } from "../lib";
 import { Icon } from "./Icon";
@@ -107,7 +108,7 @@ export function BagPanel({ save, onChange }: Props) {
               {pocket.fixed ? (
                 <span className="fixed">{pocket.labels?.[i] ?? save.data.items.get(s.item) ?? `#${s.item}`}</span>
               ) : (
-                <Combo value={s.item} options={s.item ? options : [[0, t("Add item…")], ...options]}
+                <Combo value={s.item} options={s.item ? options : [[0, t("Add item…")], ...options]} icon={(v) => <ItemIcon name={save.data.items.get(v)} />}
                   onChange={(v) => { s.item = v; s.qty = v ? Math.max(1, s.qty) : 0; onChange(); }} />
               )}
               {pocket.noQty ? <span /> : (

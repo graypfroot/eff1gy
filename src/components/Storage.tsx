@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { HeldItem } from "./ItemIcon";
 import { t } from "../lib/i18n";
 import { PARTY, type Loc, type Mon, type SaveFile } from "../lib";
 import { Icon } from "./Icon";
@@ -135,7 +136,7 @@ export function Storage({ save, box, setBox, sel, filter, onSelect, onOpen, onMo
                     <>
                       <Sprite species={m.species} form={formName(save, m)} shiny={!m.bad && save.isShiny(m)} egg={m.isEgg} bad={m.bad} />
                       {!m.bad && save.isShiny(m) && <span className="badge"><Icon name="sparkle" size={12} /></span>}
-                      {!m.bad && m.item > 0 && save.has("item") && <span className="held" />}
+                      {!m.bad && m.item > 0 && save.has("item") && <HeldItem name={save.data.items.get(m.item)} />}
                       {flagged(m) && <span className="flag" />}
                     </>
                   )}
