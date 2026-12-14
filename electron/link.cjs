@@ -45,7 +45,7 @@ function find({ hosts = [], wait = 1500, port = UDP_PORT } = {}) {
   });
 }
 
-function request(host, port, head, body) {
+function request(host, port, head, body, wait = 15000) {
   return new Promise((resolve, reject) => {
     const sock = net.connect({ host, port });
     let data = Buffer.alloc(0);
@@ -56,7 +56,7 @@ function request(host, port, head, body) {
       if (err) reject(err);
       else resolve(value);
     };
-    sock.setTimeout(15000, () => done(new Error("The console stopped answering")));
+    sock.setTimeout(wait, () => done(new Error("The console stopped answering")));
     sock.on("error", (e) => done(new Error(e.code === "ECONNREFUSED" ? "Eff1gy Link isn't open on the console" : e.message)));
     sock.on("connect", () => {
       sock.write(`${head}\n`);
@@ -89,7 +89,7 @@ function get(host, port, id, media) {
 }
 
 async function put(host, port, id, media, data) {
-  await request(host, port, `PUT ${id} ${media} ${data.length}`, data);
+  await request(host, port, `PUT ${id} ${media} ${data.length}`, data, 180000);
   return true;
 }
 

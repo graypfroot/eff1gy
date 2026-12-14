@@ -205,11 +205,20 @@ static void scan(void) {
 	}
 }
 
+static int later(int n, int *waited) {
+	if (n >= 0 || (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) || ++*waited > 30000) return 0;
+	svcSleepThread(1000000LL);
+	return 1;
+}
+
 static int sendAll(int sock, const void *data, u32 size) {
 	const u8 *p = data;
+	int waited = 0;
 	while (size) {
 		int n = send(sock, p, size > 0x4000 ? 0x4000 : size, 0);
+		if (later(n, &waited)) continue;
 		if (n <= 0) return -1;
+		waited = 0;
 		p += n;
 		size -= n;
 	}
@@ -218,9 +227,12 @@ static int sendAll(int sock, const void *data, u32 size) {
 
 static int recvAll(int sock, void *data, u32 size) {
 	u8 *p = data;
+	int waited = 0;
 	while (size) {
 		int n = recv(sock, p, size > 0x4000 ? 0x4000 : size, 0);
+		if (later(n, &waited)) continue;
 		if (n <= 0) return -1;
+		waited = 0;
 		p += n;
 		size -= n;
 	}
@@ -228,10 +240,12 @@ static int recvAll(int sock, void *data, u32 size) {
 }
 
 static int recvLine(int sock, char *line, int max) {
-	int n = 0;
+	int n = 0, waited = 0;
 	while (n < max - 1) {
 		char c;
-		if (recv(sock, &c, 1, 0) != 1) return -1;
+		int got = recv(sock, &c, 1, 0);
+		if (later(got, &waited)) continue;
+		if (got != 1) return -1;
 		if (c == '\n') break;
 		line[n++] = c;
 	}
@@ -240,7 +254,7 @@ static int recvLine(int sock, char *line, int max) {
 }
 
 static void reply(int sock, const char *head, const void *data, u32 size) {
-	char line[64];
+	char line[160];
 	if (head) {
 		snprintf(line, sizeof(line), "ERR %s\n", head);
 		sendAll(sock, line, strlen(line));
