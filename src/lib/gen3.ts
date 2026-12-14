@@ -1,6 +1,7 @@
 import { clamp, isZero, rand32, u16le, u32le, w16le, w32le } from "./bytes";
 import { DATA, levelForExp } from "./data";
 import { newMon, PARTY, SaveFile, type Box, type Feature, type Gender, type Mon, type Option, type Pocket } from "./model";
+import { readGen3, writeGen3 } from "./ribbons";
 import { decodeText, encodeText, GBA, GBA_JP, sanitize, type Charset } from "./text";
 
 const SECTOR = 0x1000;
@@ -96,6 +97,9 @@ export function decode3(bytes: Uint8Array, party: boolean): Mon | null {
   for (let i = 0; i < 6; i++) m.ivs[i] = (iv >>> (i * 5)) & 31;
   m.isEgg = ((iv >>> 30) & 1) === 1;
   m.abilityNum = iv >>> 31;
+  const rib = u32le(plain, 44);
+  m.ribbons = readGen3(rib);
+  m.fateful = rib >>> 31 === 1;
   m.nature = m.pid % 25;
 
   m.level = levelForExp(D, species, m.exp);
@@ -146,6 +150,7 @@ function encodeCore(m: Mon): Uint8Array {
   iv |= (m.isEgg ? 1 : 0) << 30;
   iv = (iv | ((m.abilityNum & 1) << 31)) >>> 0;
   w32le(plain, 40, iv);
+  w32le(plain, 44, writeGen3(u32le(plain, 44), m.ribbons));
 
   w16le(out, 0x1c, sum16(plain));
   out.set(shuffle(plain, m.pid, otid), 32);
@@ -306,7 +311,7 @@ export class SaveGen3 extends SaveFile {
   readonly boxNameLen = 8;
   readonly maxMoney = 999999;
   readonly maxCoins = 9999;
-  readonly features: ReadonlySet<Feature> = new Set<Feature>(["item", "friendship", "pokerus", "pid", "sid",
+  readonly features: ReadonlySet<Feature> = new Set<Feature>(["ribbons", "item", "friendship", "pokerus", "pid", "sid",
     "trainerGender", "coins", "met", "egg", "otGender", "language", "origin", "ball", "markings"]);
   override readonly monExt = "pk3";
   readonly kind: Kind;

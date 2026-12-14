@@ -336,6 +336,14 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, onCh
               </>
             )}
             {extras("OT").map((f) => <Extra key={f.key} spec={f} m={m} edit={edit} save={save} />)}
+            {save.has("ribbons") && (
+              <>
+                <label>Ribbons</label>
+                <div className="ribbons">
+                  {m.ribbons.length ? m.ribbons.map((r) => <span key={r}>{r}</span>) : <span className="none">None</span>}
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>

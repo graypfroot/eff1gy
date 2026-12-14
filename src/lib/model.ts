@@ -43,6 +43,7 @@ export interface Mon {
   markings: number;
   status: number;
   hp: number;
+  ribbons: string[];
   x: Record<string, number>;
   xs: Record<string, string>;
 
@@ -63,7 +64,7 @@ export function newMon(): Mon {
     friendship: 70, pokerus: 0, isEgg: false, fateful: false,
     pid: 0, ec: 0, nature: 0, statNature: 0, genderId: 0, ability: 0, abilityNum: 0,
     ball: 4, metLocation: 0, eggLocation: 0, metLevel: 0, metDate: [0, 0, 0], eggDate: [0, 0, 0],
-    originGame: 0, language: 2, markings: 0, status: 0, hp: -1, x: {}, xs: {},
+    originGame: 0, language: 2, markings: 0, status: 0, hp: -1, ribbons: [], x: {}, xs: {},
     bad: false, dirty: true, raw: null, rawParty: false, rawOt: null, rawNick: null,
   };
 }
@@ -73,7 +74,7 @@ export function cloneMon(m: Mon): Mon {
     ...m,
     moves: [...m.moves], pp: [...m.pp], ppUps: [...m.ppUps], relearn: [...m.relearn],
     ivs: [...m.ivs], evs: [...m.evs], metDate: [...m.metDate], eggDate: [...m.eggDate],
-    x: { ...m.x }, xs: { ...m.xs },
+    ribbons: [...m.ribbons], x: { ...m.x }, xs: { ...m.xs },
     raw: m.raw ? m.raw.slice() : null,
   };
 }
@@ -113,7 +114,7 @@ export interface Trainer {
 export type Feature =
   | "item" | "friendship" | "pokerus" | "pid" | "ec" | "sid" | "trainerGender" | "coins"
   | "met" | "metDate" | "eggMet" | "relearn" | "egg" | "fateful" | "nicknamed" | "statNature" | "gbStats"
-  | "otGender" | "language" | "origin" | "ball" | "markings";
+  | "otGender" | "language" | "origin" | "ball" | "markings" | "ribbons";
 
 export interface FieldSpec {
   key: string;

@@ -1,6 +1,7 @@
 import { rand32, u16le, u32le, w16le, w32le } from "../bytes";
 import { levelForExp, type GenData, type SpeciesInfo } from "../data";
 import { newMon, type Gender, type Mon } from "../model";
+import { DS_HOENN, DS_SINNOH, readBits, SINNOH_CONTEST, writeBits } from "../ribbons";
 import type { TextCodec } from "./text";
 
 export const BOX_SIZE = 136;
@@ -191,6 +192,7 @@ export function decodeDs(f: DsFormat, bytes: Uint8Array, party: boolean): Mon | 
   m.fateful = (p[0x40] & 1) === 1;
   m.genderId = (p[0x40] >> 1) & 3;
   m.form = p[0x40] >> 3;
+  m.ribbons = [...readBits(u32le(p, 0x24), DS_SINNOH), ...readBits(u32le(p, 0x3c), DS_HOENN), ...readBits(u32le(p, 0x60), SINNOH_CONTEST)];
   m.nickname = f.text.read(p, 0x48, 22);
   m.originGame = p[0x5f];
   m.otName = f.text.read(p, 0x68, 16);
@@ -248,6 +250,9 @@ export function plainDs(f: DsFormat, m: Mon): Uint8Array {
   w32le(p, 0x10, m.exp);
   p[0x14] = m.friendship;
   p[0x15] = m.ability;
+  w32le(p, 0x24, writeBits(u32le(p, 0x24), DS_SINNOH, m.ribbons));
+  w32le(p, 0x3c, writeBits(u32le(p, 0x3c), DS_HOENN, m.ribbons));
+  w32le(p, 0x60, writeBits(u32le(p, 0x60), SINNOH_CONTEST, m.ribbons));
   p[0x16] = m.markings;
   p[0x17] = m.language;
   for (let i = 0; i < 6; i++) p[0x18 + i] = m.evs[i];

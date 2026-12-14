@@ -78,7 +78,7 @@ export abstract class SaveDS extends SaveFile {
     this.gen = fmt.gen;
     this.data = fmt.data;
     this.monExt = `pk${fmt.gen}`;
-    const features: Feature[] = ["item", "friendship", "pokerus", "pid", "sid", "trainerGender", "met", "metDate",
+    const features: Feature[] = ["ribbons", "item", "friendship", "pokerus", "pid", "sid", "trainerGender", "met", "metDate",
       "eggMet", "egg", "fateful", "nicknamed", "otGender", "language", "origin", "ball", "markings"];
     if (fmt.gen === 4) features.push("coins");
     this.features = new Set(features);

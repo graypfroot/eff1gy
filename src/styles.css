@@ -605,3 +605,6 @@ button.check { border: 0; background: none; padding: 0; }
   .report-row .why { grid-column: 1 / -1; grid-row: 2; padding: 0 0 4px; }
   .fix-row .why { padding-left: 54px; }
 }
+.ribbons { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0; }
+.ribbons span { padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--text-2); font-size: 12px; }
+.ribbons .none { background: none; padding: 2px 0; color: var(--text-3); }

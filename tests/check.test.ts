@@ -232,3 +232,43 @@ describe("make legal", () => {
     expect(m.x.hyperAtk).toBe(0);
   });
 });
+
+describe("ribbons", () => {
+  const sev = (s: SaveFile, m: Mon) => check(s, m, null).filter((i) => i.severe).map((i) => i.text);
+
+  it("knows which games give which ribbons", async () => {
+    const s = await open("b2w2");
+    const m = make(s, 25, [84], 50);
+    m.originGame = 21;
+    m.ribbons = ["Sinnoh Champion", "Effort"];
+    expect(sev(s, m)).toContain("Sinnoh Champion Ribbon can't be earned in any game this Pokémon has been in");
+    m.originGame = 12;
+    expect(sev(s, m).filter((t) => t.includes("Ribbon"))).toEqual([]);
+  });
+
+  it("wants event ribbons on event Pokémon and contest ribbons in order", async () => {
+    const s = await open("hgss");
+    const m = make(s, 25, [84], 50);
+    m.ribbons = ["Classic", "Sinnoh Cool", "Sinnoh Cool Master"];
+    m.fateful = false;
+    expect(sev(s, m)).toEqual(expect.arrayContaining(["Classic Ribbon only came with event Pokémon", "Sinnoh Cool contest ribbons skip a rank"]));
+    m.fateful = true;
+    expect(sev(s, m)).not.toContain("Classic Ribbon only came with event Pokémon");
+    expect(legalize(s, m, null)).toBe(true);
+    expect(m.ribbons).toEqual(["Classic", "Sinnoh Cool"]);
+  });
+
+  it("keeps ribbons through a save on Gen 3 and DS games", async () => {
+    for (const [kind, ribbons] of [
+      ["e", ["Hoenn Cool", "Hoenn Cool Super", "Hoenn Champion", "Effort"]],
+      ["hgss", ["Sinnoh Champion", "Legend", "Hoenn Champion", "Sinnoh Tough", "Sinnoh Tough Great"]],
+    ] as const) {
+      const s = await open(kind);
+      const m = make(s, 25, [84], 50);
+      m.ribbons = [...ribbons];
+      s.set({ box: 0, index: 0 }, m);
+      const again = await openSave(s.export(), "x.sav");
+      expect([...again.get({ box: 0, index: 0 })!.ribbons].sort()).toEqual([...ribbons].sort());
+    }
+  });
+});

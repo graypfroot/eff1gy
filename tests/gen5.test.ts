@@ -440,7 +440,7 @@ describe("Gen 5 save with Pokémon already in it", () => {
         relearn: [0, 0, 0, 0], ivs: [31, 30, 29, 28, 27, 26], evs: [1, 2, 3, 4, 5, 6], friendship: 123, pokerus: 0x21,
         isEgg: false, fateful: true, pid: spec.pid, ec: 0, nature: 13, statNature: 0, genderId: 1, ability: 24,
         abilityNum: 0, ball: 25, metLocation: 30001, eggLocation: 60002, metLevel: 1, metDate: [2011, 3, 14],
-        eggDate: [2010, 12, 25], originGame: 21, language: 3, markings: 0b101010, status: 0,
+        eggDate: [2010, 12, 25], originGame: 21, language: 3, markings: 0b101010, status: 0, ribbons: [],
         x: { cool: 11, beauty: 12, cute: 13, smart: 14, tough: 15, sheen: 16, hiddenAbility: 1, nSparkle: 1, pokestarFame: 200, encounter: 5 },
         xs: {}, bad: false,
       });

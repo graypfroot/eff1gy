@@ -3,11 +3,12 @@ import {
 } from "./check";
 import { expForLevel, maxPP } from "./data";
 import type { Mon, SaveFile } from "./model";
+import { fixRibbons } from "./ribbons";
 
 const sig = (m: Mon) =>
   JSON.stringify([
     m.form, m.level, m.exp, m.moves, m.pp, m.ppUps, m.ivs, m.evs, m.ability, m.abilityNum, m.genderId, m.otName, m.nickname,
-    m.metLevel, m.item, m.ball, m.originGame, m.metDate, m.eggDate, m.x,
+    m.metLevel, m.item, m.ball, m.originGame, m.metDate, m.eggDate, m.x, m.ribbons,
   ]);
 
 function today() {
@@ -100,6 +101,8 @@ export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null): boole
   }
   if (save.has("metDate") && !m.isEgg && !realDate(m.metDate)) m.metDate = today();
   if (save.has("eggMet") && m.eggDate.some(Boolean) && !realDate(m.eggDate)) m.eggDate = realDate(m.metDate) ? [...m.metDate] : today();
+
+  fixRibbons(save, m);
 
   const htLevel = hyperLevel(save);
   for (const k of hyperKeys(m)) {

@@ -1,5 +1,6 @@
 import { expForLevel, maxPP } from "./data";
 import type { Gender, Mon, SaveFile } from "./model";
+import { ribbonIssues } from "./ribbons";
 
 export interface Issue {
   text: string;
@@ -237,6 +238,8 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
 
   if (save.has("metDate") && !m.isEgg && !realDate(m.metDate)) bad("Met date isn't a real date");
   if (save.has("eggMet") && m.eggDate.some(Boolean) && !realDate(m.eggDate)) bad("Egg date isn't a real date");
+
+  for (const r of ribbonIssues(save, m)) issues.push({ text: r.text, severe: r.severe });
 
   const htLevel = /Scarlet|Violet/.test(save.game) ? 50 : /Z-A|Arceus/.test(save.game) ? 0 : 100;
   const trained = Object.keys(m.x).filter((k) => k.startsWith("hyper") && m.x[k] && k.slice(5) in IV_OF);

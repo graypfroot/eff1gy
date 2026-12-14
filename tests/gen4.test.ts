@@ -489,7 +489,7 @@ describe("Gen 4 save with Pokémon already in it", () => {
         relearn: [0, 0, 0, 0], ivs: [31, 30, 29, 28, 27, 26], evs: [1, 2, 3, 4, 5, 6], friendship: 123, pokerus: 0x21,
         isEgg: false, fateful: true, pid: spec.pid, ec: 0, nature: spec.pid! % 25, statNature: 0, genderId: 1, ability: 8,
         abilityNum: 0, ball: 20, metLocation: 150, eggLocation: 2000, metLevel: 1, metDate: [2009, 3, 14],
-        eggDate: [2008, 12, 25], originGame: 12, language: 3, markings: 0b101010, status: 0,
+        eggDate: [2008, 12, 25], originGame: 12, language: 3, markings: 0b101010, status: 0, ribbons: [],
         x: { cool: 11, beauty: 12, cute: 13, smart: 14, tough: 15, sheen: 16, shinyLeaf: 5, encounter: 5 }, xs: {}, bad: false,
       });
     });
