@@ -1100,6 +1100,52 @@ describe("omega ruby/alpha sapphire encounters", () => {
   });
 });
 
+describe("let's go encounters", () => {
+  const enc = (s: SaveFile, m: Mon) => check(s, m, null).find((i) => /can't be found|only has it/.test(i.text));
+  const caught = async (kind: string, species: number, origin: number, at: number, metLevel: number) => {
+    const s = await open(kind);
+    const m = make(s, species, [33], 60);
+    Object.assign(m, { originGame: origin, metLocation: at, metLevel, eggLocation: 0, fateful: false });
+    return enc(s, m)?.text;
+  };
+
+  it("checks kanto tables, version exclusives and the one level over", async () => {
+    expect(await caught("lgpe", 10, 42, 39, 4)).toBeUndefined();
+    expect(await caught("lgpe", 25, 42, 39, 7)).toBeUndefined();
+    expect(await caught("lgpe", 41, 42, 40, 12)).toMatch(/Mt. Moon only has it at level 5-10/);
+    expect(await caught("lgpe", 43, 42, 3, 3)).toBeUndefined();
+    expect(await caught("lgpe", 43, 43, 3, 3)).toBe("Oddish can't be found at Route 1 in Let's Go, Eevee!");
+    expect(await caught("lgpe", 69, 43, 3, 3)).toBeUndefined();
+    expect(await caught("lgpe", 74, 42, 41, 12)).toMatch(/Rock Tunnel only has it at level 16-23/);
+  });
+
+  it("knows statics, gifts, flyers and combo spawns", async () => {
+    expect(await caught("lgpe", 150, 42, 46, 70)).toBeUndefined();
+    expect(await caught("lgpe", 150, 42, 3, 50)).toBe("Mewtwo can't be found at Route 1 in Let's Go, Pikachu!");
+    expect(await caught("lgpe", 144, 43, 44, 50)).toBeUndefined();
+    expect(await caught("lgpe", 6, 42, 26, 14)).toBeUndefined();
+    expect(await caught("lgpe", 18, 43, 20, 45)).toBeUndefined();
+    expect(await caught("lgpe", 3, 42, 39, 4)).toBeUndefined();
+    expect(await caught("lgpe", 131, 43, 22, 37)).toBeUndefined();
+    expect(await caught("lgpe", 131, 43, 40, 30)).toMatch(/Mt. Moon only has it at level/);
+  });
+
+  it("make legal keeps it in let's go", async () => {
+    const s = await open("lgpe");
+    const m = make(s, 43, [33], 60);
+    Object.assign(m, { originGame: 43, metLocation: 3, metLevel: 3, eggLocation: 0, fateful: false });
+    legalize(s, m, null);
+    expect([42, 43]).toContain(m.originGame);
+    expect(m.metLocation).toBeLessThan(60);
+    expect(check(s, m, null).find((i) => /can't be found|only has it/.test(i.text))).toBeUndefined();
+  });
+
+  it("keeps checking after home", async () => {
+    expect(await caught("swsh", 43, 43, 3, 3)).toBe("Oddish can't be found where it was met in Let's Go, Eevee!");
+    expect(await caught("swsh", 16, 42, 3, 3)).toBeUndefined();
+  });
+});
+
 describe("opening odd files", () => {
   it("says when a save is empty instead of calling it unrecognized", async () => {
     await expect(openSave(new Uint8Array(0x6be00), "main")).rejects.toThrow("This save is empty. Start the game, save once, then try again.");

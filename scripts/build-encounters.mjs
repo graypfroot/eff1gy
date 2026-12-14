@@ -514,10 +514,10 @@ const heartgold = repo("pokeheartgold", [
 }
 
 {
-  for (const file of ["gen5-encounters.json", "gen6-encounters.json"]) {
+  for (const file of ["gen5-encounters.json", "gen6-encounters.json", "lgpe-encounters.json"]) {
     const dumped = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "data", file), "utf8"));
     for (const [g, places] of Object.entries(dumped)) {
-      for (const [at, list] of Object.entries(places)) for (const [sp, lo, hi] of list) add(Number(g), Number(at), sp, lo, hi);
+      for (const [at, list] of Object.entries(places)) for (const [sp, lo, hi] of list) add(Number(g), at === "*" ? "*" : Number(at), sp, lo, hi);
     }
   }
 }
