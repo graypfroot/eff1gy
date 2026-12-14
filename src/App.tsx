@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { said, t } from "./lib/i18n";
 import { desktop, download, pickInBrowser, type OpenedFile, type UpdateStatus } from "./desktop";
-import { cloneMon, FORMATS, openSave, PARTY, type Loc, type Mon, type SaveFile } from "./lib";
+import { cloneMon, FORMATS, openSave, PARTY, type GameEvents, type Loc, type Mon, type SaveFile } from "./lib";
 import { check, loadLearnsets, type Learnsets } from "./lib/check";
 import { History } from "./lib/history";
 import { legalize } from "./lib/legalize";
 import { adopt } from "./lib/transfer";
 import { BlocksPanel } from "./components/Blocks";
+import { EventsPanel } from "./components/Events";
 import { BatchDialog, CheckDialog, LegalizeDialog, LivingDexDialog, ShowdownDialog, UpdateDialog, type LegalFix } from "./components/Dialogs";
 import { livingDex, type DexOptions } from "./lib/livingdex";
 import { applyShowdown, parseShowdown, toShowdown } from "./lib/showdown";
@@ -39,7 +40,7 @@ const NOTICES: Notice[] = [
   { tone: "free", title: "Free and ad-free for life", text: FREE },
 ];
 
-type View = "Boxes" | "Trainer" | "Bag" | "Blocks";
+type View = "Boxes" | "Trainer" | "Bag" | "Events" | "Blocks";
 
 interface Doc {
   save: SaveFile;
@@ -87,6 +88,7 @@ export function App() {
   const [box, setBox] = useState(0);
   const [view, setViewNow] = useState<View>("Boxes");
   const [work, setWork] = useState<{ save: SaveFile; dirty: boolean } | null>(null);
+  const [events, setEvents] = useState<GameEvents | null>(null);
   const [pane, setPane] = useState<"boxes" | "mon">("boxes");
   const narrow = useNarrow();
   const [filter, setFilter] = useState("");
@@ -141,7 +143,19 @@ export function App() {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), err ? 5000 : 2400);
   }, []);
 
-  useEffect(() => setWork(null), [save]);
+  useEffect(() => {
+    setWork(null);
+    setEvents(null);
+  }, [save]);
+
+  useEffect(() => {
+    if (view !== "Events" || !save || events) return;
+    let live = true;
+    void save.events().then((e) => live && setEvents(e));
+    return () => {
+      live = false;
+    };
+  }, [view, save, events]);
 
   useEffect(() => {
     if (view !== "Blocks" || !save || work) return;
@@ -667,6 +681,7 @@ export function App() {
           { label: t("Boxes"), shortcut: "Ctrl+1", disabled: !has, run: () => setView("Boxes") },
           { label: t("Trainer"), shortcut: "Ctrl+2", disabled: !has, run: () => setView("Trainer") },
           { label: t("Bag"), shortcut: "Ctrl+3", disabled: !has, run: () => setView("Bag") },
+          { label: t("Events"), shortcut: "Ctrl+5", disabled: !has || !save?.hasEvents(), run: () => setView("Events") },
           { label: t("Blocks"), shortcut: "Ctrl+4", disabled: !has || !save?.rawBlocks().length, run: () => setView("Blocks") },
           null,
           { label: t("Find"), shortcut: "Ctrl+F", disabled: !has, run: () => { setView("Boxes"); setTimeout(() => search.current?.focus()); } },
@@ -834,6 +849,7 @@ export function App() {
                 { id: "Boxes", label: <><Icon name="box" size={14} />{t("Boxes")}</> },
                 { id: "Trainer", label: <><Icon name="user" size={14} />{t("Trainer")}</> },
                 { id: "Bag", label: <><Icon name="bag" size={14} />{t("Bag")}</> },
+                ...(save.hasEvents() ? [{ id: "Events" as View, label: <><Icon name="flag" size={14} />{t("Events")}</> }] : []),
                 { id: "Blocks", label: <><Icon name="grid" size={14} />{t("Blocks")}</> },
               ]} />
               <span className="grow" />
@@ -876,6 +892,7 @@ export function App() {
             )}
             {view === "Trainer" && <TrainerPanel save={save} onChange={changed} />}
             {view === "Bag" && <BagPanel save={save} onChange={changed} />}
+            {view === "Events" && events && <EventsPanel save={save} events={events} onChange={changed} />}
             {view === "Blocks" && work && (
               <BlocksPanel save={work.save} onEdit={() => setWork((w) => (w && !w.dirty ? { ...w, dirty: true } : w))}
                 onExport={(b) => {

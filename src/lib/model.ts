@@ -135,6 +135,32 @@ export interface RawBlock {
   flag?: boolean;
 }
 
+export interface GameTime {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+}
+
+export interface Roamer {
+  species: number;
+  level: number;
+  hp: number;
+  active: boolean;
+  shiny: boolean;
+}
+
+export interface GameEvents {
+  flags: { id: number; name: string }[];
+  vars: { id: number; name: string }[];
+  flag(id: number): boolean;
+  setFlag(id: number, on: boolean): void;
+  getVar(id: number): number;
+  setVar(id: number, v: number): void;
+  roamer?: { get(): Roamer; set(r: Roamer): void };
+  clocks?: { name: string; get(): GameTime; set(t: GameTime): void }[];
+}
+
 export type Loc = { box: number; index: number };
 
 export const PARTY = -1;
@@ -203,6 +229,12 @@ export abstract class SaveFile {
   }
   setRawFlag(_id: string, _on: boolean): void {}
   packRaw(): Uint8Array | null {
+    return null;
+  }
+  hasEvents(): boolean {
+    return false;
+  }
+  async events(): Promise<GameEvents | null> {
     return null;
   }
   exportMon(_m: Mon): Uint8Array | null {

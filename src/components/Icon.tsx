@@ -12,6 +12,7 @@ const PATHS: Record<string, string> = {
   folder: "M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z",
   box: "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8",
   user: "M12 4a4 4 0 100 8 4 4 0 000-8zM4 20c1.5-4 5-5 8-5s6.5 1 8 5",
+  flag: "M5 21V4M5 4h11l-2 4 2 4H5",
   grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   bag: "M6 8h12l1 12H5zM9 8V6a3 3 0 016 0v2",
   sparkle: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z",

@@ -5,7 +5,7 @@ import { readGen3, writeGen3 } from "./ribbons";
 import { rollMethod1 } from "./rng";
 import { placeEncounter } from "./encounters";
 import { decodeText, encodeText, GBA, GBA_JP, sanitize, type Charset } from "./text";
-import type { RawBlock } from "./model";
+import type { GameEvents, GameTime, RawBlock } from "./model";
 
 const SECTOR = 0x1000;
 const USED = 0xf80;
@@ -517,6 +517,56 @@ export class SaveGen3 extends SaveFile {
 
   override packRaw() {
     return this.seal();
+  }
+
+  override hasEvents() {
+    return true;
+  }
+
+  override async events(): Promise<GameEvents> {
+    const all = (await import("../data/gen3-flags.json")).default as unknown as Record<string, { flagsAt: number; varsAt: number; roamerAt: number; clockAt: number; berryAt: number; flags: [number, string][]; vars: [number, string][] }>;
+    const d = all[{ RS: "rs", E: "e", FRLG: "frlg" }[this.kind]];
+    const lg = this.large;
+    const sm = this.small;
+    const r = d.roamerAt;
+    const t = this.trainer;
+    const shinyPid = (pid: number) => ((t.tid ^ t.sid ^ (pid >>> 16) ^ (pid & 0xffff)) & 0xffff) < 8;
+    const time = (base: Uint8Array, at: number) => ({
+      get: () => ({ days: (base[at] | (base[at + 1] << 8)) << 16 >> 16, hours: base[at + 2] << 24 >> 24, minutes: base[at + 3] << 24 >> 24, seconds: base[at + 4] << 24 >> 24 }),
+      set: (v: GameTime) => {
+        w16le(base, at, v.days & 0xffff);
+        base[at + 2] = v.hours & 0xff;
+        base[at + 3] = v.minutes & 0xff;
+        base[at + 4] = v.seconds & 0xff;
+      },
+    });
+    return {
+      flags: d.flags.map(([id, name]) => ({ id, name })),
+      vars: d.vars.map(([id, name]) => ({ id, name })),
+      flag: (id) => ((lg[d.flagsAt + (id >> 3)] >> (id & 7)) & 1) === 1,
+      setFlag: (id, on) => {
+        const at = d.flagsAt + (id >> 3);
+        lg[at] = on ? lg[at] | (1 << (id & 7)) : lg[at] & ~(1 << (id & 7));
+      },
+      getVar: (id) => u16le(lg, d.varsAt + id * 2),
+      setVar: (id, v) => w16le(lg, d.varsAt + id * 2, Math.max(0, Math.min(0xffff, v))),
+      roamer: {
+        get: () => ({ species: D.toNational.get(u16le(lg, r + 8)) ?? 0, level: lg[r + 0xc], hp: u16le(lg, r + 0xa), active: lg[r + 0x13] !== 0, shiny: shinyPid(u32le(lg, r + 4)) }),
+        set: (v) => {
+          w16le(lg, r + 8, D.toInternal.get(v.species) ?? 0);
+          lg[r + 0xc] = Math.max(1, Math.min(100, v.level));
+          w16le(lg, r + 0xa, Math.max(0, Math.min(0xffff, v.hp)));
+          lg[r + 0x13] = v.active ? 1 : 0;
+          const pid = u32le(lg, r + 4);
+          if (v.shiny !== shinyPid(pid)) {
+            const low = pid & 0xffff;
+            const high = v.shiny ? (t.tid ^ t.sid ^ low) & 0xffff : ((pid >>> 16) ^ 0x8000) & 0xffff;
+            w32le(lg, r + 4, ((high << 16) | low) >>> 0);
+          }
+        },
+      },
+      clocks: this.kind === "FRLG" ? [] : [{ name: "Clock offset", ...time(sm, d.clockAt) }, { name: "Berries last grew", ...time(sm, d.berryAt) }],
+    };
   }
 
   blank(): Mon {

@@ -762,3 +762,25 @@ textarea.field.showdown { width: 100%; min-height: 280px; height: auto; padding:
 .hex-inspect label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text-3); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .hex-inspect .field { height: 30px; font: 12.5px ui-monospace, "Cascadia Mono", Consolas, monospace; }
 @media (max-width: 900px) { .blocks { grid-template-columns: 1fr; grid-auto-rows: max-content; } .block-rows { max-height: 180px; } .hex { flex: none; height: 300px; } }
+
+.events { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; padding: 4px 2px 2px; }
+.events > .seg { align-self: flex-start; }
+.ev-flags { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+.ev-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ev-tools .block-search { width: 220px; }
+.ev-count { margin-left: auto; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ev-list { flex: 1; min-height: 200px; overflow: auto; position: relative; border-radius: 10px; background: var(--well); border: 1px solid var(--border); }
+.ev-list.static { display: flex; flex-direction: column; padding: 4px 0; }
+.ev-row { position: absolute; left: 0; right: 0; height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+.ev-list.static .ev-row { position: static; height: 38px; justify-content: space-between; }
+.ev-row:hover { background: var(--surface-2); }
+.ev-row .check { flex: 1; min-width: 0; }
+.ev-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-row small { color: var(--text-3); font: 11px ui-monospace, "Cascadia Mono", Consolas, monospace; flex: none; }
+.ev-form { display: grid; grid-template-columns: 160px minmax(0, 360px); gap: 10px 14px; align-items: center; }
+.ev-form > label { color: var(--text-2); }
+.ev-checks { display: flex; gap: 18px; }
+.ev-clock { display: flex; gap: 10px; flex-wrap: wrap; }
+.ev-time { display: flex; flex-direction: column; gap: 3px; }
+.ev-time small { color: var(--text-3); font-size: 11px; }
+@media (max-width: 900px) { .ev-form { grid-template-columns: 1fr; } .ev-tools .block-search { width: 100%; } .ev-list { flex: none; height: 420px; } }
