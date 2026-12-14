@@ -1,5 +1,5 @@
 import {
-  check, eggMovesBanned, gen5PidIssue, giftMove, rngIssue, hyperKeys, hyperLevel, IV_OF, movesAnyLevel, realDate, SKETCH, sourceGens, wantAbility, wantGender, type Learnsets,
+  battleOnly, check, eggMovesBanned, originGen, gen5PidIssue, giftMove, rngIssue, hyperKeys, hyperLevel, IV_OF, movesAnyLevel, realDate, SKETCH, sourceGens, wantAbility, wantGender, type Learnsets,
 } from "./check";
 import { expForLevel, maxPP } from "./data";
 import type { Mon, SaveFile } from "./model";
@@ -37,7 +37,7 @@ function fixMoves(save: SaveFile, m: Mon, all: Learnsets | null) {
   const ok = (move: number) => {
     if (!d.moves[move]) return false;
     if (!learn || m.isEgg || move === SKETCH) return true;
-    const lv = learn.need(m.species, move, gens);
+    const lv = learn.need(m.species, move, gens) || (learn.from?.[m.originGame]?.can(m.species, move) ? 1 : 0);
     if (noEgg && !giftMove(m, move) && learn.eggOnly(m.species, move, gens)) return false;
     return lv > 0 && (lv <= m.level || anyLevel);
   };
@@ -70,13 +70,21 @@ export interface LegalizeOptions {
   trainer?: boolean;
 }
 
+// one fix can open up another (changing the game changes what moves and ecs are allowed), so it gets a few goes
 export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null, opts: LegalizeOptions = {}): boolean {
+  let changed = false;
+  for (let i = 0; i < 3 && legalizeOnce(save, m, learn, opts); i++) changed = true;
+  return changed;
+}
+
+function legalizeOnce(save: SaveFile, m: Mon, learn: Learnsets | null, opts: LegalizeOptions): boolean {
   if (m.bad || !save.info(m) || !check(save, m, learn).some((i) => i.severe)) return false;
   const before = sig(m);
   const d = save.data;
 
   const forms = save.formOptions(m);
-  if (forms.length && !forms.some(([v]) => v === m.form)) m.form = forms[0][0];
+  if (forms.length && (!forms.some(([v]) => v === m.form) || battleOnly(save, m))) m.form = forms.find(([v]) => !battleOnly(save, { ...m, form: v }))?.[0] ?? forms[0][0];
+  else if (!forms.length && save.gen >= 4) m.form = 0;
 
   const level = Math.max(1, Math.min(100, m.level || 1));
   if (level !== m.level) save.setLevel(m, level);
@@ -149,9 +157,20 @@ export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null, opts: 
   return true;
 }
 
+const WURMPLE: Record<number, boolean> = { 266: true, 267: true, 268: false, 269: false };
+
 export function fixRng(save: SaveFile, m: Mon, soft = false) {
   const issue = rngIssue(save, m);
-  if (!issue || (!soft && (save.gen > 5 || !issue.severe))) return;
+  const want = save.gen >= 3 ? WURMPLE[m.species] : undefined;
+  const branch = (v: number) => ((v >>> 16) % 10) < 5;
+  const wrongWurm = want !== undefined && branch(save.gen >= 6 ? m.ec : m.pid) !== want;
+  if (wrongWurm && save.gen >= 6 && originGen(m.originGame) >= 6) {
+    const high = (m.ec >>> 16) - ((m.ec >>> 16) % 10) + (want ? 0 : 5) + (rand32() % 5);
+    m.ec = (((high > 0xffff ? high - 10 : high) << 16) | (m.ec & 0xffff)) >>> 0;
+    return;
+  }
+  if (!wrongWurm && (!issue || (!soft && (save.gen > 5 || !issue.severe)))) return;
+  if (!issue && originGen(m.originGame) >= 5) return;
   const info = save.info(m);
   if (!info) return;
   const shinyOf = (pid: number) => ((m.tid ^ m.sid ^ (pid >>> 16) ^ (pid & 0xffff)) & 0xffff) < 8;
@@ -162,7 +181,7 @@ export function fixRng(save: SaveFile, m: Mon, soft = false) {
   const randomGender = info.g > 0 && info.g < 254;
   const two = save.gen === 3 ? (info.a?.length ?? 1) > 1 : (info.ai?.length ?? 1) > 1 && info.ai![0] !== info.ai![1];
   const slot = save.gen === 3 ? m.abilityNum & 1 : Math.max(0, info.ai?.indexOf(m.ability) ?? 0);
-  const wurm = ((m.pid >>> 16) % 10) < 5;
+  const wurm = want ?? branch(m.pid);
   const accept = (pid: number) =>
     pid % 25 === nature && shinyOf(pid) === shiny && (!randomGender || genderOf(pid) === gender) &&
     (!two || (pid & 1) === slot) && (m.species < 265 || m.species > 269 || (((pid >>> 16) % 10) < 5) === wurm);

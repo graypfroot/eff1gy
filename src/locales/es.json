@@ -449,6 +449,7 @@
   "That Pokémon could not be read": "No se pudo leer ese Pokémon",
   "That file is no longer there": "Ese archivo ya no está ahí",
   "That file is {got} bytes but this block is {want}": "El archivo tiene {got} bytes pero este bloque tiene {want}",
+  "That form only exists during battle": "Esa forma solo existe durante el combate",
   "That plugin is too big": "Ese complemento es demasiado grande",
   "The connection dropped": "Se perdió la conexión",
   "The console said: {reply}": "La consola dijo: {reply}",

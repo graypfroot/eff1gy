@@ -52,6 +52,8 @@ function genderThreshold(s) {
 const RENAME = { "Nidoran-F": "Nidoran♀", "Nidoran-M": "Nidoran♂" };
 
 const STORED = new Set(["Xerneas-Neutral"]);
+// pokeapi has these three on slow. dipplin is erratic like applin and hydrapple, the teacups are medium fast, real saves agree
+const GROWTH = { 1011: 5, 1012: 2, 1013: 2 };
 
 export async function build({ file, dex, itemGen, maxSpecies, maxMove, maxItem, hasSpecies, hasForm = () => true, hasMove, locationGen, keepLocation = () => true, extraLocations = {}, extraItems = {} }) {
   const [speciesCsv, expCsv, itemIdx, itemNames, locIdx, locNames] = await Promise.all(
@@ -72,7 +74,7 @@ export async function build({ file, dex, itemGen, maxSpecies, maxMove, maxItem, 
       t: s.types,
       s: [b.hp, b.atk, b.def, b.spe, b.spa, b.spd],
       g: genderThreshold(s),
-      x: +r.growth_rate_id - 1,
+      x: (GROWTH[national] ?? +r.growth_rate_id) - 1,
       c: +r.capture_rate,
       a: names,
       ai: names.map(abilityId),

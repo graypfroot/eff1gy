@@ -25,6 +25,7 @@ export interface Learnsets {
   list(species: number, gens: number[], level: number): number[];
   eggOnly(species: number, move: number, gens: number[]): boolean;
   only?: number[];
+  from?: Record<number, Learnsets | null>;
 }
 
 const SIDE: Record<string, number[]> = { pb7: [42, 43], pb8: [48, 49], pa8: [47], pa9: [52] };
@@ -138,13 +139,22 @@ export function movesAnyLevel(save: SaveFile, m: Mon) {
   return hatched || (originGen(m.originGame) === 3 && save.gen > 3);
 }
 
+// megas, primals and friends turn back once the battle ends, so they never sit in a box like that
+const BATTLE_FORMS = /^(Mega(-[XYZ])?|Primal|Zen|Galar-Zen|Blade|Ash|Complete|Ultra|Eternamax|Pirouette|Busted|Gulping|Gorging|Hangry|School|Sunshine|Sunny|Rainy|Snowy)$/;
+// scatterbug and spewpa already carry their vivillon pattern, mothim keeps the cloak it had as burmy
+const HIDDEN_FORMS: Record<number, number> = { 664: 19, 665: 19, 414: 2 };
+export const battleOnly = (save: SaveFile, m: Mon) => BATTLE_FORMS.test(save.formOptions(m).find(([v]) => v === m.form)?.[1] ?? "");
+
 const RNG_SKIP = new Set([151, 201, 251, 385, 386, 144, 145, 146, 243, 244, 245, 380, 381, 481, 488]);
+// kenya the spearow and kirk's shuckie in hgss come with the same pid every time
+const FIXED_PIDS: [number, number][] = [[0x6b5e, 1001], [0x214d7, 4336]];
 
 export function rngIssue(save: SaveFile, m: Mon): Issue | null {
   const og = originGen(m.originGame);
   if ((og !== 3 && og !== 4) || m.isEgg || m.fateful || m.originGame === 15 || RNG_SKIP.has(m.species)) return null;
   if ((m.originGame === 7 || m.originGame === 8) && m.metLocation === 233) return null;
   if (og === 4 && m.species === 172) return null;
+  if (og === 4 && FIXED_PIDS.some(([pid, tid]) => m.pid === pid && m.tid === tid)) return null;
   if (save.gen === 3 && m.metLocation >= 254) return null;
   if (og === 4 && save.gen === 4 && m.metLocation >= 2000) return null;
   const hatched = (save.gen === 3 && m.metLevel === 0) || m.eggLocation > 0 || m.eggDate.some(Boolean);
@@ -232,6 +242,8 @@ export function loadLearnsets(save: SaveFile): Promise<Learnsets | null> {
       const reach = gen <= 2 ? [1, 2] : span(3, gen);
       return { need, list, eggOnly, can: (species: number, move: number) => need(species, move, reach) > 0 };
     }).catch(() => null);
+    // lets go pokemon keep moves from lets go after they move up, so those count too
+    if (gen >= 8) hit = hit.then(async (l) => l && { ...l, from: { 42: await sideLearnsets("pb7"), 43: await sideLearnsets("pb7") } });
     loaded.set(gen, hit);
   }
   return hit;
@@ -254,7 +266,8 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   const name = d.species[m.species]?.n ?? "This Pokémon";
 
   const forms = save.formOptions(m);
-  if (forms.length && !forms.some(([v]) => v === m.form)) bad(t("Form does not exist for this species"));
+  if (forms.length ? !forms.some(([v]) => v === m.form) : m.form > (HIDDEN_FORMS[m.species] ?? 0) && save.gen >= 4) bad(t("Form does not exist for this species"));
+  else if (battleOnly(save, m)) bad(t("That form only exists during battle"));
 
   if (m.level < 1 || m.level > 100) bad(t("Level is out of range"));
   else {
@@ -279,7 +292,7 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
     if (m.ppUps[i] > 3) bad(t("{move} has more than 3 PP Ups", { move: data.n }));
     else if (m.pp[i] > maxPP(d, move, m.ppUps[i])) odd(t("{move} has more PP than its maximum", { move: data.n }));
     if (learn && !m.isEgg && move !== SKETCH && (!learn.only || learn.only.includes(m.originGame))) {
-      const lv = learn.need(m.species, move, gens);
+      const lv = learn.need(m.species, move, gens) || (learn.from?.[m.originGame]?.can(m.species, move) ? 1 : 0);
       if (!lv) bad(t("{name} cannot learn {move}", { name, move: data.n }));
       else if (lv > m.level && !anyLevel) bad(t("{name} only learns {move} at level {level}", { name, move: data.n, level: lv }));
       else if (noEggMoves && !giftMove(m, move) && learn.eggOnly(m.species, move, gens)) bad(t("{name} only gets {move} from breeding, but it wasn't hatched", { name, move: data.n }));

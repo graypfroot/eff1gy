@@ -449,6 +449,7 @@
   "That Pokémon could not be read": "Den Pokémonen kunne ikke leses",
   "That file is no longer there": "Den filen er ikke der lenger",
   "That file is {got} bytes but this block is {want}": "Filen er {got} byte, men denne blokken er {want}",
+  "That form only exists during battle": "Den formen finnes bare under kamp",
   "That plugin is too big": "Det programtillegget er for stort",
   "The connection dropped": "Forbindelsen ble brutt",
   "The console said: {reply}": "Konsollen sa: {reply}",

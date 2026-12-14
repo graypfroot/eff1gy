@@ -449,6 +449,7 @@
   "That Pokémon could not be read": "そのポケモンは読み込めませんでした",
   "That file is no longer there": "そのファイルはもうありません",
   "That file is {got} bytes but this block is {want}": "ファイルは{got}バイトですが、このブロックは{want}バイトです",
+  "That form only exists during battle": "そのフォルムはバトル中にしか存在しません",
   "That plugin is too big": "そのプラグインは大きすぎます",
   "The connection dropped": "接続が切れました",
   "The console said: {reply}": "本体の応答：{reply}",

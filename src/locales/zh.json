@@ -449,6 +449,7 @@
   "That Pokémon could not be read": "无法读取那只宝可梦",
   "That file is no longer there": "该文件已不存在",
   "That file is {got} bytes but this block is {want}": "文件大小为 {got} 字节，但此区块为 {want} 字节",
+  "That form only exists during battle": "该形态只在对战中出现",
   "That plugin is too big": "这个插件太大了",
   "The connection dropped": "连接已断开",
   "The console said: {reply}": "主机回复：{reply}",

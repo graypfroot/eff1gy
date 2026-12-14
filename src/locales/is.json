@@ -449,6 +449,7 @@
   "That Pokémon could not be read": "Ekki var hægt að lesa þennan Pokémon",
   "That file is no longer there": "Skráin er ekki lengur til",
   "That file is {got} bytes but this block is {want}": "Skráin er {got} bæti en þessi blokk er {want}",
+  "That form only exists during battle": "Þetta form er aðeins til í bardaga",
   "That plugin is too big": "Þessi viðbót er of stór",
   "The connection dropped": "Tengingin rofnaði",
   "The console said: {reply}": "Leikjatölvan svaraði: {reply}",

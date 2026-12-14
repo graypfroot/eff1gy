@@ -449,6 +449,7 @@
   "That Pokémon could not be read": "그 포켓몬을 읽을 수 없었어요",
   "That file is no longer there": "그 파일이 더 이상 없어요",
   "That file is {got} bytes but this block is {want}": "파일은 {got}바이트지만 이 블록은 {want}바이트예요",
+  "That form only exists during battle": "그 폼은 배틀 중에만 존재해요",
   "That plugin is too big": "그 플러그인은 너무 커요",
   "The connection dropped": "연결이 끊어졌어요",
   "The console said: {reply}": "본체 응답: {reply}",

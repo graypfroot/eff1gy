@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { openSave, PARTY, type Mon, type SaveFile } from "../src/lib";
 import { applyBatch } from "../src/lib/batch";
-import { check, loadLearnsets } from "../src/lib/check";
+import { check, loadLearnsets, rngIssue } from "../src/lib/check";
 import { legalize } from "../src/lib/legalize";
+import { applyShowdown, parseShowdown, toShowdown } from "../src/lib/showdown";
 import { placeEncounter } from "../src/lib/encounters";
 import { BUILDERS } from "./all-fixtures";
 
@@ -1167,5 +1168,47 @@ describe("opening odd files", () => {
     await expect(openSave(new Uint8Array(0x6be00), "main")).rejects.toThrow("This save is empty. Start the game, save once, then try again.");
     await expect(openSave(new Uint8Array(0x6be00).fill(0xff), "main")).rejects.toThrow("This save is empty");
     await expect(openSave(new Uint8Array(1234).fill(7), "x.sav")).rejects.toThrow("Unrecognized save file (1,234 bytes)");
+  });
+});
+
+describe("bug hunt follow-ups", () => {
+  it("flags battle-only forms and stray form numbers, but not scatterbug patterns", async () => {
+    const s = await open("usum");
+    const mega = make(s, 6, [33], 50);
+    mega.form = s.formOptions(mega).find(([, l]) => /^Mega/.test(l))![0];
+    expect(texts(s, mega, null)).toContain("That form only exists during battle");
+    legalize(s, mega, null);
+    expect(mega.form).toBe(0);
+    const stray = make(s, 1, [33], 50);
+    stray.form = 3;
+    expect(texts(s, stray, null)).toContain("Form does not exist for this species");
+    const bug = make(s, 664, [33], 10);
+    bug.form = 9;
+    expect(texts(s, bug, null).filter((x) => /Form/.test(x))).toEqual([]);
+  });
+
+  it("knows kenya keeps the same pid every time", async () => {
+    const s = await open("hgss");
+    const m = make(s, 21, [64], 20);
+    Object.assign(m, { pid: 0x6b5e, tid: 1001, ivs: [15, 20, 15, 20, 20, 20], originGame: 7, metLocation: 2000, eggLocation: 0 });
+    expect(rngIssue(s, m)).toBeNull();
+  });
+
+  it("lets a let's go pokemon keep its let's go moves after moving up", async () => {
+    const s = await open("swsh");
+    const learn = await loadLearnsets(s);
+    const m = make(s, 1, [29], 30);
+    Object.assign(m, { originGame: 42, metLocation: 3, metLevel: 30 });
+    expect(texts(s, m, learn).filter((x) => /Headbutt/.test(x))).toEqual([]);
+  });
+
+  it("round-trips cosmetic forms through showdown", async () => {
+    const s = await open("hgss");
+    const m = s.blank();
+    s.setSpecies(m, 201);
+    m.form = 1;
+    const back = s.blank();
+    applyShowdown(s, back, parseShowdown(toShowdown(s, m))[0]);
+    expect(back.form).toBe(1);
   });
 });

@@ -53,7 +53,7 @@ export function parseShowdown(text: string): ShowdownSet[] {
     let head = lines[0];
     const set: ShowdownSet = { species: "", evs: {}, ivs: {}, moves: [] };
     const at = head.lastIndexOf(" @ ");
-    if (at >= 0) {
+    if (at >= 0 && at > head.lastIndexOf(")")) {
       set.item = head.slice(at + 3).trim();
       head = head.slice(0, at).trim();
     }
@@ -147,7 +147,11 @@ export function applyShowdown(save: SaveFile, base: Mon, set: ShowdownSet): Impo
   const gb = save.has("gbStats");
 
   save.setSpecies(m, species);
-  if (form && save.formOptions(m).some(([v]) => v === form)) m.form = form;
+  const forms = save.formOptions(m);
+  const suffix = found.exact ? "" : key(set.species.slice(set.species.indexOf("-") + 1).replace(/-gmax$/i, ""));
+  const byLabel = suffix ? forms.find(([, label]) => key(label) === suffix)?.[0] : undefined;
+  if (byLabel !== undefined) m.form = byLabel;
+  else if (form && forms.some(([v]) => v === form)) m.form = form;
   else if (form) warnings.push(t("{name} isn't in this game", { name: set.species }));
   save.setLevel(m, Math.max(1, Math.min(100, set.level || 100)));
   if (save.has("met") && m.metLevel > m.level) m.metLevel = m.level;
@@ -214,7 +218,8 @@ export function applyShowdown(save: SaveFile, base: Mon, set: ShowdownSet): Impo
   const nature = set.nature ? NATURES.findIndex((n) => key(n) === key(set.nature!)) : -1;
   if (set.nature && nature < 0) warnings.push(t("Didn't recognize “{text}”", { text: `${set.nature} Nature` }));
   const abilities = save.abilityOptions(m);
-  const ability = set.ability ? abilities.find(([, label]) => key(label.replace(/\s*\([^)]*\)$/, "")) === key(set.ability!))?.[0] : undefined;
+  const named = set.ability ? abilities.filter(([, label]) => key(label.replace(/\s*\([^)]*\)$/, "")) === key(set.ability!)).map(([v]) => v) : [];
+  const ability = named.includes(save.abilityValue(m)) ? save.abilityValue(m) : named[0];
   if (set.ability && ability === undefined && abilities.length) warnings.push(t("Didn't recognize “{text}”", { text: set.ability }));
   const gender: Gender | null = set.gender && save.canSetGender(m) ? set.gender : null;
 
@@ -237,7 +242,8 @@ export function toShowdown(save: SaveFile, m: Mon): string {
   const base = d.species[m.species];
   if (!base || m.bad) return "";
   const gb = save.has("gbStats");
-  const name = base.f?.[m.form]?.n || base.n;
+  const label = save.formOptions(m).find(([v]) => v === m.form)?.[1];
+  const name = base.f?.[m.form]?.n || (m.form && label && label !== "Normal" ? `${base.n}-${label.replace(/ /g, "-")}` : base.n);
   const lines: string[] = [];
   let head = m.isNicknamed && m.nickname && m.nickname !== base.n ? `${m.nickname} (${name})` : name;
   const g = save.gender(m);
