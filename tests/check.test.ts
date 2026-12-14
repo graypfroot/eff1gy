@@ -976,3 +976,48 @@ describe("gen 5 pids", () => {
     expect(pidIssue(s, m)).toBeUndefined();
   });
 });
+
+describe("pokerus", () => {
+  const rus = (s: SaveFile, m: Mon) => check(s, m, null).find((i) => i.text.startsWith("Pokérus"));
+  const mon = async (kind: string) => {
+    const s = await open(kind);
+    return { s, m: make(s, 25, [33], 20) };
+  };
+
+  it("knows which strains and day counts the games can make", async () => {
+    const { s, m } = await mon("e");
+    for (const [b, bad] of [[0x00, false], [0x12, false], [0x10, false], [0x74, false], [0xc1, false], [0xc4, true], [0x13, true], [0x01, true], [0x80, true]] as const) {
+      m.pokerus = b;
+      expect(!!rus(s, m), `0x${b.toString(16)}`).toBe(bad);
+    }
+    m.pokerus = 0xc4;
+    legalize(s, m, null);
+    expect(m.pokerus).toBe(0xc1);
+  });
+
+  it("allows the gold/silver strain 0 bug but not strains above 8", async () => {
+    const { s, m } = await mon("c");
+    m.pokerus = 0x01;
+    expect(rus(s, m)).toBeUndefined();
+    m.pokerus = 0x81;
+    expect(rus(s, m)).toBeUndefined();
+    m.pokerus = 0xf4;
+    expect(rus(s, m)?.text).toBe("Pokérus strain 15 never shows up in Gold, Silver or Crystal");
+    legalize(s, m, null);
+    expect(m.pokerus).toBe(0x74);
+  });
+
+  it("infects, cures and clears a whole box", async () => {
+    const s = await open("hgss");
+    const mons = [25, 133, 147].map((sp) => make(s, sp, [33], 20));
+    expect(applyBatch(s, mons, { pokerus: "infected" })).toBe(3);
+    for (const m of mons) {
+      expect(m.pokerus & 15).toBe(((m.pokerus >> 4) & 3) + 1);
+      expect(rus(s, m)).toBeUndefined();
+    }
+    applyBatch(s, mons, { pokerus: "cured" });
+    expect(mons.every((m) => m.pokerus && !(m.pokerus & 15) && !rus(s, m))).toBe(true);
+    applyBatch(s, mons, { pokerus: "none" });
+    expect(mons.every((m) => m.pokerus === 0)).toBe(true);
+  });
+});

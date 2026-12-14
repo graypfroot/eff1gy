@@ -14,6 +14,7 @@ import { fixHidden } from "./hidden";
 import { fixTera } from "./tera";
 import { fixTrainer } from "./trainer";
 import { fixMemories } from "./memories";
+import { fixPokerus } from "./pokerus";
 import { rand32 } from "./bytes";
 
 const sig = (m: Mon) =>
@@ -134,6 +135,7 @@ export function legalize(save: SaveFile, m: Mon, learn: Learnsets | null): boole
   fixEvents(save, m);
   fixEncounter(save, m);
   fixBalls(save, m);
+  fixPokerus(save, m);
 
   save.fixup(m);
   if (sig(m) === before) return false;

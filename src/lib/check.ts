@@ -8,6 +8,7 @@ import { ballIssues } from "./balls";
 import { transferIssues } from "./transfers";
 import { shinyIssue } from "./shiny";
 import { hiddenIssues } from "./hidden";
+import { pokerusIssue } from "./pokerus";
 import { teraIssues } from "./tera";
 import { trainerIssues } from "./trainer";
 import { memoryIssues } from "./memories";
@@ -351,6 +352,8 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   for (const t of teraIssues(save, m)) issues.push(t);
   for (const t of trainerIssues(save, m)) issues.push(t);
   for (const t of memoryIssues(save, m)) issues.push(t);
+  const rus = pokerusIssue(save, m);
+  if (rus) issues.push(rus);
 
   const htLevel = /Scarlet|Violet/.test(save.game) ? 50 : /Z-A|Arceus/.test(save.game) ? 0 : 100;
   const trained = Object.keys(m.x).filter((k) => k.startsWith("hyper") && m.x[k] && k.slice(5) in IV_OF);

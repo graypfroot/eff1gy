@@ -5,6 +5,7 @@ import { NATURES, STAT_NAMES, TYPE_COLORS, expForLevel, maxPP, type GenData } fr
 import { Icon } from "./Icon";
 import { Sprite } from "./Sprite";
 import { Check, Combo, Num, Seg, Tabs, Text } from "./controls";
+import { daysOf, maxDays, pokerusState, setPokerus, strainOf, strains, type PokerusState } from "../lib/pokerus";
 
 const TABS = ["Main", "Stats", "Moves", "Origin"] as const;
 type Tab = (typeof TABS)[number];
@@ -326,7 +327,7 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, onCh
             {save.has("pokerus") && (
               <>
                 <label>Pokérus</label>
-                <Num value={m.pokerus} max={255} onChange={(v) => edit(() => (m.pokerus = v))} />
+                <PokerusField save={save} m={m} edit={edit} />
               </>
             )}
             {save.has("fateful") && (
@@ -453,6 +454,30 @@ function Extra({ spec, m, edit, save }: { spec: FieldSpec; m: Mon; edit: Edit; s
       {spec.kind === "pick" && <Combo value={m.x[spec.key] ?? 0} options={spec.options ?? []} onChange={(v) => edit(() => (m.x[spec.key] = v))} />}
       {spec.kind === "text" && (
         <Text value={m.xs[spec.key] ?? ""} max={spec.maxLen ?? save.otLen} clean={save.cleanText} onChange={(s) => edit(() => (m.xs[spec.key] = s))} />
+      )}
+    </>
+  );
+}
+
+function PokerusField({ save, m, edit }: { save: SaveFile; m: Mon; edit: (fn: () => void) => void }) {
+  const state = pokerusState(m.pokerus);
+  const strain = strainOf(m.pokerus);
+  const list = strains(save, m);
+  const strainOpts: Option[] = (list.includes(strain) ? list : [strain, ...list]).map((s) => [s, `Strain ${s}`]);
+  const most = Math.max(maxDays(strain), daysOf(m.pokerus));
+  const dayOpts: Option[] = Array.from({ length: most }, (_, i) => [i + 1, `${i + 1} day${i ? "s" : ""} left`]);
+  return (
+    <>
+      <Seg<PokerusState> value={state} onChange={(v) => edit(() => setPokerus(save, m, v))}
+        options={[{ id: "none", label: "None" }, { id: "infected", label: "Infected" }, { id: "cured", label: "Cured" }]} />
+      {state !== "none" && (
+        <>
+          <label />
+          <div className="row">
+            <Combo value={strain} options={strainOpts} onChange={(v) => edit(() => setPokerus(save, m, state, v, daysOf(m.pokerus)))} />
+            {state === "infected" && <Combo value={daysOf(m.pokerus)} options={dayOpts} onChange={(v) => edit(() => (m.pokerus = (strain << 4) | v))} />}
+          </div>
+        </>
       )}
     </>
   );

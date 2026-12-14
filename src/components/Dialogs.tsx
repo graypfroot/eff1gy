@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { UpdateStatus } from "../desktop";
 import { PARTY, type Loc, type Mon, type SaveFile } from "../lib";
 import { applyBatch, type BatchOps } from "../lib/batch";
+import type { PokerusState } from "../lib/pokerus";
 import { check, type Issue, type Learnsets } from "../lib/check";
 import { Icon } from "./Icon";
 import { Sprite } from "./Sprite";
@@ -39,6 +40,7 @@ export function BatchDialog({ save, box, filter, onApply, onClose }: BatchProps)
   const [level, setLevel] = useState(100);
   const [friendship, setFriendship] = useState(255);
   const [shiny, setShiny] = useState<"on" | "off">("on");
+  const [rus, setRus] = useState<PokerusState>("infected");
   const flip = (k: string) => (v: boolean) => setOn((o) => ({ ...o, [k]: v }));
 
   const mons = useMemo(() => {
@@ -54,6 +56,7 @@ export function BatchDialog({ save, box, filter, onApply, onClose }: BatchProps)
     level: on.level ? level : undefined,
     friendship: on.friendship ? friendship : undefined,
     shiny: on.shiny ? shiny === "on" : undefined,
+    pokerus: on.pokerus ? rus : undefined,
   };
   const any = Object.values(on).some(Boolean);
   const gb = save.has("gbStats");
@@ -85,6 +88,13 @@ export function BatchDialog({ save, box, filter, onApply, onClose }: BatchProps)
               <Check value={!!on.shiny} onChange={flip("shiny")}>Shiny</Check>
               <span style={{ flex: 1 }} />
               <Seg value={shiny} onChange={setShiny} options={[{ id: "on", label: "Make" }, { id: "off", label: "Remove" }]} />
+            </div>
+          )}
+          {save.has("pokerus") && (
+            <div className="row">
+              <Check value={!!on.pokerus} onChange={flip("pokerus")}>Pokérus</Check>
+              <span style={{ flex: 1 }} />
+              <Seg<PokerusState> value={rus} onChange={setRus} options={[{ id: "infected", label: "Infect" }, { id: "cured", label: "Cured" }, { id: "none", label: "Remove" }]} />
             </div>
           )}
           <Check value={!!on.maxPP} onChange={flip("maxPP")}>Max PP Ups</Check>
