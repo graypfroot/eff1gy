@@ -47,6 +47,12 @@ function checked(save: SaveFile, m: Mon) {
   return egg && m.metLocation < 30000 && table[m.metLocation] ? table : null;
 }
 
+// crystal writes down where and at what level, 0 means it came from gold/silver, 1 means it hatched
+function crystal(save: SaveFile, m: Mon) {
+  if (save.gen !== 2 || m.isEgg || m.bad || !m.metLocation || m.metLocation >= 126 || m.metLevel === 1) return null;
+  return DATA.games.c2 ?? null;
+}
+
 function slots(table: Table, at: number | string, m: Mon) {
   const fam = family(m.species);
   return [...(table[at] ?? []), ...(table["*"] ?? [])].filter(([sp]) => sp === 0 || fam.includes(sp));
@@ -58,6 +64,17 @@ export interface EncounterIssue {
 }
 
 export function encounterIssue(save: SaveFile, m: Mon): EncounterIssue | null {
+  const c2 = crystal(save, m);
+  if (c2) {
+    const name = save.data.species[m.species]?.n ?? "This Pokémon";
+    const place = save.data.locations.get(m.metLocation) ?? `location ${m.metLocation}`;
+    const fits = slots(c2, m.metLocation, m);
+    if (!fits.length) return { text: t("{name} can't be found at {place} in {game}", { name, place, game: "Crystal" }), severe: true };
+    if (fits.some(([, lo, hi]) => m.metLevel >= lo && m.metLevel <= hi)) return null;
+    const lo = Math.min(...fits.map((f) => f[1]));
+    const hi = Math.max(...fits.map((f) => f[2]));
+    return { text: t("Met at level {level}, but {place} only has it at level {range}", { level: m.metLevel, place, range: lo === hi ? lo : `${lo}-${hi}` }), severe: true };
+  }
   const table = checked(save, m);
   if (!table) return null;
   const fits = slots(table, m.metLocation, m);
@@ -143,6 +160,23 @@ export function placeEncounter(save: SaveFile, m: Mon, ownGameOnly = false) {
 }
 
 export function fixEncounter(save: SaveFile, m: Mon) {
+  const c2 = crystal(save, m);
+  if (c2) {
+    if (!encounterIssue(save, m)) return;
+    const found = options(c2, m, m.metLocation);
+    if (!found.length) {
+      m.metLevel = 0;
+      m.metLocation = 0;
+      m.otGender = 0;
+      m.x.metTime = 0;
+      return;
+    }
+    const off = ([, a, b]: Slot) => (m.metLevel < a ? a - m.metLevel : m.metLevel > b ? m.metLevel - b : 0);
+    const [at, lo, hi] = found.reduce((best, o) => (off(o) < off(best) ? o : best));
+    m.metLocation = at;
+    m.metLevel = Math.max(lo, Math.min(hi, m.metLevel, m.level));
+    return;
+  }
   if (!checked(save, m) || !encounterIssue(save, m)?.severe) return;
   placeEncounter(save, m);
   if (!checked(save, m) || !encounterIssue(save, m)?.severe) return;

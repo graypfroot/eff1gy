@@ -57,9 +57,10 @@ export function adopt(from: SaveFile, to: SaveFile, src: Mon): { mon: Mon | null
   m.otName = to.cleanText(src.otName, to.otLen) || to.trainer.name;
   m.tid = src.tid;
   if (to.has("sid")) m.sid = from.has("sid") ? src.sid : 0;
-  m.otGender = src.otGender;
   m.friendship = src.friendship;
-  m.metLevel = Math.min(src.metLevel || src.level, src.level);
+  // gen 2 catch data only ever comes from crystal itself, anything arriving from elsewhere has none
+  m.otGender = to.gen === 2 ? 0 : src.otGender;
+  m.metLevel = to.gen === 2 ? 0 : Math.min(src.metLevel || src.level, src.level);
   m.fateful = src.fateful;
   if (to.has("pokerus") && from.has("pokerus")) m.pokerus = src.pokerus;
   if (to.lists.languages.some(([v]) => v === src.language)) m.language = src.language;

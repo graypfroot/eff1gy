@@ -618,6 +618,90 @@ const denSpots = {};
   }
 }
 
+const crystal = repo("pokecrystal", [
+  "/data/wild/", "/data/maps/maps.asm", "/constants/map_constants.asm", "/constants/landmark_constants.asm", "/maps/*.asm",
+]);
+{
+  const read = (f) => readFileSync(join(crystal, f), "utf8");
+  const mon = (name) => species("SPECIES_" + name);
+  const consts = [...read("constants/map_constants.asm").matchAll(/^\s*map_const\s+(\w+)/gm)].map((x) => x[1]);
+  const rows = [...read("data/maps/maps.asm").matchAll(/^\s*map\s+(\w+),\s*\w+,\s*(\w+),\s*(LANDMARK_\w+),\s*[^,]+,\s*\w+,\s*\w+,\s*(FISHGROUP_\w+)/gm)];
+  if (consts.length !== rows.length) throw new Error(`crystal maps ${consts.length} vs ${rows.length}`);
+  const marks = {};
+  let n = 0;
+  for (const l of read("constants/landmark_constants.asm").split("\n")) {
+    if (/^\s*DEF NUM_LANDMARKS/.test(l)) break;
+    const k = l.match(/^\s*const\s+(LANDMARK_\w+)/);
+    if (k) marks[k[1]] = n++;
+  }
+  const maps = new Map();
+  rows.forEach(([, name, env, mark, fish], i) => {
+    const at = { name, mark: marks[mark], fish, outside: !/INDOOR|GATE/.test(env) };
+    if (!at.mark) return;
+    maps.set(consts[i], at);
+    maps.set(name, at);
+  });
+  const place = (key) => maps.get(key)?.mark;
+  const C = (at, sp, lo, hi) => at && add("c2", at, sp, lo, hi);
+
+  for (const f of ["johto_grass", "kanto_grass", "swarm_grass", "johto_water", "kanto_water", "swarm_water"]) {
+    // surfing tacks 0-4 levels on, grass levels are exact
+    const extra = f.endsWith("water") ? 4 : 0;
+    for (const b of read(`data/wild/${f}.asm`).split(/^\s*(?:def_\w+_wildmons|map_id)\s+/m).slice(1)) {
+      const at = place(b.match(/^(\w+)/)[1]);
+      for (const [, lv, name] of b.matchAll(/^\s*db\s+(\d+),\s*(\w+)\s*(?:;.*)?$/gm)) C(at, mon(name), +lv, +lv + extra);
+    }
+  }
+
+  const fish = read("data/wild/fish.asm");
+  const timed = [...fish.matchAll(/^\s*db\s+(\w+),\s*(\d+),\s*(\w+),\s*(\d+)\s*;\s*(\d+)/gm)].map((x) => [[x[1], +x[2]], [x[3], +x[4]]]);
+  const labels = {};
+  for (const part of fish.split("TimeFishGroups:")[0].split(/^\.(\w+):/m).reduce((acc, s, i, a) => (i % 2 ? [...acc, [s, a[i + 1]]] : acc), [])) {
+    const out = [];
+    for (const [, a, b] of part[1].matchAll(/^\s*db\s+[^,]+,\s*(\w+(?:\s+\d+)?)(?:,\s*(\d+))?/gm)) {
+      const tg = a.match(/^time_group\s+(\d+)$/);
+      if (tg) out.push(...timed[+tg[1]]);
+      else out.push([a, +b]);
+    }
+    labels[part[0].toLowerCase().replace(/_/g, "")] = out;
+  }
+  const SWARM = { FISHGROUP_QWILFISH: "FISHGROUP_QWILFISH_SWARM", FISHGROUP_REMORAID: "FISHGROUP_REMORAID_SWARM" };
+  for (const at of new Set(maps.values())) {
+    if (!at.outside || at.fish === "FISHGROUP_NONE") continue;
+    // english crystal turned route 44 into a pond but the european carts still fish up remoraid there like gold does
+    const extra = at.name === "Route44" ? ["FISHGROUP_REMORAID", "FISHGROUP_REMORAID_SWARM"] : [];
+    for (const g of [at.fish, SWARM[at.fish], ...extra].filter(Boolean)) {
+      const key = g.replace("FISHGROUP_", "").toLowerCase().replace(/_/g, "");
+      for (const rod of ["old", "good", "super"]) for (const [name, lv] of labels[key + rod] ?? []) C(at.mark, mon(name), lv, lv);
+    }
+  }
+
+  const sets = {};
+  for (const [, name, body] of read("data/wild/treemons.asm").matchAll(/^TreeMonSet_(\w+):([\s\S]*?)(?=^TreeMonSet_|(?![\s\S]))/gm)) {
+    sets[name.toLowerCase()] = [...body.matchAll(/^\s*db\s+\d+,\s*(\w+),\s*(\d+)/gm)].map((x) => [x[1], +x[2]]);
+  }
+  for (const [, map, set] of read("data/wild/treemon_maps.asm").matchAll(/^\s*treemon_map\s+(\w+),\s*TREEMON_SET_(\w+)/gm)) {
+    for (const [name, lv] of sets[set.toLowerCase()] ?? []) C(place(map), mon(name), lv, lv);
+  }
+
+  for (const [, name, lo, hi] of read("data/wild/bug_contest_mons.asm").matchAll(/^\s*db\s+\d+,\s*(\w+),\s*(\d+),\s*(\d+)/gm)) C(marks.LANDMARK_NATIONAL_PARK, mon(name), +lo, +hi);
+
+  for (const [, list] of read("data/wild/roammon_maps.asm").matchAll(/^\s*roam_map\s+(.+)$/gm)) {
+    for (const map of list.split(",").map((s) => s.trim())) for (const sp of [243, 244]) C(place(map), sp, 40, 40);
+  }
+
+  // plain givepoke writes down the map like a catch, the ones with an OT name count as gifts
+  for (const f of readdirSync(join(crystal, "maps")).filter((f) => f.endsWith(".asm"))) {
+    const at = place(f.replace(/\.asm$/, ""));
+    const text = read(`maps/${f}`);
+    for (const [, name, lv] of text.matchAll(/^\s*loadwildmon\s+(\w+),\s*(\d+)/gm)) C(at, mon(name), +lv, +lv);
+    for (const [, args] of text.matchAll(/^\s*givepoke\s+(.+)$/gm)) {
+      const a = args.split(";")[0].split(",").map((s) => s.trim());
+      if (a.length <= 3 && /^\d+$/.test(a[1])) C(at, mon(a[0]), +a[1], +a[1]);
+    }
+  }
+}
+
 const prevo = {};
 for (const s of Dex.species.all()) {
   if (s.num < 1 || s.forme || !s.prevo) continue;

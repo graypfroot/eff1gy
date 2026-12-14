@@ -581,6 +581,10 @@ const decode2: Decode = (raw, party, listSpecies) => {
   readDVs(m, u16be(raw, 0x15));
   m.friendship = raw[0x1b];
   m.pokerus = raw[0x1c];
+  m.metLevel = raw[0x1d] & 0x3f;
+  if (raw[0x1d] >> 6) m.x.metTime = raw[0x1d] >> 6;
+  m.metLocation = raw[0x1e] & 0x7f;
+  m.otGender = raw[0x1e] >> 7;
   m.level = clamp(raw[0x1f], 1, 100);
   if (party) {
     m.status = raw[0x20];
@@ -610,6 +614,8 @@ const pack2: Pack = (m, party) => {
   w16be(out, 0x15, dv16(m));
   out[0x1b] = m.friendship;
   out[0x1c] = m.pokerus;
+  out[0x1d] = ((m.x.metTime ?? 0) & 3) << 6 | (m.metLevel & 0x3f);
+  out[0x1e] = ((m.otGender & 1) << 7) | (m.metLocation & 0x7f);
   out[0x1f] = m.level;
   if (party) {
     const s = statsGB(D2, m);
@@ -652,6 +658,11 @@ export class SaveGen2 extends SaveGB {
     this.genderOfs = O.gender >= 0 && O.gender < d.length ? O.gender : -1;
     const features: Feature[] = ["item", "friendship", "pokerus", "coins", "gbStats", "egg"];
     if (this.genderOfs >= 0) features.push("trainerGender");
+    // only crystal writes down where and when something was caught
+    if (/Crystal/.test(O.game)) {
+      features.push("met");
+      this.lists = { ...this.lists, locations: [...D2.locations].sort((a, b) => a[0] - b[0]) };
+    }
     this.features = new Set(features);
     const sum = sum16(d, TID2, O.sumEnd);
     const stored = (o: number) => d[o] | (d[o + 1] << 8);

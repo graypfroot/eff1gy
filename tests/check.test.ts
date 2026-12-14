@@ -5,6 +5,7 @@ import { check, loadLearnsets, rngIssue } from "../src/lib/check";
 import { legalize } from "../src/lib/legalize";
 import { applyShowdown, parseShowdown, toShowdown } from "../src/lib/showdown";
 import { placeEncounter } from "../src/lib/encounters";
+import { adopt } from "../src/lib/transfer";
 import { BUILDERS } from "./all-fixtures";
 
 const open = (kind: string) => openSave(BUILDERS[kind](), `${kind}.sav`);
@@ -1243,5 +1244,66 @@ describe("bug hunt follow-ups, round 2", () => {
         expect(old.form).toBe(form);
       }
     }
+  });
+});
+
+describe("crystal catch data", () => {
+  const caught = async (kind: string, species: number, at: number, metLevel: number, level = 30) => {
+    const s = await open(kind);
+    const m = make(s, species, [33], level);
+    m.metLocation = at;
+    m.metLevel = metLevel;
+    return { s, m };
+  };
+  const issue = (s: SaveFile, m: Mon) => check(s, m, null).map((i) => i.text).filter((x) => /found|only has it/.test(x));
+
+  it("only crystal shows met fields", async () => {
+    expect((await open("c")).has("met")).toBe(true);
+    expect((await open("g")).has("met")).toBe(false);
+  });
+
+  it("passes real catches, gifts and hatches", async () => {
+    for (const [sp, at, lv] of [[161, 2, 3], [18, 2, 2], [158, 1, 5], [133, 16, 20], [224, 39, 40], [243, 21, 40], [213, 30, 15], [0, 0, 0]]) {
+      const { s, m } = await caught("c", sp || 25, at, lv);
+      expect(issue(s, m), `${sp}`).toEqual([]);
+    }
+    for (const [at, lv] of [[126, 0], [127, 5], [16, 1], [0, 0]]) {
+      const { s, m } = await caught("c", 150, at, lv, 70);
+      expect(issue(s, m), `${at}`).toEqual([]);
+    }
+  });
+
+  it("flags the wrong place or level and fixes it", async () => {
+    const { s, m } = await caught("c", 161, 2, 30);
+    expect(issue(s, m)).toEqual(["Met at level 30, but Route 29 only has it at level 2-3"]);
+    legalize(s, m, null);
+    expect(issue(s, m)).toEqual([]);
+    expect(m.metLevel).toBeLessThanOrEqual(m.level);
+
+    const odd = await caught("c", 150, 2, 30, 70);
+    expect(issue(odd.s, odd.m)).toEqual(["Mewtwo can't be found at Route 29 in Crystal"]);
+    legalize(odd.s, odd.m, null);
+    expect([odd.m.metLocation, odd.m.metLevel]).toEqual([0, 0]);
+    expect(issue(odd.s, odd.m)).toEqual([]);
+  });
+
+  it("checks crystal catches sitting in gold and silver too", async () => {
+    const { s, m } = await caught("g", 150, 2, 30, 70);
+    expect(issue(s, m)).toEqual(["Mewtwo can't be found at Route 29 in Crystal"]);
+  });
+
+  it("keeps catch data through a save and drops it on transfer", async () => {
+    const { s, m } = await caught("c", 161, 2, 3);
+    m.x.metTime = 3;
+    m.otGender = 1;
+    m.dirty = true;
+    s.boxes[0].slots[0] = m;
+    const again = await openSave(s.export(), "x.sav");
+    const back = again.boxes[0].slots[0]!;
+    expect([back.metLocation, back.metLevel, back.x.metTime, back.otGender]).toEqual([2, 3, 3, 1]);
+
+    const red = await open("r");
+    const { mon } = adopt(red, again, make(red, 25, [33], 20));
+    expect([mon!.metLocation, mon!.metLevel, mon!.otGender]).toEqual([0, 0, 0]);
   });
 });

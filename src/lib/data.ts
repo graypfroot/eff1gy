@@ -71,6 +71,11 @@ export const DATA: Record<number, GenData> = {
   }),
   2: loadData(2, gen2 as unknown as RawData, (d) => {
     d.items.set(21, "Max Elixir");
+    d.locations.set(0, "Unknown");
+    d.locations.set(70, "Lavender Radio Tower");
+    d.locations.set(89, "Route 23");
+    d.locations.set(126, "Gift");
+    d.locations.set(127, "Event");
   }),
   3: loadData(3, gen3 as unknown as RawData, (d) => {
     d.items.set(271, "Basement Key");
