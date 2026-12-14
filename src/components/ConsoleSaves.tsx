@@ -93,7 +93,7 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
         </div>
       )}
       <form className="link-ip" onSubmit={(e) => { e.preventDefault(); if (ip.trim()) void search([ip.trim()]); }}>
-        <input className="field" value={ip} placeholder="Console IP, if it doesn't show up" spellCheck={false} onChange={(e) => setIp(e.target.value)} />
+        <input className="field" value={ip} placeholder="IP shown on your 3DS" spellCheck={false} onChange={(e) => setIp(e.target.value)} />
         <button className="btn sm" disabled={busy || !ip.trim()}>Connect</button>
       </form>
     </section>
