@@ -94,6 +94,8 @@ function AboutEscape({ onClose }: { onClose: () => void }) {
 export function App() {
   const [doc, setDoc] = useState<Doc | null>(null);
   const docGen = useRef(0);
+  const saveSeq = useRef(0);
+  const lastSaved = useRef(0);
   const [rev, setRev] = useState(0);
   const [unsaved, setUnsaved] = useState(false);
   const [sel, setSel] = useState<Loc | null>(null);
@@ -344,16 +346,17 @@ export function App() {
     try {
       const at = edits.current;
       const gen = docGen.current;
+      const seq = ++saveSeq.current;
+      // an older save finishing late shouldnt undo what a newer one already set up
+      const current = () => docGen.current === gen && seq > lastSaved.current;
       const bytes = doc.save.export();
       if (desktop?.linkPut && doc.link && !saveAs) {
         const l = doc.link;
         await desktop.linkPut(l.host, l.port, l.id, l.media, bytes, l.code);
         const sent = await openSave(bytes, doc.save.fileName || "main");
-        if (docGen.current === gen) {
-          if (edits.current === at) {
-            docGen.current++;
-            setDoc({ save: sent, path: "", link: l });
-          }
+        if (current()) {
+          lastSaved.current = seq;
+          if (edits.current === at) setDoc({ save: sent, path: "", link: l });
           setUnsaved(edits.current !== at);
         }
         toast(t("Saved to your {console}. Start the game to see your changes.", { console: l.console }));
@@ -375,13 +378,14 @@ export function App() {
       }
       const same = path === doc.path;
       const saved = await openSave(bytes, name);
-      if (docGen.current !== gen) {
+      if (!current()) {
         toast(desktop ? t("Saved") : t("Exported"));
         return;
       }
-      docGen.current++;
+      lastSaved.current = seq;
       const newer = edits.current !== at;
-      setDoc({ save: newer ? doc.save : saved, path, emulator: same ? doc.emulator : undefined, live: same && doc.live });
+      if (newer) setDoc((d) => d && { ...d, path, emulator: same ? d.emulator : undefined, live: same && d.live });
+      else setDoc({ save: saved, path, emulator: same ? doc.emulator : undefined, live: same && doc.live });
       setUnsaved(newer);
       if (desktop && same && doc.live) {
         written.current = { bytes, before: onDisk.current };
