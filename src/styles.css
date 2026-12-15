@@ -196,7 +196,7 @@ img { -webkit-user-drag: none; }
 }
 .combo-search { padding: 6px; border-bottom: 1px solid var(--border); flex: none; }
 .combo-search .field { background: var(--surface); }
-.combo-list { overflow-y: auto; padding: 5px; min-height: 0; }
+.combo-list { position: relative; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 5px; min-height: 0; }
 .combo-opt {
   width: 100%;
   height: 28px;

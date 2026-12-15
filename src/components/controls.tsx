@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { t } from "../lib/i18n";
 import { createPortal } from "react-dom";
 import type { Option } from "../lib";
@@ -112,12 +112,14 @@ interface ComboProps {
 }
 
 const ROW = 28;
+// on a phone the keyboard would cover the list, so there it only opens when the search box gets tapped
+const touch = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
 export function Combo({ value, options, onChange, disabled, icon }: ComboProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [hi, setHi] = useState(0);
-  const [box, setBox] = useState({ left: 0, top: 0, width: 0, height: 0, up: false });
+  const [box, setBox] = useState<{ left: number; top?: number; bottom?: number; width: number; height: number }>({ left: 0, top: 0, width: 0, height: 0 });
   const anchor = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const current = options.find((o) => o[0] === value);
@@ -136,12 +138,27 @@ export function Combo({ value, options, onChange, disabled, icon }: ComboProps) 
     return [...starts, ...rest];
   }, [options, query]);
 
+  // keeps the list inside the part of the screen that's actually visible, which a phone keyboard makes smaller
+  const place = useCallback(() => {
+    if (!anchor.current) return;
+    const r = anchor.current.getBoundingClientRect();
+    const vv = window.visualViewport;
+    const top = vv?.offsetTop ?? 0;
+    const bottom = top + (vv?.height ?? window.innerHeight);
+    const want = Math.min(320, options.length * ROW + 12 + (searchable ? 43 : 0));
+    const width = Math.max(r.width, 210);
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8));
+    const below = bottom - r.bottom - 12, above = r.top - top - 12, enough = Math.min(want, 160);
+    if (below >= want || below >= above) {
+      if (below >= enough) return setBox({ left, top: r.bottom + 4, width, height: Math.min(want, below) });
+    } else if (above >= enough) return setBox({ left, bottom: window.innerHeight - r.top + 4, width, height: Math.min(want, above) });
+    const height = Math.min(want, bottom - top - 16);
+    setBox({ left, top: top + 8, width, height });
+  }, [options.length, searchable]);
+
   const show = (initial = "") => {
     if (disabled || !anchor.current) return;
-    const r = anchor.current.getBoundingClientRect();
-    const height = Math.min(320, options.length * ROW + 12 + (searchable ? 43 : 0));
-    const up = r.bottom + height + 8 > window.innerHeight && r.top > window.innerHeight - r.bottom;
-    setBox({ left: Math.min(r.left, window.innerWidth - Math.max(r.width, 210) - 8), top: up ? r.top - 4 : r.bottom + 4, width: Math.max(r.width, 210), height, up });
+    place();
     setQuery(initial);
     setHi(initial ? 0 : Math.max(0, options.findIndex((o) => o[0] === value)));
     setOpen(true);
@@ -156,11 +173,16 @@ export function Combo({ value, options, onChange, disabled, icon }: ComboProps) 
     if (o[0] !== value) onChange(o[0]);
   };
 
+  // only when it opens, the highlight moves or the search changes. the options can be a new array on every render, and
+  // scrolling for that would pull the list back from under a finger
   useLayoutEffect(() => {
     if (!open) return;
-    const el = list.current?.children[hi] as HTMLElement | undefined;
-    el?.scrollIntoView({ block: "nearest" });
-  }, [open, hi, shown]);
+    const l = list.current;
+    const el = l?.children[hi] as HTMLElement | undefined;
+    if (!l || !el) return;
+    if (el.offsetTop < l.scrollTop) l.scrollTop = el.offsetTop;
+    else if (el.offsetTop + el.offsetHeight > l.scrollTop + l.clientHeight) l.scrollTop = el.offsetTop + el.offsetHeight - l.clientHeight;
+  }, [open, hi, query]);
 
   useEffect(() => {
     if (!open) return;
@@ -169,15 +191,20 @@ export function Combo({ value, options, onChange, disabled, icon }: ComboProps) 
       if (!anchor.current?.contains(t) && !list.current?.parentElement?.contains(t)) close(false);
     };
     const gone = () => close(false);
+    // a phone's keyboard and address bar change the height, turning it changes the width
+    const width = window.innerWidth;
+    const resized = () => (window.innerWidth === width ? place() : gone());
     document.addEventListener("mousedown", away, true);
-    window.addEventListener("resize", gone);
+    window.addEventListener("resize", resized);
+    window.visualViewport?.addEventListener("resize", place);
     window.addEventListener("blur", gone);
     return () => {
       document.removeEventListener("mousedown", away, true);
-      window.removeEventListener("resize", gone);
+      window.removeEventListener("resize", resized);
+      window.visualViewport?.removeEventListener("resize", place);
       window.removeEventListener("blur", gone);
     };
-  }, [open]);
+  }, [open, place]);
 
   const keys = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") setHi((h) => Math.min(shown.length - 1, h + 1));
@@ -206,10 +233,10 @@ export function Combo({ value, options, onChange, disabled, icon }: ComboProps) 
         <span className="chev"><Icon name="chevronDown" size={14} /></span>
       </button>
       {open && createPortal(
-        <div className="combo-pop" style={{ left: box.left, width: box.width, maxHeight: box.height, ...(box.up ? { bottom: window.innerHeight - box.top } : { top: box.top }) }}>
+        <div className="combo-pop" style={{ left: box.left, width: box.width, maxHeight: box.height, ...(box.bottom !== undefined ? { bottom: box.bottom } : { top: box.top }) }}>
           {searchable && (
             <div className="combo-search">
-              <input className="field" autoFocus value={query} spellCheck={false} placeholder={t("Search")}
+              <input className="field" autoFocus={!touch()} value={query} spellCheck={false} placeholder={t("Search")}
                 onChange={(e) => { setQuery(e.target.value); setHi(0); }} onKeyDown={keys} />
             </div>
           )}
