@@ -151,21 +151,50 @@ static int cardIsFlash(void) {
 	u8 cmd = 0x9F;
 	memset(chipId, 0, sizeof(chipId));
 	if (R_FAILED(spi(&cmd, 1, chipId, 3, NULL, 0))) return 0;
-	return chipId[0] != 0xff && chipId[0] != 0x00 && chipId[2] == 0x13;
+	// 512 kb flash: chips that report their size as 13, and the sanyo chip in official carts that reports 62 11 00
+	return (chipId[0] != 0xff && chipId[0] != 0x00 && chipId[2] == 0x13) || (chipId[0] == 0x62 && chipId[1] == 0x11 && chipId[2] == 0x00);
 }
 
+static int cardReadAt(u32 at, u8 *into, u32 size) {
+	for (u32 a = 0; a < size; a += 0x1000) {
+		u32 addr = at + a;
+		u8 cmd[4] = {0x03, addr >> 16, addr >> 8, addr};
+		if (R_FAILED(spi(cmd, 4, into + a, 0x1000, NULL, 0))) return -1;
+	}
+	return 0;
+}
+
+static int cardProgram(const u8 *data, u32 s) {
+	for (u32 a = s; a < s + DS_SECTOR; a += DS_PAGE) {
+		int blank = 1;
+		for (u32 i = 0; i < DS_PAGE && blank; i++) blank = data[a + i] == 0xff;
+		if (blank) continue;
+		u8 program[4] = {0x02, a >> 16, a >> 8, a};
+		if (cardEnable() || R_FAILED(spi(program, 4, NULL, 0, data + a, DS_PAGE)) || cardIdle(100)) return -1;
+	}
+	return 0;
+}
+
+// -2 means the chip didn't take the erase on the first sector and that sector is back how it was, so nothing changed.
+// every erase gets read back before anything is written over it
 static int cardWrite(const u8 *data, const u8 *now) {
+	static u8 check[DS_SECTOR];
+	int first = 1;
 	for (u32 s = 0; s < DS_SAVE; s += DS_SECTOR) {
 		if (!memcmp(data + s, now + s, DS_SECTOR)) continue;
 		u8 erase[4] = {0xD8, s >> 16, s >> 8, s};
 		if (cardEnable() || R_FAILED(spi(erase, 4, NULL, 0, NULL, 0)) || cardIdle(5000)) return -1;
-		for (u32 a = s; a < s + DS_SECTOR; a += DS_PAGE) {
-			int blank = 1;
-			for (u32 i = 0; i < DS_PAGE && blank; i++) blank = data[a + i] == 0xff;
-			if (blank) continue;
-			u8 program[4] = {0x02, a >> 16, a >> 8, a};
-			if (cardEnable() || R_FAILED(spi(program, 4, NULL, 0, data + a, DS_PAGE)) || cardIdle(100)) return -1;
+		if (cardReadAt(s, check, DS_SECTOR)) return -1;
+		int erased = 1;
+		for (u32 i = 0; i < DS_SECTOR && erased; i++) erased = check[i] == 0xff;
+		if (!erased) {
+			if (!first) return -1;
+			// whatever it did blank gets the old bytes back, then the sector has to match what was there
+			if (cardProgram(now, s) || cardReadAt(s, check, DS_SECTOR) || memcmp(check, now + s, DS_SECTOR)) return -1;
+			return -2;
 		}
+		first = 0;
+		if (cardProgram(data, s)) return -1;
 	}
 	return 0;
 }
@@ -441,6 +470,10 @@ static Reply run(const char *cmd, const u8 *body, u32 bodyLen) {
 			backup(f, old, DS_SAVE);
 			show("Writing to the cartridge. Don't take it out.");
 			int bad = cardWrite(body, old);
+			if (bad == -2) {
+				snprintf(status, sizeof(status), "The cartridge didn't take the write. Nothing changed.");
+				return nope("this cartridge's save chip didn't take the erase command, so nothing was changed");
+			}
 			u8 *check = bad ? NULL : malloc(DS_SAVE);
 			if (!bad) bad = !check || cardRead(check) || memcmp(check, body, DS_SAVE);
 			free(check);
