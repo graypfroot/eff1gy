@@ -589,5 +589,9 @@
   "Put at least one Pokémon in a box and save in the game first.": "Laita ensin ainakin yksi Pokémon laatikkoon ja tallenna pelissä.",
   "This Eff1gy Link is too old. Update it on your console.": "Tämä Eff1gy Link on liian vanha. Päivitä se konsoliisi.",
   "too many wrong codes, wait a few minutes": "liian monta väärää koodia, odota muutama minuutti",
-  "the upload got changed on the way, nothing was written": "lähetys muuttui matkalla, mitään ei kirjoitettu"
+  "the upload got changed on the way, nothing was written": "lähetys muuttui matkalla, mitään ei kirjoitettu",
+  "Send to Arca": "Lähetä Arcaan",
+  "Sent to Arca. Save here to finish moving it.": "Lähetetty Arcaan. Tallenna täällä, niin siirto valmistuu.",
+  "Open": "Avaa",
+  "Open this save in Eff1gy?": "Avataanko tämä tallennus Eff1gyssä?"
 }

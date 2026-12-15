@@ -589,5 +589,9 @@
   "Put at least one Pokémon in a box and save in the game first.": "请先在盒子里放至少一只宝可梦，并在游戏里存档。",
   "This Eff1gy Link is too old. Update it on your console.": "这个 Eff1gy Link 太旧了，请在主机上更新它。",
   "too many wrong codes, wait a few minutes": "错误的代码太多了，请等几分钟",
-  "the upload got changed on the way, nothing was written": "上传的数据在途中被改动了，什么都没写入"
+  "the upload got changed on the way, nothing was written": "上传的数据在途中被改动了，什么都没写入",
+  "Send to Arca": "发送到 Arca",
+  "Sent to Arca. Save here to finish moving it.": "已发送到 Arca。在这里存档即可完成转移。",
+  "Open": "打开",
+  "Open this save in Eff1gy?": "要在 Eff1gy 中打开这个存档吗？"
 }

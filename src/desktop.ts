@@ -73,6 +73,8 @@ export interface Desktop {
   quit(): void;
   reload?(): void;
   setWords?(map: Record<string, string>): void;
+  arcaThere?(): Promise<boolean>;
+  arcaSend?(text: string): Promise<boolean>;
   pluginsList?(): Promise<{ id: string; code: string }[]>;
   pluginsAdd?(): Promise<{ id: string; code: string } | null>;
   pluginsRemove?(id: string): Promise<boolean>;

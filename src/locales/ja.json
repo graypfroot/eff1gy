@@ -589,5 +589,9 @@
   "Put at least one Pokémon in a box and save in the game first.": "先にポケモンを1匹以上ボックスに入れて、ゲーム内でセーブしてください。",
   "This Eff1gy Link is too old. Update it on your console.": "このEff1gy Linkは古すぎます。本体でアップデートしてください。",
   "too many wrong codes, wait a few minutes": "間違ったコードが多すぎます。数分待ってください",
-  "the upload got changed on the way, nothing was written": "送信中にデータが書き換えられたため、何も書き込んでいません"
+  "the upload got changed on the way, nothing was written": "送信中にデータが書き換えられたため、何も書き込んでいません",
+  "Send to Arca": "Arcaに送る",
+  "Sent to Arca. Save here to finish moving it.": "Arcaに送りました。ここでセーブすると移動が完了します。",
+  "Open": "開く",
+  "Open this save in Eff1gy?": "このセーブをEff1gyで開きますか?"
 }

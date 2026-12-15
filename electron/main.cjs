@@ -37,6 +37,28 @@ const mustBePicked = (file) => {
   return String(file);
 };
 
+// eff1gy arca opens saves here through eff1gy://open?file=..., and nothing opens without asking first
+const urlFromArgs = (argv) => argv.find((a) => /^eff1gy:\/\//i.test(String(a))) ?? null;
+let pendingUrl = null;
+async function openFromUrl(url) {
+  let file = null;
+  try {
+    const u = new URL(url);
+    if (u.hostname === "open") file = u.searchParams.get("file");
+  } catch {}
+  if (!file || !path.isAbsolute(file)) return;
+  try {
+    const st = await fs.stat(file);
+    if (!st.isFile() || st.size > MAX_FILE) return;
+  } catch {
+    return;
+  }
+  const r = await dialog.showMessageBox(win, { type: "question", buttons: [say("Open"), say("Cancel")], defaultId: 0, cancelId: 1, message: say("Open this save in Eff1gy?"), detail: file });
+  if (r.response === 0) send("file:opened", await openPicked(file));
+}
+
+const arcaInbox = () => path.join(app.getPath("appData"), "Eff1gy Arca", "inbox");
+
 async function openPicked(file) {
   allowed().file(file);
   return readSave(file);
@@ -270,6 +292,9 @@ ipcMain.on("file:dropped", (e, file) => {
 });
 ipcMain.handle("file:initial", async () => {
   booted = true;
+  const url = pendingUrl ?? urlFromArgs(process.argv);
+  pendingUrl = null;
+  if (url) setTimeout(() => void openFromUrl(url).catch(() => {}), 400);
   const file = pending ?? fileFromArgs(process.argv);
   pending = null;
   return file ? openPicked(file).catch(() => null) : null;
@@ -300,6 +325,16 @@ ipcMain.handle("emu:scan", async (_e, extra) => {
   const found = await findSaves({ home: app.getPath("home"), appData: app.getPath("appData"), extra: dirs });
   for (const f of found) allowed().file(f.path);
   return found;
+});
+ipcMain.handle("arca:there", () => require("node:fs").existsSync(path.dirname(arcaInbox())));
+ipcMain.handle("arca:send", async (_e, text) => {
+  if (typeof text !== "string" || text.length > 64 * 1024) throw new Error("That Pokémon could not be read");
+  JSON.parse(text);
+  await fs.mkdir(arcaInbox(), { recursive: true });
+  const name = `${Date.now()}-${require("node:crypto").randomBytes(4).toString("hex")}.json`;
+  await fs.writeFile(path.join(arcaInbox(), `${name}.tmp`), text);
+  await fs.rename(path.join(arcaInbox(), `${name}.tmp`), path.join(arcaInbox(), name));
+  return true;
 });
 const PLUGIN_MAX = 2 * 1024 * 1024;
 const pluginDir = () => path.join(app.getPath("userData"), "plugins");
@@ -419,6 +454,12 @@ function macMenu() {
   ]);
 }
 
+app.on("open-url", (e, url) => {
+  e.preventDefault();
+  if (!booted) pendingUrl = url;
+  else void openFromUrl(url);
+});
+
 app.on("open-file", (e, file) => {
   e.preventDefault();
   if (!booted) pending = file;
@@ -432,6 +473,8 @@ if (!app.requestSingleInstanceLock()) {
     if (!win) return;
     if (win.isMinimized()) win.restore();
     win.focus();
+    const url = urlFromArgs(argv);
+    if (url) return void openFromUrl(url).catch(() => {});
     const file = fileFromArgs(argv);
     if (file) openPicked(file).then((f) => send("file:opened", f)).catch(() => {});
   });
@@ -439,6 +482,7 @@ if (!app.requestSingleInstanceLock()) {
     Menu.setApplicationMenu(MAC ? macMenu() : null);
     createWindow();
     setupUpdater();
+    if (app.isPackaged) app.setAsDefaultProtocolClient("eff1gy");
     app.on("activate", () => BrowserWindow.getAllWindows().length === 0 && createWindow());
   });
   app.on("window-all-closed", () => app.quit());

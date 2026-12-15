@@ -53,5 +53,7 @@ contextBridge.exposeInMainWorld("desktop", {
   quit: () => ipcRenderer.send("quit"),
   reload: () => ipcRenderer.send("reload"),
   setWords: (map) => ipcRenderer.send("lang:words", map),
+  arcaThere: () => ipcRenderer.invoke("arca:there"),
+  arcaSend: (text) => ipcRenderer.invoke("arca:send", text),
   devtools: () => ipcRenderer.send("devtools"),
 });

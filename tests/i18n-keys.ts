@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const RUNTIME_KEYS = [
+  "Open this save in Eff1gy?",
+  "Open",
   "This Eff1gy Link is too old. Update it on your console.",
   "too many wrong codes, wait a few minutes",
   "the upload got changed on the way, nothing was written",

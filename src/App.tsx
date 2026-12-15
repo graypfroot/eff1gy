@@ -8,7 +8,7 @@ import { addHex, canLive, changedRanges, lineUp, locate, type LineUp } from "./l
 import { PER_BOX } from "./lib/scblock/save";
 import mgbaScript from "../link/mgba/eff1gy.lua?raw";
 import { legalize } from "./lib/legalize";
-import { adopt } from "./lib/transfer";
+import { adopt, snapshot } from "./lib/transfer";
 import { BlocksPanel } from "./components/Blocks";
 import { addPlugin, listPlugins, PluginHost, pluginsOff, removePlugin, setPluginOn, type PluginFile } from "./plugins";
 import { makePluginApi, type PluginContext } from "./pluginApi";
@@ -130,6 +130,10 @@ export function App() {
   const [dialog, setDialog] = useState<"batch" | "check" | "update" | "showdown" | "dex" | "gifts" | null>(null);
   const [legal, setLegal] = useState<{ fixes: LegalFix[]; stuck: Stuck[]; left: number } | null>(null);
   const [liveNote, setLiveNote] = useState<LiveNote | null>(null);
+  const [arca, setArca] = useState(false);
+  useEffect(() => {
+    void desktop?.arcaThere?.().then(setArca).catch(() => {});
+  }, []);
   const onDisk = useRef<Uint8Array | null>(null);
   const written = useRef<{ bytes: Uint8Array; before: Uint8Array | null } | null>(null);
   const incoming = useRef<OpenedFile | null>(null);
@@ -935,6 +939,26 @@ export function App() {
 
   useShortcuts(menus);
 
+  // hands the pokemon to eff1gy arca through its inbox, the same shape arca stores it in
+  const sendToArca = useCallback(async (m: Mon, loc: Loc) => {
+    if (!save || !desktop?.arcaSend) return;
+    const bytes = save.exportMon(m);
+    const portable = snapshot(save, m);
+    if (!bytes || !portable) return toast(t("That Pokémon could not be read"), true);
+    let raw = "";
+    for (const b of bytes) raw += String.fromCharCode(b);
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const entry = { id, ext: save.monExt, data: btoa(raw), game: save.game, gen: save.gen, added: new Date().toISOString(), portable, ...(m.isEgg ? { egg: true } : {}) };
+    try {
+      await desktop.arcaSend(JSON.stringify(entry));
+    } catch (e) {
+      return toast(said(e), true);
+    }
+    save.set(loc, null);
+    changed();
+    toast(t("Sent to Arca. Save here to finish moving it."));
+  }, [save, changed, toast]);
+
   const contextItems = useMemo((): MenuEntry[] => {
     if (!save || !ctx) return [];
     const m = save.get(ctx.loc);
@@ -945,6 +969,7 @@ export function App() {
           { label: t("Copy as Showdown Set"), disabled: m.bad, run: () => copyText(toShowdown(save, m), t("Copied")) },
           { label: t("Paste"), shortcut: "Ctrl+V", disabled: !clip, run: paste },
           ...(pkm ? [null, { label: t("Export…"), disabled: m.bad, run: () => void exportMon() }] : []),
+          ...(arca && pkm ? [{ label: t("Send to Arca"), disabled: m.bad || !save.canClear(ctx.loc), run: () => void sendToArca(m, ctx.loc) }] : []),
           null,
           { label: t("Make Legal"), disabled: m.bad, run: () => makeLegal([[m, ctx.loc]]) },
           null,
@@ -956,7 +981,7 @@ export function App() {
           ...(pkm ? [null, { label: t("Import…"), run: () => void importMon() }] : []),
           { label: t("Import Showdown Sets…"), run: () => setDialog("showdown") },
         ];
-  }, [save, ctx, clip, copy, paste, exportMon, remove, create, importMon, makeLegal, copyText, lang]);
+  }, [save, ctx, clip, copy, paste, exportMon, remove, create, importMon, makeLegal, copyText, lang, arca, sendToArca]);
 
   const fileDrop = {
     onDragOver: (e: React.DragEvent) => {

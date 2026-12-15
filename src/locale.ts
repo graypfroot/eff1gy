@@ -6,7 +6,7 @@ export { resolve, UI_LANGUAGES, type UiLanguage } from "./lib/i18n";
 
 const catalogs = import.meta.glob<Record<string, string>>("./locales/*.json", { import: "default" });
 
-const MAIN_WORDS = ["Discard unsaved changes?", "Discard", "Cancel", "Save files", "All files", "Pokémon files", "Edit"];
+const MAIN_WORDS = ["Discard unsaved changes?", "Discard", "Cancel", "Save files", "All files", "Pokémon files", "Edit", "Open", "Open this save in Eff1gy?"];
 
 export async function loadLanguage(code: Exclude<UiLanguage, "system">) {
   const load = catalogs[`./locales/${code}.json`];
