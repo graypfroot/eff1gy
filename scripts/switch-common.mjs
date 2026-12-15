@@ -49,6 +49,8 @@ function genderThreshold(s) {
   return GENDER[Math.round((s.genderRatio?.F ?? 0.5) * 8)];
 }
 
+const plain = (s) => s.normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+
 const RENAME = { "Nidoran-F": "Nidoran♀", "Nidoran-M": "Nidoran♂" };
 
 const STORED = new Set(["Xerneas-Neutral"]);
@@ -135,8 +137,11 @@ export async function build({ file, dex, itemGen, maxSpecies, maxMove, maxItem, 
   let fromDex = 0, renamed = 0;
   for (const it of dex.items.all()) {
     if (it.num < 1 || it.num > maxItem || it.isNonstandard === "CAP" || it.isNonstandard === "Custom") continue;
-    if (items[it.num] === undefined) fromDex++;
-    else if (items[it.num] !== it.name) renamed++;
+    const cur = items[it.num];
+    // gen 2 berries, mail and bows reuse the numbers of the items that replaced them
+    if (cur !== undefined && ((it.gen === 2 && it.isNonstandard === "Past") || plain(cur) === plain(it.name))) continue;
+    if (cur === undefined) fromDex++;
+    else renamed++;
     items[it.num] = it.name;
   }
 

@@ -5,6 +5,7 @@ import { build } from "./switch-common.mjs";
 const real = (x) => x.isNonstandard !== "CAP" && x.isNonstandard !== "Custom" && x.isNonstandard !== "LGPE";
 const dex = Dex.forGen(9);
 const places = JSON.parse(readFileSync(new URL("./data/za-locations.json", import.meta.url), "utf8"));
+const names = JSON.parse(readFileSync(new URL("./data/za-items.json", import.meta.url), "utf8"));
 const present = JSON.parse(readFileSync(new URL("./data/za-present.json", import.meta.url), "utf8"));
 const formIndex = (x) => {
   const base = dex.species.get(x.baseSpecies);
@@ -25,4 +26,5 @@ await build({
   hasMove: real,
   locationGen: 0,
   extraLocations: places,
+  extraItems: names,
 });
