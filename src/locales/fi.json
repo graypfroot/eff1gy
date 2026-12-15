@@ -593,5 +593,9 @@
   "Send to Arca": "Lähetä Arcaan",
   "Sent to Arca. Save here to finish moving it.": "Lähetetty Arcaan. Tallenna täällä, niin siirto valmistuu.",
   "Open": "Avaa",
-  "Open this save in Eff1gy?": "Avataanko tämä tallennus Eff1gyssä?"
+  "Open this save in Eff1gy?": "Avataanko tämä tallennus Eff1gyssä?",
+  "IVs": "IV:t",
+  "Doesn't fit the {event} event: {fields}": "Ei sovi tapahtumaan {event}: {fields}",
+  "Matches the {event} event, but isn't marked as an event Pokémon": "Vastaa tapahtumaa {event}, mutta sitä ei ole merkitty tapahtuma-Pokémoniksi",
+  "Event: {event}": "Tapahtuma: {event}"
 }

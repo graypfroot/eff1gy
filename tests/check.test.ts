@@ -6,6 +6,8 @@ import { legalize } from "../src/lib/legalize";
 import { applyShowdown, parseShowdown, toShowdown } from "../src/lib/showdown";
 import { encounterIssue, placeEncounter } from "../src/lib/encounters";
 import { adopt } from "../src/lib/transfer";
+import { cardsFor, type Card } from "../src/lib/cards";
+import { eventCard } from "../src/lib/events";
 import { BUILDERS } from "./all-fixtures";
 
 const open = (kind: string) => openSave(BUILDERS[kind](), `${kind}.sav`);
@@ -413,6 +415,78 @@ describe("events", () => {
     expect(has(s, m, "Doesn't match")).toBeUndefined();
     m.metLevel = 31;
     expect(has(s, m, "Doesn't match")?.severe).toBe(false);
+  });
+});
+
+describe("event cards", () => {
+  const card = (gen: number, species: number, title: string) => cardsFor(gen, species).find((c) => c.title === title)!;
+  const fromCard = (s: SaveFile, c: Card, game: number) => {
+    const m = make(s, c.sp, [33], Math.max(c.lv, 5));
+    Object.assign(m, {
+      form: c.form, originGame: game, metLevel: c.met, metLocation: c.loc, eggLocation: c.eggLoc, eggDate: [0, 0, 0], ball: c.ball,
+      tid: c.tid, sid: c.sid, otName: c.ot[0], otGender: c.otg < 2 ? c.otg : 0, fateful: true, relearn: [...c.relearn], language: c.lang || 2,
+    });
+    if (c.ivs[0] >= 0xfc && c.ivs[0] <= 0xfe) m.ivs = [31, 31, 31, 31, 31, 31];
+    if (c.ability !== 2) m.abilityNum = c.ability === 1 ? 2 : 1;
+    if (c.shiny === 2 || c.shiny === 3) s.setShiny(m, c.shiny === 2);
+    return m;
+  };
+  const fits = (s: SaveFile, m: Mon) => check(s, m, null).find((i) => /fit the|Matches the/.test(i.text));
+
+  it("names the exact card an event Pokémon came from", async () => {
+    const s = await open("xy");
+    const m = fromCard(s, card(6, 491, "Wonderland Darkrai"), 24);
+    expect(eventCard(s, m)?.title).toBe("Wonderland Darkrai");
+    expect(fits(s, m)).toBeUndefined();
+    expect(check(s, m, null).find((i) => i.text.startsWith("Doesn't match"))).toBeUndefined();
+  });
+
+  it("flags and fixes an event Pokémon that doesn't fit its card", async () => {
+    const s = await open("xy");
+    const m = fromCard(s, card(6, 491, "Wonderland Darkrai"), 24);
+    s.setShiny(m, true);
+    m.ball = 4;
+    m.relearn = [0, 0, 0, 0];
+    expect(fits(s, m)).toEqual({ text: "Doesn't fit the Wonderland Darkrai event: Ball, Shiny, Relearn moves", severe: true });
+    expect(eventCard(s, m)).toBeNull();
+    expect(legalize(s, m, null)).toBe(true);
+    expect(fits(s, m)).toBeUndefined();
+    expect(eventCard(s, m)?.title).toBe("Wonderland Darkrai");
+    expect(s.isShiny(m)).toBe(false);
+    m.relearn = [0, 0, 0, 0];
+    expect(legalize(s, m, null)).toBe(true);
+    expect(m.relearn).toEqual([566, 0, 0, 0]);
+  });
+
+  it("wants a card's Pokémon marked as an event Pokémon", async () => {
+    const s = await open("xy");
+    const m = fromCard(s, card(6, 491, "Wonderland Darkrai"), 24);
+    m.fateful = false;
+    expect(fits(s, m)).toEqual({ text: "Matches the Wonderland Darkrai event, but isn't marked as an event Pokémon", severe: true });
+    expect(legalize(s, m, null)).toBe(true);
+    expect(m.fateful).toBe(true);
+  });
+
+  it("doesn't hold HOME's wiped relearn moves against it", async () => {
+    const c = card(7, 382, "ウルトラ Shiny Kyogre");
+    const usum = await open("usum");
+    const m = fromCard(usum, c, 33);
+    expect(eventCard(usum, m)).not.toBeNull();
+    m.relearn = [0, 0, 0, 0];
+    expect(fits(usum, m)?.severe).toBe(true);
+    const sv = await open("sv");
+    const there = fromCard(sv, c, 33);
+    there.relearn = [0, 0, 0, 0];
+    expect(fits(sv, there)).toBeUndefined();
+    expect(eventCard(sv, there)?.title).toBe(c.title);
+  });
+
+  it("knows gen 3 events, which mostly aren't marked as events", async () => {
+    const s = await open("e");
+    const m = fromCard(s, card(3, 385, "WSHMKR Jirachi"), 2);
+    m.fateful = false;
+    expect(eventCard(s, m)?.title).toBe("WSHMKR Jirachi");
+    expect(fits(s, m)).toBeUndefined();
   });
 });
 

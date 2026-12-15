@@ -38,7 +38,7 @@ function unshuffle(raw: Uint8Array) {
   return plain;
 }
 
-function shuffle(plain: Uint8Array, pid: number, otid: number) {
+export function shuffle(plain: Uint8Array, pid: number, otid: number) {
   const order = ORDERS[pid % 24];
   const mixed = new Uint8Array(48);
   for (let i = 0; i < 4; i++) {

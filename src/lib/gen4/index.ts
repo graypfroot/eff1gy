@@ -13,7 +13,7 @@ const D = loadData(4, raw as unknown as RawData, (d) => {
   if (!d.locations.has(0)) d.locations.set(0, "Mystery Zone");
 });
 
-const FMT: DsFormat = {
+export const FMT: DsFormat = {
   gen: 4,
   data: D,
   partySize: 236,

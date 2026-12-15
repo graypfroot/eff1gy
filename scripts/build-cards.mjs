@@ -1,0 +1,220 @@
+import { readFileSync, readdirSync, rmSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "rolldown";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = process.env.EVENTS_GALLERY ?? join(here, "..", "..", "eff1gy-events-work", "EventsGallery", "Released");
+const out = join(here, "..", "src", "data", "cards.json");
+
+const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
+const text = (b, o, n) => {
+  let s = "";
+  for (let i = 0; i < n; i += 2) {
+    const c = b.readUInt16LE(o + i);
+    if (!c || c === 0xffff) break;
+    s += String.fromCharCode(c);
+  }
+  return s;
+};
+
+// gen 6 and 7 wonder cards, the full versions just wrap the same 0x108 card at 0x208
+function card67(b) {
+  if (b[0x51] !== 0) return null;
+  const species = b.readUInt16LE(0x82);
+  if (!species) return null;
+  const tid = b.readUInt16LE(0x68);
+  const sid = b.readUInt16LE(0x6a);
+  const recipient = !tid && !sid;
+  return {
+    id: b.readUInt16LE(0),
+    sp: species,
+    form: b[0x84],
+    lv: b[0xd0],
+    met: b[0xa8],
+    loc: b.readUInt16LE(0xa6),
+    eggLoc: b.readUInt16LE(0xa4),
+    egg: b[0xd1] ? 1 : 0,
+    ball: b[0x76],
+    tid: recipient ? -1 : tid,
+    sid: recipient ? -1 : sid,
+    ot: recipient ? [] : [text(b, 0xb6, 0x1a)],
+    otg: b[0xb5],
+    shiny: b[0xa3],
+    pid: b[0xa3] === 0 ? b.readUInt32LE(0xd4) : -1,
+    nature: b[0xa0] === 0xff ? -1 : b[0xa0],
+    gender: b[0xa1],
+    ivs: [0xaf, 0xb0, 0xb1, 0xb2, 0xb3, 0xb4].map((o) => b[o]),
+    ability: b[0xa2],
+    relearn: [0, 2, 4, 6].map((k) => b.readUInt16LE(0xd8 + k)),
+    lang: b[0x85],
+    game: b[0x6c],
+  };
+}
+
+// sword/shield and scarlet/violet cards, same shape, sv moved everything up 8 bytes
+const SWITCH = {
+  8: { size: 0x2d0, tid: 0x20, game: 0x24, pid: 0x2c, ot: 0x12c, pkm: 0x228, ivs: 0x26c, otg: 0x272 },
+  9: { size: 0x2c8, tid: 0x18, game: 0x1c, pid: 0x24, ot: 0x124, pkm: 0x220, ivs: 0x268, otg: 0x26e },
+};
+const PLACEHOLDER_PID = 4000000002;
+
+function cardSwitch(b, gen) {
+  const o = SWITCH[gen];
+  if (b[0x11] !== 1) return null;
+  const p = o.pkm;
+  const species = b.readUInt16LE(p + 0x18);
+  if (!species) return null;
+  const tid = b.readUInt16LE(o.tid);
+  const sid = b.readUInt16LE(o.tid + 2);
+  const recipient = !tid && !sid;
+  const raw = b[p + 0x20];
+  const pid = b.readUInt32LE(o.pid);
+  const shiny = raw === 0 ? 3 : raw === 1 ? 1 : raw === 4 ? (pid === PLACEHOLDER_PID ? 1 : 0) : 2;
+  const ots = recipient ? [] : [...new Set([...Array(9).keys()].map((i) => text(b, o.ot + i * 0x1c, 0x1a)).filter(Boolean))];
+  return {
+    id: b.readUInt16LE(8),
+    sp: species,
+    form: b[p + 0x1a],
+    lv: b[p + 0x1c],
+    met: b[p + 0x21],
+    loc: b.readUInt16LE(p + 2),
+    eggLoc: b.readUInt16LE(p),
+    egg: b[p + 0x1d] ? 1 : 0,
+    ball: b.readUInt16LE(p + 4),
+    tid: recipient ? -1 : tid,
+    sid: recipient ? -1 : sid,
+    ot: ots,
+    otg: b[o.otg],
+    shiny,
+    pid: shiny === 0 ? pid : -1,
+    nature: b[p + 0x1e] === 0xff ? -1 : b[p + 0x1e],
+    gender: b[p + 0x1b],
+    ivs: [0, 1, 2, 3, 4, 5].map((i) => b[o.ivs + i]),
+    ability: b[p + 0x1f],
+    relearn: [0, 2, 4, 6].map((k) => b.readUInt16LE(p + 0x10 + k)),
+    lang: 0,
+    game: b.readUInt32LE(o.game),
+  };
+}
+
+function card5(b) {
+  const species = b.readUInt16LE(0x1a);
+  if (b[0xb3] !== 1 || !species) return null;
+  const ot = text(b, 0x4a, 0x10);
+  const recipient = !ot;
+  const raw = b[0x37];
+  return {
+    id: b.readUInt16LE(0xb0),
+    sp: species,
+    form: b[0x1c],
+    lv: b[0x5b],
+    met: b[0x3c],
+    loc: b.readUInt16LE(0x3a),
+    eggLoc: b.readUInt16LE(0x38),
+    egg: b[0x5c] ? 1 : 0,
+    ball: b[0x0e],
+    tid: recipient ? -1 : b.readUInt16LE(0),
+    sid: recipient ? -1 : b.readUInt16LE(2),
+    ot: recipient ? [] : [ot],
+    otg: b[0x5a],
+    shiny: raw === 0 ? 3 : raw === 2 ? 2 : 1,
+    pid: -1,
+    nature: b[0x34] === 0xff ? -1 : b[0x34],
+    gender: b[0x35],
+    ivs: [0x43, 0x44, 0x45, 0x46, 0x47, 0x48].map((o) => b[o]),
+    ability: b[0x36],
+    relearn: [0, 0, 0, 0],
+    lang: b[0x1d],
+    game: 0,
+  };
+}
+
+// gen 3 and 4 cards carry a whole pokemon, so just read it with eff1gy's own decoders
+const bundle = join(tmpdir(), `eff1gy-cards-old-${process.pid}.mjs`);
+await build({ input: join(here, "cards-old.ts"), output: { file: bundle, format: "esm" }, platform: "node", logLevel: "silent" });
+const old = await import(pathToFileURL(bundle).href);
+rmSync(bundle, { force: true });
+
+function cardOld(m, gen, id) {
+  if (!m || !m.species) return null;
+  const recipient = gen === 4 && !m.tid && !m.sid;
+  return {
+    id,
+    sp: m.species,
+    form: m.form,
+    lv: gen === 3 ? m.metLevel : m.level,
+    met: m.metLevel,
+    loc: gen === 4 ? -1 : m.metLocation,
+    eggLoc: gen === 4 ? -1 : m.eggLocation,
+    egg: m.isEgg ? 1 : 0,
+    ball: m.ball,
+    tid: recipient ? -1 : m.tid,
+    sid: recipient ? -1 : m.sid,
+    ot: recipient || !m.otName ? [] : [m.otName],
+    otg: recipient ? 3 : m.otGender,
+    shiny: 1,
+    pid: -1,
+    nature: -1,
+    gender: 3,
+    ivs: [255, 255, 255, 255, 255, 255],
+    ability: 4,
+    relearn: [0, 0, 0, 0],
+    lang: gen === 3 ? m.language : 0,
+    game: 0,
+  };
+}
+
+const title = (f) =>
+  basename(f)
+    .replace(/\.\w+$/, "")
+    .replace(/^(?:\S+\s+)?\S+\s+-\s+/, "")
+    .replace(/\s*\((?:[A-Z]{3}(?:-[A-Z]{3})*|Rev\. ?\d+|[MFP]|Inactive|[0-9A-F]{4,8}|Hex Extracted)\)/g, "")
+    .replace(/^(Simulated|\(Trainer\))\s+/g, "")
+    .replace(/^(Simulated|\(Trainer\))\s+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const cards = { 3: new Map(), 4: new Map(), 5: new Map(), 6: new Map(), 7: new Map(), 8: new Map(), 9: new Map() };
+let read = 0;
+for (const f of walk(root)) {
+  const ext = f.slice(f.lastIndexOf(".") + 1).toLowerCase();
+  const gen = { pk3: 3, wc4: 4, pcd: 4, pgt: 4, pgf: 5, wc6: 6, wc6full: 6, wc7: 7, wc7full: 7, wc8: 8, wc9: 9 }[ext];
+  if (!gen) continue;
+  const raw = readFileSync(f);
+  let c;
+  if (gen === 3) {
+    if (raw.length !== 80 && raw.length !== 100) continue;
+    c = cardOld(old.pk3(new Uint8Array(raw)), 3, 0);
+  } else if (gen === 4) {
+    if ((raw.length !== 0x358 && raw.length !== 0x104) || raw[0] !== 1) continue;
+    c = cardOld(old.pk4(new Uint8Array(raw.subarray(8, 8 + 236))), 4, raw.length === 0x358 ? raw.readUInt16LE(0x150) : 0);
+  } else if (gen === 5) {
+    if (raw.length !== 0xcc) continue;
+    c = card5(raw);
+  } else if (gen >= 8) {
+    if (raw.length !== SWITCH[gen].size) continue;
+    c = cardSwitch(raw, gen);
+  } else {
+    const b = ext.endsWith("full") ? raw.subarray(raw.length - 0x108) : raw;
+    if (b.length !== 0x108) continue;
+    c = card67(b);
+  }
+  if (!c) continue;
+  read++;
+  const key = JSON.stringify(c);
+  const had = cards[gen].get(key);
+  // gen 3 and 4 cards don't say if they're shiny or what they hold, so neither should the name
+  const name = gen <= 4 ? title(f).replace(/\bShiny\s+/, "").replace(/(\s*\([^)]*\))+$/, "") : title(f);
+  const eng = /\(ENG\)/.test(f);
+  if (!had || (eng && !had.eng) || (eng === had.eng && name.length < had.title.length)) cards[gen].set(key, { ...c, title: name, eng });
+}
+
+const DEFAULTS = { id: 0, form: 0, eggLoc: 0, egg: 0, tid: -1, sid: -1, ot: [], otg: 3, shiny: 1, pid: -1, nature: -1, gender: 3, ivs: [255, 255, 255, 255, 255, 255], ability: 4, relearn: [0, 0, 0, 0], lang: 0, game: 0 };
+const slim = ({ eng, ...c }) =>
+  Object.fromEntries(Object.entries(c).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(DEFAULTS[k]) && !(k === "met" && v === c.lv)));
+const json = Object.fromEntries(Object.entries(cards).map(([g, m]) => [g, [...m.values()].sort((a, b) => a.sp - b.sp || a.id - b.id).map(slim)]));
+await writeFile(out, JSON.stringify(json));
+console.log(`read ${read} pokemon cards, kept ${Object.values(json).reduce((n, l) => n + l.length, 0)} unique (${Object.entries(json).map(([g, l]) => `gen ${g}: ${l.length}`).join(", ")})`);

@@ -2,6 +2,7 @@ import { t } from "./i18n";
 import raw from "../data/events.json";
 import { NATURES } from "./data";
 import type { Mon, SaveFile } from "./model";
+import { cardGen, hasCards, matchCard, type Card, type CardMatch, type Field } from "./cards";
 
 interface Ev {
   g: number;
@@ -62,7 +63,39 @@ export function knownEvent(save: SaveFile, m: Mon) {
 export interface EventIssue {
   text: string;
   severe: boolean;
-  fix: "ball" | "fateful" | null;
+  fix: "ball" | "fateful" | "card" | null;
+}
+
+const FIELDS: Record<Field, () => string> = {
+  form: () => t("Form"),
+  level: () => t("Met level"),
+  ball: () => t("Ball"),
+  trainer: () => t("Trainer"),
+  shiny: () => t("Shiny"),
+  nature: () => t("Nature"),
+  gender: () => t("Gender"),
+  ivs: () => t("IVs"),
+  ability: () => t("Ability"),
+  relearn: () => t("Relearn moves"),
+  language: () => t("Language"),
+  game: () => t("Game"),
+};
+
+export function eventCard(save: SaveFile, m: Mon): Card | null {
+  if (!hasCards(m)) return null;
+  const hit = matchCard(save, m);
+  return hit && !hit.misses.length ? hit.card : null;
+}
+
+function cardIssues(m: Mon, hit: CardMatch): EventIssue[] {
+  const event = hit.card.title;
+  if (!hit.misses.length) {
+    if (m.fateful || !hit.fixedTrainer || hit.card.loc === 30011 || cardGen(m.originGame) === 3) return [];
+    return [{ text: t("Matches the {event} event, but isn't marked as an event Pokémon", { event }), severe: true, fix: "fateful" }];
+  }
+  if (!m.fateful) return [];
+  const fields = hit.misses.map((f) => FIELDS[f]()).join(", ");
+  return [{ text: t("Doesn't fit the {event} event: {fields}", { event, fields }), severe: hit.fixedTrainer, fix: hit.fixedTrainer ? "card" : null }];
 }
 
 export function eventIssues(save: SaveFile, m: Mon): EventIssue[] {
@@ -79,10 +112,42 @@ export function eventIssues(save: SaveFile, m: Mon): EventIssue[] {
   if (og >= 4 && MYTHICAL.has(m.species) && !m.fateful && !inGame && !NO_EVENT_NEEDED.has(m.originGame) && !hatched) {
     out.push({ text: t("{name} only comes from events, but this one isn't marked as an event Pokémon", { name }), severe: true, fix: "fateful" });
   }
+  const hit = hasCards(m) ? matchCard(save, m) : null;
+  if (hit) {
+    out.push(...cardIssues(m, hit));
+    return out;
+  }
   if (m.fateful && !NO_EVENT_NEEDED.has(m.originGame) && !knownEvent(save, m)) {
     out.push({ text: t("Doesn't match any {name} event Eff1gy knows about", { name }), severe: false, fix: null });
   }
   return out;
+}
+
+function fitCard(save: SaveFile, m: Mon, hit: CardMatch) {
+  const c = hit.card;
+  for (const f of hit.misses) {
+    if (f === "level") m.metLevel = c.met || c.lv;
+    if (f === "ball") m.ball = c.ball;
+    if (f === "trainer") {
+      m.otName = c.ot[0] ?? m.otName;
+      if (c.otg < 2) m.otGender = c.otg;
+    }
+    if (f === "shiny") save.setShiny(m, c.shiny === 0 ? !save.isShiny(m) : c.shiny === 2);
+    if (f === "nature" && c.nature >= 0) {
+      if (m.statNature === m.nature) m.statNature = c.nature;
+      m.nature = c.nature;
+    }
+    if (f === "ivs") {
+      if (c.ivs.some((v) => v <= 31)) c.ivs.forEach((v, i) => { if (v <= 31) m.ivs[i] = v; });
+      else {
+        const need = c.ivs[0] - 0xfb - m.ivs.filter((v) => v === 31).length;
+        [...m.ivs.keys()].sort((a, b) => m.ivs[b] - m.ivs[a]).filter((i) => m.ivs[i] !== 31).slice(0, need).forEach((i) => (m.ivs[i] = 31));
+      }
+    }
+    if (f === "relearn") m.relearn = [...c.relearn];
+    if (f === "language" && c.lang) m.language = c.lang;
+    if (f === "game" && c.game) m.originGame = c.game;
+  }
 }
 
 export function fixEvents(save: SaveFile, m: Mon) {
@@ -90,5 +155,9 @@ export function fixEvents(save: SaveFile, m: Mon) {
     if (!i.severe) continue;
     if (i.fix === "ball") m.ball = 4;
     if (i.fix === "fateful") m.fateful = true;
+    if (i.fix === "card") {
+      const hit = matchCard(save, m);
+      if (hit) fitCard(save, m, hit);
+    }
   }
 }

@@ -21,6 +21,7 @@ const sig = (m: Mon) =>
   JSON.stringify([
     m.pid, m.ec, m.form, m.level, m.exp, m.moves, m.pp, m.ppUps, m.ivs, m.evs, m.ability, m.abilityNum, m.genderId, m.otName, m.nickname,
     m.metLevel, m.metLocation, m.item, m.ball, m.fateful, m.originGame, m.metDate, m.eggDate, m.x, m.ribbons,
+    m.relearn, m.language, m.otGender, m.nature, m.statNature, m.eggLocation,
   ]);
 
 function today() {

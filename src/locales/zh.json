@@ -593,5 +593,9 @@
   "Send to Arca": "发送到 Arca",
   "Sent to Arca. Save here to finish moving it.": "已发送到 Arca。在这里存档即可完成转移。",
   "Open": "打开",
-  "Open this save in Eff1gy?": "要在 Eff1gy 中打开这个存档吗？"
+  "Open this save in Eff1gy?": "要在 Eff1gy 中打开这个存档吗？",
+  "IVs": "个体值",
+  "Doesn't fit the {event} event: {fields}": "与配信“{event}”不符：{fields}",
+  "Matches the {event} event, but isn't marked as an event Pokémon": "与配信“{event}”一致，但没有被标记为配信宝可梦",
+  "Event: {event}": "配信：{event}"
 }

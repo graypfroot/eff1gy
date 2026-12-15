@@ -593,5 +593,9 @@
   "Send to Arca": "Arcaに送る",
   "Sent to Arca. Save here to finish moving it.": "Arcaに送りました。ここでセーブすると移動が完了します。",
   "Open": "開く",
-  "Open this save in Eff1gy?": "このセーブをEff1gyで開きますか?"
+  "Open this save in Eff1gy?": "このセーブをEff1gyで開きますか?",
+  "IVs": "個体値",
+  "Doesn't fit the {event} event: {fields}": "{event}のイベントと合いません: {fields}",
+  "Matches the {event} event, but isn't marked as an event Pokémon": "{event}のイベントと一致しますが、イベントのポケモンとして設定されていません",
+  "Event: {event}": "イベント: {event}"
 }

@@ -593,5 +593,9 @@
   "Send to Arca": "Senda í Arca",
   "Sent to Arca. Save here to finish moving it.": "Sent í Arca. Vistaðu hér til að klára flutninginn.",
   "Open": "Opna",
-  "Open this save in Eff1gy?": "Opna þessa vistun í Eff1gy?"
+  "Open this save in Eff1gy?": "Opna þessa vistun í Eff1gy?",
+  "IVs": "IV",
+  "Doesn't fit the {event} event: {fields}": "Passar ekki við viðburðinn {event}: {fields}",
+  "Matches the {event} event, but isn't marked as an event Pokémon": "Passar við viðburðinn {event}, en er ekki merktur sem Pokémon úr viðburði",
+  "Event: {event}": "Viðburður: {event}"
 }

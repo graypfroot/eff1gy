@@ -3,6 +3,7 @@ import { ItemIcon } from "./ItemIcon";
 import { t } from "../lib/i18n";
 import type { FieldSpec, Mon, Option, SaveFile } from "../lib";
 import type { Issue } from "../lib/check";
+import { eventCard } from "../lib/events";
 import { NATURES, STAT_NAMES, TYPE_COLORS, expForLevel, maxPP, type GenData } from "../lib/data";
 import { Icon } from "./Icon";
 import { Sprite } from "./Sprite";
@@ -92,6 +93,7 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, chec
   };
   const gender = save.gender(m);
   const shiny = save.isShiny(m);
+  const card = checking ? eventCard(save, m) : null;
   const nature = save.nature(m);
   const forms = save.formOptions(m);
   const abilities = save.abilityOptions(m);
@@ -120,6 +122,7 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, chec
               <Icon name={issues.length ? "alert" : "check"} size={12} />
               {issues.length ? (issues.length === 1 ? t("1 problem") : t("{n} problems", { n: issues.length })) : t("Passes checks")}
             </span>}
+            {card && <span className="verdict event" title={card.title}><Icon name="flag" size={11} />{t("Event: {event}", { event: card.title })}</span>}
           </div>
           <div className="exp"><div className="bar"><i style={{ width: `${progress * 100}%` }} /></div></div>
         </div>
