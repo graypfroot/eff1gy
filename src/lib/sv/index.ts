@@ -64,8 +64,8 @@ const FLAG_OBTAINED = 4;
 
 const KITAKAMI = 0x0623f549;
 const BLUEBERRY = 0x0323f090;
-const NARANJA = [2313, 2318, 2323, 2329];
-const UVA = [2314, 2319, 2324, 2330];
+const NARANJA = [2313, 2318, 2323, 2329, 2418];
+const UVA = [2314, 2319, 2324, 2330, 2419];
 
 const CLOTHES: Closet = [
   [0x0221a618, ids("4001-4185")],

@@ -185,6 +185,12 @@ describe("add all", () => {
     const teal = await open(buildSave([...svBlocks(), obj(0x0623f549, new Uint8Array(64))].sort((a, b) => a.key - b.key)));
     expect(Math.max(...fillable(teal, pocket(teal, "Materials")))).toBe(2478);
     expect(fillable(teal, pocket(teal, "Picnic")).filter((id) => [2313, 2314].includes(id))).toEqual([2313]);
+    expect(fillable(teal, pocket(teal, "Picnic")).filter((id) => id >= 2401)).toEqual(Array.from({ length: 21 }, (_, i) => 2417 + i).filter((id) => id !== 2419));
+    const both = [0x0623f549, 0x0323f090].map((k) => obj(k, new Uint8Array(64)));
+    const indigo = await open(buildSave([...svBlocks(), ...both].sort((a, b) => a.key - b.key)));
+    apply(indigo, "Picnic", 999);
+    const picnic = named(indigo, "Picnic");
+    expect(["Pink Chairs", "Blueberry Tablecloth", "Blueberry Chairs", "Fiery Pick"].map((n) => picnic.get(n))).toEqual([1, 1, 1, 999]);
     const violet = await open(blankSV(51));
     expect(fillable(violet, pocket(violet, "Picnic")).filter((id) => [2313, 2314].includes(id))).toEqual([2314]);
     const za = await Promise.all([blankZA(0), blankZA(1)].map(open));
