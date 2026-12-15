@@ -45,23 +45,30 @@ for (const [gen, list] of Object.entries(CARDS)) {
 
 const FORM_CHANGES = new Set([25, 351, 386, 412, 421, 479, 487, 492, 493, 555, 641, 642, 645, 646, 647, 648, 649, 658, 676, 681, 718, 720, 741, 746, 773, 774, 778, 800]);
 
-export function cardGen(game: number) {
-  if (game >= 1 && game <= 5) return 3;
-  if (game === 7 || game === 8 || (game >= 10 && game <= 12)) return 4;
-  if (game >= 20 && game <= 23) return 5;
-  if (game >= 24 && game <= 27) return 6;
-  if (game >= 30 && game <= 33) return 7;
-  if (game === 44 || game === 45) return 8;
-  if (game === 50 || game === 51) return 9;
-  return 0;
+export function cardSet(game: number) {
+  if (game >= 1 && game <= 5) return "3";
+  if (game === 7 || game === 8 || (game >= 10 && game <= 12)) return "4";
+  if (game >= 20 && game <= 23) return "5";
+  if (game >= 24 && game <= 27) return "6";
+  if (game >= 30 && game <= 33) return "7";
+  if (game === 42 || game === 43) return "7b";
+  if (game === 44 || game === 45) return "8";
+  if (game === 47) return "8a";
+  if (game === 48 || game === 49) return "8b";
+  if (game === 50 || game === 51) return "9";
+  if (game === 52) return "9a";
+  return "";
 }
 
+export const cardGen = (game: number) => parseInt(cardSet(game)) || 0;
+
+const OWN: Record<string, RegExp> = { "7b": /Let's Go/, 8: /Sword|Shield/, "8a": /Arceus/, "8b": /Brilliant|Shining/, 9: /Scarlet|Violet/, "9a": /Z-A/ };
+
 // home wipes relearn moves and ability patches exist from swsh on, so only trust those where the card's own games kept the data
-function untouched(save: SaveFile, gen: number) {
-  if (gen <= 5) return save.gen === gen;
-  if (gen <= 7) return save.gen <= 7 && save.gen >= 6;
-  if (gen === 8) return /Sword|Shield/.test(save.game);
-  return /Scarlet|Violet/.test(save.game);
+function untouched(save: SaveFile, set: string) {
+  if (OWN[set]) return OWN[set].test(save.game);
+  const gen = parseInt(set);
+  return gen <= 5 ? save.gen === gen : save.gen === 6 || save.gen === 7;
 }
 
 function sameText(a: string, b: string) {
@@ -80,16 +87,16 @@ function sameMoves(a: number[], b: number[]) {
 }
 
 // transporter and pal park give pokemon a new met place and level, home doesn't
-function keepsMet(save: SaveFile, gen: number) {
-  return gen >= 6 || untouched(save, gen);
+function keepsMet(save: SaveFile, set: string) {
+  return parseInt(set) >= 6 || untouched(save, set);
 }
 
 const hiddenAbility = (save: SaveFile, m: Mon) => (save.gen === 5 ? !!m.x.hiddenAbility : m.abilityNum === 4);
 
 export function misses(save: SaveFile, m: Mon, c: Card): Field[] {
   const out: Field[] = [];
-  const gen = cardGen(m.originGame);
-  const met = keepsMet(save, gen);
+  const set = cardSet(m.originGame);
+  const met = keepsMet(save, set);
   if (c.sp === m.species && !FORM_CHANGES.has(c.sp) && m.form !== c.form) out.push("form");
   const hatched = c.egg === 1;
   if (met && !hatched && m.metLevel !== c.met && m.metLevel !== c.lv) out.push("level");
@@ -108,8 +115,8 @@ export function misses(save: SaveFile, m: Mon, c: Card): Field[] {
   if (fixed.length) {
     if (c.ivs.some((v, i) => v <= 31 && m.ivs[i] !== v)) out.push("ivs");
   } else if (c.ivs[0] >= 0xfc && c.ivs[0] <= 0xfe && m.ivs.filter((v) => v === 31).length < c.ivs[0] - 0xfb) out.push("ivs");
-  if (untouched(save, gen)) {
-    if (gen <= 7 && (c.ability === 2) !== hiddenAbility(save, m) && c.ability !== 4) out.push("ability");
+  if (untouched(save, set)) {
+    if ((set === "5" || set === "6" || set === "7") && (c.ability === 2) !== hiddenAbility(save, m) && c.ability !== 4) out.push("ability");
     if (!sameMoves(m.relearn, c.relearn)) out.push("relearn");
   }
   if (c.lang && m.language !== c.lang) out.push("language");
@@ -118,15 +125,14 @@ export function misses(save: SaveFile, m: Mon, c: Card): Field[] {
 }
 
 function candidates(m: Mon) {
-  const gen = cardGen(m.originGame);
-  const bySpecies = BY_SPECIES.get(String(gen));
+  const bySpecies = BY_SPECIES.get(cardSet(m.originGame));
   if (!bySpecies) return [];
   return family(m.species).flatMap((s) => bySpecies.get(s) ?? []);
 }
 
 function claims(save: SaveFile, m: Mon, c: Card) {
   if (c.tid >= 0) return m.tid === c.tid && m.sid === c.sid;
-  if (!keepsMet(save, cardGen(m.originGame)) || c.loc < 0) return false;
+  if (!keepsMet(save, cardSet(m.originGame)) || c.loc < 0) return false;
   return c.egg ? m.eggLocation === c.eggLoc : m.metLocation === c.loc;
 }
 
@@ -150,9 +156,9 @@ export function matchCard(save: SaveFile, m: Mon): CardMatch | null {
 }
 
 export function hasCards(m: Mon) {
-  return cardGen(m.originGame) > 0;
+  return cardSet(m.originGame) !== "";
 }
 
-export function cardsFor(gen: number, species: number): Card[] {
-  return BY_SPECIES.get(String(gen))?.get(species) ?? [];
+export function cardsFor(set: number | string, species: number): Card[] {
+  return BY_SPECIES.get(String(set))?.get(species) ?? [];
 }

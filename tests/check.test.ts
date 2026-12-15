@@ -424,10 +424,11 @@ describe("event cards", () => {
     const m = make(s, c.sp, [33], Math.max(c.lv, 5));
     Object.assign(m, {
       form: c.form, originGame: game, metLevel: c.met, metLocation: c.loc, eggLocation: c.eggLoc, eggDate: [0, 0, 0], ball: c.ball,
-      tid: c.tid, sid: c.sid, otName: c.ot[0], otGender: c.otg < 2 ? c.otg : 0, fateful: true, relearn: [...c.relearn], language: c.lang || 2,
+      tid: c.tid < 0 ? m.tid : c.tid, sid: c.sid < 0 ? m.sid : c.sid, otName: c.ot[0] ?? m.otName, otGender: c.otg < 2 ? c.otg : 0, fateful: true, relearn: [...c.relearn], language: c.lang || 2,
     });
     if (c.ivs[0] >= 0xfc && c.ivs[0] <= 0xfe) m.ivs = [31, 31, 31, 31, 31, 31];
     if (c.ability !== 2) m.abilityNum = c.ability === 1 ? 2 : 1;
+    if (c.gender < 2) s.setGender(m, c.gender ? "F" : "M");
     if (c.shiny === 2 || c.shiny === 3) s.setShiny(m, c.shiny === 2);
     return m;
   };
@@ -479,6 +480,15 @@ describe("event cards", () => {
     there.relearn = [0, 0, 0, 0];
     expect(fits(sv, there)).toBeUndefined();
     expect(eventCard(sv, there)?.title).toBe(c.title);
+  });
+
+  it("knows cards from the newer switch games too", async () => {
+    const s = await open("za");
+    const c = cardsFor("9a", 280).find((x) => x.title === "Ralts (Gardevoirite)")!;
+    const m = fromCard(s, c, 52);
+    expect(eventCard(s, m)?.title).toBe("Ralts (Gardevoirite)");
+    m.ball = 16;
+    expect(fits(s, m)?.text).toBe("Doesn't fit the Ralts (Gardevoirite) event: Ball");
   });
 
   it("knows gen 3 events, which mostly aren't marked as events", async () => {

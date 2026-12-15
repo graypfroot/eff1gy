@@ -54,26 +54,29 @@ function card67(b) {
   };
 }
 
-// sword/shield and scarlet/violet cards, same shape, sv moved everything up 8 bytes
+// every switch card has the same pokemon block around the species, just moved around a bit per game
 const SWITCH = {
-  8: { size: 0x2d0, tid: 0x20, game: 0x24, pid: 0x2c, ot: 0x12c, pkm: 0x228, ivs: 0x26c, otg: 0x272 },
-  9: { size: 0x2c8, tid: 0x18, game: 0x1c, pid: 0x24, ot: 0x124, pkm: 0x220, ivs: 0x268, otg: 0x26e },
+  8: { size: 0x2d0, tid: 0x20, game: 0x24, pid: 0x2c, ot: 0x12c, step: 0x1c, names: 9, sp: 0x240, ivs: 0x26c, otg: 0x272, typed: true },
+  "8b": { size: 0x2dc, tid: 0x20, game: 0x24, pid: 0x2c, ot: 0x150, step: 0x20, names: 9, sp: 0x288, ivs: 0x2b2, otg: 0x2b8 },
+  "8a": { size: 0x2c8, tid: 0x18, game: 0x1c, pid: 0x24, ot: 0x124, step: 0x1c, names: 9, sp: 0x238, ivs: 0x264, otg: 0x26a },
+  9: { size: 0x2c8, tid: 0x18, game: 0x1c, pid: 0x24, ot: 0x124, step: 0x1c, names: 9, sp: 0x238, ivs: 0x268, otg: 0x26e, typed: true },
+  "9a": { size: 0x2c8, tid: 0x18, game: 0x1c, pid: 0x24, ot: 0x140, step: 0x1c, names: 10, sp: 0x270, ivs: 0x29a, otg: 0x2a0 },
 };
 const PLACEHOLDER_PID = 4000000002;
 
-function cardSwitch(b, gen) {
-  const o = SWITCH[gen];
-  if (b[0x11] !== 1) return null;
-  const p = o.pkm;
-  const species = b.readUInt16LE(p + 0x18);
-  if (!species) return null;
+function cardSwitch(b, set) {
+  const o = SWITCH[set];
+  if (o.typed && b[0x11] !== 1) return null;
+  const p = o.sp - 0x18;
+  const species = b.readUInt16LE(o.sp);
+  if (!species || species > 1100 || !b[p + 0x1c]) return null;
   const tid = b.readUInt16LE(o.tid);
   const sid = b.readUInt16LE(o.tid + 2);
   const recipient = !tid && !sid;
   const raw = b[p + 0x20];
   const pid = b.readUInt32LE(o.pid);
   const shiny = raw === 0 ? 3 : raw === 1 ? 1 : raw === 4 ? (pid === PLACEHOLDER_PID ? 1 : 0) : 2;
-  const ots = recipient ? [] : [...new Set([...Array(9).keys()].map((i) => text(b, o.ot + i * 0x1c, 0x1a)).filter(Boolean))];
+  const ots = recipient ? [] : [...new Set([...Array(o.names).keys()].map((i) => text(b, o.ot + i * o.step, 0x1a)).filter(Boolean))];
   return {
     id: b.readUInt16LE(8),
     sp: species,
@@ -177,12 +180,14 @@ const title = (f) =>
     .replace(/\s+/g, " ")
     .trim();
 
-const cards = { 3: new Map(), 4: new Map(), 5: new Map(), 6: new Map(), 7: new Map(), 8: new Map(), 9: new Map() };
+const SETS = { pk3: 3, wc4: 4, pcd: 4, pgt: 4, pgf: 5, wc6: 6, wc6full: 6, wc7: 7, wc7full: 7, wb7full: "7b", wc8: 8, wb8: "8b", wa8: "8a", wc9: 9, wa9: "9a" };
+const cards = Object.fromEntries([...new Set(Object.values(SETS))].map((k) => [k, new Map()]));
 let read = 0;
 for (const f of walk(root)) {
   const ext = f.slice(f.lastIndexOf(".") + 1).toLowerCase();
-  const gen = { pk3: 3, wc4: 4, pcd: 4, pgt: 4, pgf: 5, wc6: 6, wc6full: 6, wc7: 7, wc7full: 7, wc8: 8, wc9: 9 }[ext];
-  if (!gen) continue;
+  const set = SETS[ext];
+  if (!set) continue;
+  const gen = parseInt(set);
   const raw = readFileSync(f);
   let c;
   if (gen === 3) {
@@ -194,22 +199,27 @@ for (const f of walk(root)) {
   } else if (gen === 5) {
     if (raw.length !== 0xcc) continue;
     c = card5(raw);
-  } else if (gen >= 8) {
-    if (raw.length !== SWITCH[gen].size) continue;
-    c = cardSwitch(raw, gen);
+  } else if (SWITCH[set]) {
+    if (raw.length !== SWITCH[set].size) continue;
+    c = cardSwitch(raw, set);
   } else {
     const b = ext.endsWith("full") ? raw.subarray(raw.length - 0x108) : raw;
     if (b.length !== 0x108) continue;
     c = card67(b);
+    // let's go keeps the trainer name per language in the wrapper instead
+    if (c && set === "7b") {
+      c.lang = 0;
+      if (c.tid >= 0) c.ot = [...new Set([...Array(9).keys()].map((i) => text(raw, 0xee + i * 0x1a, 0x1a)).filter(Boolean))];
+    }
   }
   if (!c) continue;
   read++;
   const key = JSON.stringify(c);
-  const had = cards[gen].get(key);
+  const had = cards[set].get(key);
   // gen 3 and 4 cards don't say if they're shiny or what they hold, so neither should the name
   const name = gen <= 4 ? title(f).replace(/\bShiny\s+/, "").replace(/(\s*\([^)]*\))+$/, "") : title(f);
   const eng = /\(ENG\)/.test(f);
-  if (!had || (eng && !had.eng) || (eng === had.eng && name.length < had.title.length)) cards[gen].set(key, { ...c, title: name, eng });
+  if (!had || (eng && !had.eng) || (eng === had.eng && name.length < had.title.length)) cards[set].set(key, { ...c, title: name, eng });
 }
 
 const DEFAULTS = { id: 0, form: 0, eggLoc: 0, egg: 0, tid: -1, sid: -1, ot: [], otg: 3, shiny: 1, pid: -1, nature: -1, gender: 3, ivs: [255, 255, 255, 255, 255, 255], ability: 4, relearn: [0, 0, 0, 0], lang: 0, game: 0 };
