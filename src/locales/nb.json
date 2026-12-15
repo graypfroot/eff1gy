@@ -598,5 +598,11 @@
   "Doesn't fit the {event} event: {fields}": "Passer ikke med eventet {event}: {fields}",
   "Matches the {event} event, but isn't marked as an event Pokémon": "Passer med eventet {event}, men er ikke merket som event-Pokémon",
   "Event: {event}": "Event: {event}",
-  "Eggs can only be pasted into the same kind of game": "Egg kan bare limes inn i samme type spill"
+  "Eggs can only be pasted into the same kind of game": "Egg kan bare limes inn i samme type spill",
+  "Code from Eff1gy Link (press Y on the console)": "Kode fra Eff1gy Link (trykk Y på konsollen)",
+  "Connecting…": "Kobler til…",
+  "Console": "Konsoll",
+  "Disconnect": "Koble fra",
+  "No saves on the {console}.": "Ingen lagringer på {console}.",
+  "over the internet": "over internett"
 }

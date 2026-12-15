@@ -598,5 +598,11 @@
   "Doesn't fit the {event} event: {fields}": "Passar ekki við viðburðinn {event}: {fields}",
   "Matches the {event} event, but isn't marked as an event Pokémon": "Passar við viðburðinn {event}, en er ekki merktur sem Pokémon úr viðburði",
   "Event: {event}": "Viðburður: {event}",
-  "Eggs can only be pasted into the same kind of game": "Egg er aðeins hægt að líma inn í sams konar leik"
+  "Eggs can only be pasted into the same kind of game": "Egg er aðeins hægt að líma inn í sams konar leik",
+  "Code from Eff1gy Link (press Y on the console)": "Kóði frá Eff1gy Link (ýttu á Y á leikjatölvunni)",
+  "Connecting…": "Tengist…",
+  "Console": "Leikjatölva",
+  "Disconnect": "Aftengja",
+  "No saves on the {console}.": "Engar vistanir á {console}.",
+  "over the internet": "yfir netið"
 }

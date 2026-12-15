@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { t } from "../lib/i18n";
 import { desktop, type LinkConsole, type LinkSave } from "../desktop";
+import { addRemote, dropRemote, keptRemote, links } from "../lib/link";
 import { Icon } from "./Icon";
 
 export interface LinkTarget extends LinkConsole {
@@ -34,6 +35,88 @@ const codes = (): Record<string, string> => {
 };
 const nameOf = (s: LinkSave) => (s.media === 3 ? DS[s.id.slice(0, 3)] : GAMES[s.id.toUpperCase()]) ?? s.name.replace(/^Pok[eé]mon:? /, "");
 const mediaOf = (s: LinkSave) => (s.media === 4 ? s.user || t("save") : s.media === 3 ? t("DS game card") : s.media === 2 ? t("game card") : t("SD card"));
+
+// the browser version can't reach a console on the wifi, so it goes through the link relay with the code the console shows
+function RemoteSaves({ onOpen }: { onOpen: (target: LinkTarget) => void }) {
+  const [con, setCon] = useState<LinkConsole | null>(null);
+  const [saves, setSaves] = useState<LinkSave[] | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const go = useCallback(async (typed: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      const c = await addRemote(typed);
+      setCon(c);
+      setSaves(await links.list(c));
+      setCode("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setCon(null);
+      setSaves(null);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  // scanning the qr code on the console opens this page with the code after the #, which never gets sent anywhere
+  useEffect(() => {
+    const m = /[#&]link=([0-9A-Za-z-]+)/.exec(location.hash);
+    if (m) {
+      history.replaceState(null, "", location.pathname + location.search);
+      void go(m[1]);
+      return;
+    }
+    const kept = keptRemote();
+    if (kept) void go(kept);
+  }, [go]);
+
+  return (
+    <section className="emu">
+      <div className="emu-head">
+        <span>{t("Console")}</span>
+        {con && (
+          <span className="emu-actions">
+            <button className="btn ghost sm" disabled={busy} onClick={() => {
+              dropRemote(con);
+              setCon(null);
+              setSaves(null);
+            }}>{t("Disconnect")}</button>
+            <button className="btn ghost sm" disabled={busy} onClick={() => void links.list(con).then(setSaves).catch((e: unknown) => setError(String(e instanceof Error ? e.message : e)))}>{busy ? t("Looking…") : t("Search again")}</button>
+          </span>
+        )}
+      </div>
+      {con && saves ? (
+        saves.length ? (
+          <div className="emu-list">
+            {saves.map((s) => (
+              <button key={`${s.id}-${s.media}`} className="emu-row" onClick={() => onOpen({ ...con, id: s.id, media: s.media, game: nameOf(s), file: s.file })}>
+                <span className="emu-lead"><Icon name="box" size={18} /></span>
+                <span className="emu-name">
+                  <b>{nameOf(s)}</b>
+                  <span>{con.console} · {mediaOf(s)} · {t("over the internet")}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="emu-empty">{t("No saves on the {console}.", { console: con.console })}</div>
+        )
+      ) : (
+        <form className="link-ip" onSubmit={(e) => {
+          e.preventDefault();
+          void go(code);
+        }}>
+          <input className="field" value={code} spellCheck={false} autoCapitalize="characters" placeholder={t("Code from Eff1gy Link (press Y on the console)")} onChange={(e) => setCode(e.target.value)} />
+          <button className="btn sm" disabled={busy || !code.trim()}>{busy ? t("Connecting…") : t("Connect")}</button>
+        </form>
+      )}
+      {error && <div className="emu-empty" style={{ color: "var(--bad)" }}>{error}</div>}
+    </section>
+  );
+}
 
 export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void }) {
   const [found, setFound] = useState<{ console: LinkConsole; saves: LinkSave[] }[] | null>(null);
@@ -76,7 +159,7 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
     void search();
   }, [search]);
 
-  if (!desktop?.linkFind) return null;
+  if (!desktop?.linkFind) return <RemoteSaves onOpen={onOpen} />;
   const rows = (found ?? []).flatMap(({ console: c, saves }) => saves.map((s) => ({ c, s })));
 
   return (

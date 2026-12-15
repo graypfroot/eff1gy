@@ -21,8 +21,8 @@ CFLAGS	:=	-g -Wall -O2 -mword-relocations -ffunction-sections $(ARCH)
 CFLAGS	+=	$(INCLUDE) -D__3DS__
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
-LIBS	:=	-lctru -lm
-LIBDIRS	:=	$(CTRULIB)
+LIBS	:=	-lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lctru -lm
+LIBDIRS	:=	$(PORTLIBS) $(CTRULIB)
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 

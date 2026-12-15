@@ -30,6 +30,7 @@ import { Storage } from "./components/Storage";
 import { Seg } from "./components/controls";
 import { EmuSaves } from "./components/EmuSaves";
 import { ConsoleSaves, type LinkTarget } from "./components/ConsoleSaves";
+import { links } from "./lib/link";
 import { OnceNotices, type Notice } from "./components/Notices";
 import { SettingsDialog } from "./components/Settings";
 import { getSettings, setSettings, useSettings } from "./settings";
@@ -261,7 +262,7 @@ export function App() {
   const goLive = useCallback(async () => {
     const l = doc?.link;
     const s = doc?.save;
-    if (!desktop || !s || !canLive(s)) return;
+    if (!s || !canLive(s) || (!l && !desktop)) return;
     if (unsaved && !window.confirm(t("Going live swaps your boxes for what's in the game right now. Box edits you haven't saved will be lost."))) return;
     setRamBusy(true);
     try {
@@ -269,15 +270,15 @@ export function App() {
       let hit: LineUp;
       let game: string;
       if (l) {
-        if (!desktop.linkScan || !desktop.linkGame || !desktop.linkRead) return;
-        game = (await desktop.linkGame(l.host, l.port, l.code)).name;
-        const runs = (await desktop.linkScan(l.host, l.port, stride, end, PER_BOX, l.code)).filter((r) => r.count >= slots);
+        if (!links.canLive(l)) return;
+        game = (await links.game(l)).name;
+        const runs = (await links.scan(l, stride, end, PER_BOX)).filter((r) => r.count >= slots);
         if (!runs.length) throw new Error(t("Couldn't find the boxes in {game}. Make sure it's past the title screen.", { game }));
         const found = [];
-        for (const r of runs) found.push({ addr: r.addr, bytes: await desktop.linkRead(l.host, l.port, r.addr, r.count * stride, l.code) });
+        for (const r of runs) found.push({ addr: r.addr, bytes: await links.read(l, r.addr, r.count * stride) });
         hit = lineUp(s.liveBoxes(), found, stride, slots);
       } else {
-        if (!desktop.mgbaHello || !desktop.mgbaRead) return;
+        if (!desktop?.mgbaHello || !desktop.mgbaRead) return;
         await desktop.mgbaHello();
         game = "mGBA";
         hit = await findInMgba(s.liveBoxes(), stride, slots);
@@ -312,7 +313,7 @@ export function App() {
           const before = cur.last.slice(r.offset, r.offset + r.bytes.length);
           const l = cur.link;
           if (l) {
-            for (const at of cur.targets) await desktop!.linkWrite!(l.host, l.port, addHex(at, r.offset), r.bytes, l.code);
+            for (const at of cur.targets) await links.write(l, addHex(at, r.offset), r.bytes);
           } else {
             const put = () => Promise.all(cur.targets.map((at) => desktop!.mgbaSwap!(addHex(at, r.offset), before, r.bytes)));
             // emerald and frlg move their save data around on map changes, so find it again and retry once
@@ -444,7 +445,7 @@ export function App() {
     if (!doc) return;
     const keep = backupOn.current ? getSettings().keepBackups : 0;
     const target = doc.link ? t("the {game} save on your {console}", { game: doc.link.game, console: doc.link.console }) : doc.path.split(/[\\/]/).pop();
-    if (desktop && !saveAs && (doc.path || doc.link) && getSettings().confirmSave && !window.confirm(t("Overwrite {target}?", { target: target ?? "" }))) return;
+    if ((desktop || doc.link) && !saveAs && (doc.path || doc.link) && getSettings().confirmSave && !window.confirm(t("Overwrite {target}?", { target: target ?? "" }))) return;
     try {
       const at = edits.current;
       const gen = docGen.current;
@@ -452,9 +453,9 @@ export function App() {
       // an older save finishing late shouldnt undo what a newer one already set up
       const current = () => docGen.current === gen && seq > lastSaved.current;
       const bytes = doc.save.export();
-      if (desktop?.linkPut && doc.link && !saveAs) {
+      if (doc.link && links.canUse(doc.link) && !saveAs) {
         const l = doc.link;
-        await desktop.linkPut(l.host, l.port, l.id, l.media, bytes, l.code);
+        await links.put(l, bytes);
         const sent = await openSave(bytes, doc.save.fileName || "main");
         if (current()) {
           lastSaved.current = seq;
@@ -902,7 +903,7 @@ export function App() {
           { label: t("Check Legality…"), shortcut: "Ctrl+L", disabled: !has, run: () => setDialog("check") },
           { label: t("Make Selected Pokémon Legal"), disabled: !mon || !sel || mon.bad, run: () => mon && sel && makeLegal([[mon, sel]]) },
           { label: t("Make All Pokémon Legal"), disabled: !has, run: () => save && makeLegal([...save.all()]) },
-          ...(save && canLive(save) && ((doc?.link && desktop?.linkScan) || (!doc?.link && save.gen === 3 && desktop?.mgbaRead))
+          ...(save && canLive(save) && ((doc?.link && links.canLive(doc.link)) || (!doc?.link && save.gen === 3 && desktop?.mgbaRead))
             ? [ram ? { label: t("Stop Editing Live"), run: stopLive } : { label: t("Edit Boxes Live in the Game"), disabled: ramBusy, run: () => void goLive() }]
             : []),
           ...(save?.gen === 3 && desktop?.mgbaRead ? [{ label: t("Save the mGBA Script…"), run: () => void saveScript() }] : []),
@@ -1057,9 +1058,9 @@ export function App() {
             <button className="btn primary lg" onClick={() => void openDialog()}><Icon name="folder" size={17} />{t("Open save file")}</button>
             <span className="hint">{t("or drop one anywhere")}</span>
           </div>
-          <ConsoleSaves onOpen={(t) => void desktop!.linkGet!(t.host, t.port, t.id, t.media, t.code)
+          <ConsoleSaves onOpen={(t) => void links.get(t)
             .then(async (data) => {
-              if (getSettings().backups !== false) await desktop!.linkKeep?.(`${t.game} ${t.console}`, data).catch(() => {});
+              if (desktop && getSettings().backups !== false) await desktop.linkKeep?.(`${t.game} ${t.console}`, data).catch(() => {});
               await load({ path: "", name: t.file ?? (t.media === 3 ? "save.sav" : "main"), data }, undefined, t);
             })
             .catch((e) => toast(said(e), true))} />

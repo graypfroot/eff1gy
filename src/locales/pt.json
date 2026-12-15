@@ -598,5 +598,11 @@
   "Doesn't fit the {event} event: {fields}": "Não bate com o evento {event}: {fields}",
   "Matches the {event} event, but isn't marked as an event Pokémon": "Bate com o evento {event}, mas não está marcado como Pokémon de evento",
   "Event: {event}": "Evento: {event}",
-  "Eggs can only be pasted into the same kind of game": "Ovos só podem ser colados no mesmo tipo de jogo"
+  "Eggs can only be pasted into the same kind of game": "Ovos só podem ser colados no mesmo tipo de jogo",
+  "Code from Eff1gy Link (press Y on the console)": "Código do Eff1gy Link (aperte Y no console)",
+  "Connecting…": "Conectando…",
+  "Console": "Console",
+  "Disconnect": "Desconectar",
+  "No saves on the {console}.": "Nenhum save no {console}.",
+  "over the internet": "pela internet"
 }

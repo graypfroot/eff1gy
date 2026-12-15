@@ -598,5 +598,11 @@
   "Doesn't fit the {event} event: {fields}": "与配信“{event}”不符：{fields}",
   "Matches the {event} event, but isn't marked as an event Pokémon": "与配信“{event}”一致，但没有被标记为配信宝可梦",
   "Event: {event}": "配信：{event}",
-  "Eggs can only be pasted into the same kind of game": "蛋只能粘贴到同类游戏中"
+  "Eggs can only be pasted into the same kind of game": "蛋只能粘贴到同类游戏中",
+  "Code from Eff1gy Link (press Y on the console)": "Eff1gy Link 的代码（在主机上按 Y）",
+  "Connecting…": "正在连接…",
+  "Console": "主机",
+  "Disconnect": "断开连接",
+  "No saves on the {console}.": "{console} 上没有存档。",
+  "over the internet": "通过互联网"
 }

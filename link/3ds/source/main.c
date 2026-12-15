@@ -11,7 +11,10 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#include <curl/curl.h>
 #include "auth.h"
+#include "qr.h"
+#include "remote.h"
 
 #define TCP_PORT 48230
 #define UDP_PORT 48231
@@ -371,21 +374,25 @@ static int sameSum(const u8 *data, u32 size, const char *want) {
 	return strlen(want) == 64 && sameHex(hex, want, 64);
 }
 
-static void handle(int sock) {
-	char line[300], hex[24], sum[72] = {0};
+typedef struct {
+	const char *err;
+	const void *data;
+	u32 size;
+} Reply;
+
+static Reply fine(const void *data, u32 size) {
+	return (Reply){NULL, data, size};
+}
+
+static Reply nope(const char *err) {
+	return (Reply){err, NULL, 0};
+}
+
+// one request, from the pc on the wifi or a phone over the internet. body is the new save for a PUT
+static Reply run(const char *cmd, const u8 *body, u32 bodyLen) {
+	char hex[24], sum[72] = {0};
 	int media = 0;
 	unsigned long size = 0;
-	newNonce();
-	char hello[64];
-	snprintf(hello, sizeof(hello), "EFF1GY 2 %s\n", nonce);
-	if (sendAll(sock, hello, strlen(hello))) return;
-	if (time(NULL) < lockedUntil) return reply(sock, "too many wrong codes, wait a few minutes", NULL, 0);
-	if (recvLine(sock, line, sizeof(line)) < 0) return;
-	const char *cmd = paired(line);
-	if (!cmd) {
-		snprintf(status, sizeof(status), "Someone tried a wrong code");
-		return reply(sock, "wrong code", NULL, 0);
-	}
 
 	if (!strcmp(cmd, "LIST")) {
 		scan();
@@ -399,60 +406,155 @@ static void handle(int sock) {
 			n += snprintf(json + n, MAX_SAVE - n, "%s{\"id\":\"%016llX\",\"media\":%d,\"size\":%lu,\"name\":\"%s\"}", i ? "," : "",
 				(unsigned long long)found[i].id, (int)found[i].media, (unsigned long)found[i].size, found[i].name);
 		n += snprintf(json + n, MAX_SAVE - n, "]");
-		reply(sock, NULL, json, n);
 		snprintf(status, sizeof(status), "Eff1gy connected, %d save%s", foundCount, foundCount == 1 ? "" : "s");
-		return;
+		return fine(json, n);
 	}
 
 	if (sscanf(cmd, "GET %20s %d", hex, &media) == 2) {
 		Found *f = lookup(hex, media);
 		u32 got = 0;
 		if (f && (int)f->media == DS_CARD) {
-			if (cardRead(buf)) return reply(sock, "can't read the cartridge", NULL, 0);
+			if (cardRead(buf)) return nope("can't read the cartridge");
 			got = DS_SAVE;
-		} else if (!f || readSave(f->id, f->media, buf, &got)) return reply(sock, "can't read that save", NULL, 0);
-		reply(sock, NULL, buf, got);
+		} else if (!f || readSave(f->id, f->media, buf, &got)) return nope("can't read that save");
 		snprintf(status, sizeof(status), "Sent %s to Eff1gy", f->name);
-		return;
+		return fine(buf, got);
 	}
 
 	if (sscanf(cmd, "PUT %20s %d %lu %64s", hex, &media, &size, sum) == 4) {
 		Found *f = lookup(hex, media);
 		u32 now = 0;
-		if (!f || size == 0 || size > MAX_SAVE) return reply(sock, "unknown save", NULL, 0);
-		if (recvAll(sock, buf, size)) return;
-		if (!sameSum(buf, size, sum)) return reply(sock, "the upload got changed on the way, nothing was written", NULL, 0);
+		if (!f || size == 0 || size > MAX_SAVE) return nope("unknown save");
+		if (!body || bodyLen != size || !sameSum(body, size, sum)) return nope("the upload got changed on the way, nothing was written");
 		if ((int)f->media == DS_CARD) {
-			if (size != DS_SAVE) return reply(sock, "that save is the wrong size for this game", NULL, 0);
-			if (!cardIsFlash()) return reply(sock, "this cartridge has a save chip Eff1gy Link doesn't know, nothing was written", NULL, 0);
-			if (cardRead(old)) return reply(sock, "can't read the cartridge", NULL, 0);
+			if (size != DS_SAVE) return nope("that save is the wrong size for this game");
+			if (!cardIsFlash()) return nope("this cartridge has a save chip Eff1gy Link doesn't know, nothing was written");
+			if (cardRead(old)) return nope("can't read the cartridge");
 			backup(f, old, DS_SAVE);
 			show("Writing to the cartridge. Don't take it out.");
-			int bad = cardWrite(buf, old);
+			int bad = cardWrite(body, old);
 			u8 *check = bad ? NULL : malloc(DS_SAVE);
-			if (!bad) bad = !check || cardRead(check) || memcmp(check, buf, DS_SAVE);
+			if (!bad) bad = !check || cardRead(check) || memcmp(check, body, DS_SAVE);
 			free(check);
 			if (bad) {
 				u8 *again = malloc(DS_SAVE);
 				int lost = !again || cardRead(again) || cardWrite(old, again);
 				free(again);
 				snprintf(status, sizeof(status), lost ? "Cartridge write failed. Backup is on the SD card." : "Cartridge write failed, old save put back.");
-				return reply(sock, lost ? "the cartridge write failed, the old save is in sd:/eff1gy/backups" : "the cartridge write failed, the old save was put back", NULL, 0);
+				return nope(lost ? "the cartridge write failed, the old save is in sd:/eff1gy/backups" : "the cartridge write failed, the old save was put back");
 			}
-			reply(sock, NULL, NULL, 0);
 			snprintf(status, sizeof(status), "Saved %s. Old save backed up.", f->name);
-			return;
+			return fine(NULL, 0);
 		}
-		if (readSave(f->id, f->media, old, &now)) return reply(sock, "can't read the current save", NULL, 0);
-		if (now != size) return reply(sock, "that save is the wrong size for this game", NULL, 0);
+		if (readSave(f->id, f->media, old, &now)) return nope("can't read the current save");
+		if (now != size) return nope("that save is the wrong size for this game");
 		backup(f, old, now);
-		if (writeSave(f->id, f->media, buf, size)) return reply(sock, "couldn't write the save", NULL, 0);
-		reply(sock, NULL, NULL, 0);
+		if (writeSave(f->id, f->media, body, size)) return nope("couldn't write the save");
 		snprintf(status, sizeof(status), "Saved %s. Old save backed up.", f->name);
-		return;
+		return fine(NULL, 0);
 	}
 
-	reply(sock, "unknown request", NULL, 0);
+	return nope("unknown request");
+}
+
+static void handle(int sock) {
+	char line[300], hex[24], sum[72];
+	int media = 0;
+	unsigned long size = 0;
+	newNonce();
+	char hello[64];
+	snprintf(hello, sizeof(hello), "EFF1GY 2 %s\n", nonce);
+	if (sendAll(sock, hello, strlen(hello))) return;
+	if (time(NULL) < lockedUntil) return reply(sock, "too many wrong codes, wait a few minutes", NULL, 0);
+	if (recvLine(sock, line, sizeof(line)) < 0) return;
+	const char *cmd = paired(line);
+	if (!cmd) {
+		snprintf(status, sizeof(status), "Someone tried a wrong code");
+		return reply(sock, "wrong code", NULL, 0);
+	}
+	Reply r;
+	if (sscanf(cmd, "PUT %20s %d %lu %64s", hex, &media, &size, sum) == 4) {
+		if (!lookup(hex, media) || size == 0 || size > MAX_SAVE) return reply(sock, "unknown save", NULL, 0);
+		if (recvAll(sock, buf, size)) return;
+		r = run(cmd, buf, size);
+	} else r = run(cmd, NULL, 0);
+	reply(sock, r.err, r.data, r.size);
+}
+
+// internet mode. y turns it on with a new code, a phone has to be allowed with a before it can do anything
+static Remote remote;
+static Thread worker;
+static int remoteOn, allowed, asking;
+static u64 askedAt;
+
+static void randomBytes(void *out, size_t size) {
+	if (psReady && R_SUCCEEDED(PS_GenerateRandomBytes(out, size))) return;
+	u8 *p = out;
+	u64 t = svcGetSystemTick();
+	for (size_t i = 0; i < size; i++) p[i] = (u8)(t >> ((i % 8) * 8)) ^ (u8)rand();
+}
+
+static void work(void *arg) {
+	remoteRun(arg);
+}
+
+// the qr code goes on the bottom screen, big enough for a phone camera from a little way off
+static void drawQr(const char *text) {
+	u16 w, h;
+	u8 *fb = gfxGetFramebuffer(GFX_BOTTOM, GFX_LEFT, &w, &h);
+	memset(fb, text ? 0xFF : 0x00, w * h * 3);
+	static u8 m[QR_MAX * QR_MAX];
+	int n = text ? qrMake(text, m) : 0;
+	if (n) {
+		int scale = 240 / (n + 8), px = n * scale, ox = (320 - px) / 2, oy = (240 - px) / 2;
+		for (int y = 0; y < px; y++)
+			for (int x = 0; x < px; x++)
+				if (m[(y / scale) * n + x / scale]) {
+					u8 *p = fb + ((ox + x) * 240 + (239 - (oy + y))) * 3;
+					p[0] = p[1] = p[2] = 0;
+				}
+	}
+	gfxFlushBuffers();
+	gfxSwapBuffers();
+}
+
+static void remoteToggle(void) {
+	if (remoteOn) {
+		__atomic_store_n(&remote.state, REMOTE_STOP, __ATOMIC_SEQ_CST);
+		threadJoin(worker, U64_MAX);
+		threadFree(worker);
+		remoteFree(&remote);
+		remoteOn = allowed = asking = 0;
+		drawQr(NULL);
+		return;
+	}
+	if (!remoteSetup(&remote, "3DS", randomBytes)) {
+		snprintf(status, sizeof(status), "Not enough memory for internet mode");
+		return;
+	}
+	s32 prio = 0x30;
+	svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+	worker = threadCreate(work, &remote, 256 * 1024, prio + 1, -2, false);
+	if (!worker) {
+		remoteFree(&remote);
+		snprintf(status, sizeof(status), "Couldn't start internet mode");
+		return;
+	}
+	remoteOn = 1;
+	char url[96];
+	snprintf(url, sizeof(url), REMOTE_URL "%s", remote.code);
+	drawQr(url);
+}
+
+static void serveRemote(int allow) {
+	u64 seq;
+	char cmd[200];
+	const u8 *body;
+	u32 len;
+	if (remoteRequest(&remote, &seq, cmd, sizeof(cmd), &body, &len)) return;
+	if (!allow) return remoteAnswer(&remote, seq, "the 3DS said no", NULL, 0);
+	Reply r = run(cmd, body, len);
+	remoteAnswer(&remote, seq, r.err, r.data, r.size);
 }
 
 static void answerFind(int udp) {
@@ -485,13 +587,19 @@ static void draw(u32 ip) {
 		printf("Open Eff1gy on your PC, it finds\nthis 3DS on its own.\n\n");
 		printf("This 3DS: %s\n", inet_ntoa(a));
 		printf("Code: %s\n\n", code);
+		if (remoteOn) {
+			printf("Phone or browser: scan the QR code,\nor type this code in Eff1gy\n");
+			printf("  \x1b[1m%.4s-%.4s\x1b[0m\n", remote.code, remote.code + 4);
+			printf("%s\n\n", remote.note);
+		} else printf("Y: use Eff1gy from a phone or browser\n\n");
 	}
 	printf("Saves:\n");
 	if (!foundCount) printf("  none found\n");
 	for (int i = 0; i < foundCount; i++)
 		printf("  %s%s\n", found[i].name, (int)found[i].media == DS_CARD ? " (DS card)" : found[i].media == MEDIATYPE_GAME_CARD ? " (card)" : "");
 	printf("\n%s\n", status);
-	printf("\x1b[29;1HSTART: exit");
+	if (asking) printf("\n\x1b[1mA phone or browser wants to connect.\nA: allow   B: refuse\x1b[0m\n");
+	printf("\x1b[29;1HSTART: exit%s", remoteOn ? "   Y: internet mode off" : "");
 }
 
 static int nonblocking(int sock) {
@@ -512,6 +620,11 @@ int main(void) {
 	u32 ip = net ? gethostid() : 0;
 	if (ip == 0x7F000001 || ip == 0x0100007F) ip = 0;
 	shownIp = ip;
+	// mbedtls gets its randomness from the ssl service, so that has to be open before any https happens
+	int ssl = net && R_SUCCEEDED(sslcInit(0));
+	if (net) curl_global_init(CURL_GLOBAL_DEFAULT);
+	gfxSetDoubleBuffering(GFX_BOTTOM, false);
+	drawQr(NULL);
 	int tcp = -1, udp = -1;
 
 	if (net && ip) {
@@ -529,11 +642,26 @@ int main(void) {
 
 	loadCode();
 	scan();
-	char shown[96] = "";
-	int lastCount = -1;
+	char shown[96] = "", shownNote[96] = "";
+	int lastCount = -1, lastAsking = 0, lastOn = 0;
 	while (aptMainLoop()) {
 		hidScanInput();
-		if (hidKeysDown() & KEY_START) break;
+		u32 down = hidKeysDown();
+		if (down & KEY_START) break;
+		if ((down & KEY_Y) && net && ip && ssl && !asking) remoteToggle();
+		if (remoteOn && !asking && __atomic_load_n(&remote.state, __ATOMIC_SEQ_CST) == REMOTE_ASKED) {
+			if (allowed) serveRemote(1);
+			else {
+				asking = 1;
+				askedAt = osGetTime();
+			}
+		}
+		if (asking && ((down & (KEY_A | KEY_B)) || osGetTime() - askedAt > 60000)) {
+			asking = 0;
+			allowed = (down & KEY_A) != 0;
+			if (!allowed) snprintf(status, sizeof(status), "Said no to a phone or browser");
+			serveRemote(allowed);
+		}
 		if (udp >= 0) answerFind(udp);
 		if (tcp >= 0) {
 			struct sockaddr_in from;
@@ -545,17 +673,25 @@ int main(void) {
 				close(client);
 			}
 		}
-		if (strcmp(shown, status) || lastCount != foundCount) {
+		if (strcmp(shown, status) || lastCount != foundCount || lastAsking != asking || lastOn != remoteOn || (remoteOn && strcmp(shownNote, remote.note))) {
 			draw(ip);
 			strcpy(shown, status);
+			if (remoteOn) strcpy(shownNote, remote.note);
 			lastCount = foundCount;
+			lastAsking = asking;
+			lastOn = remoteOn;
 		}
 		gspWaitForVBlank();
 	}
 
+	if (remoteOn) remoteToggle();
 	if (tcp >= 0) close(tcp);
 	if (udp >= 0) close(udp);
-	if (net) socExit();
+	if (net) {
+		curl_global_cleanup();
+		socExit();
+	}
+	if (ssl) sslcExit();
 	free(socBuf);
 	free(buf);
 	free(old);

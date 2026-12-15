@@ -1,0 +1,42 @@
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+
+// eff1gy link over the internet. a worker thread keeps asking the relay for work and hands each request to the main
+// loop, which answers it the same way it answers the pc on the wifi. only the main loop ever touches a save
+
+#define REMOTE_MAX (2 * 1024 * 1024 + 4096)
+#define REMOTE_URL "https://graypfroot.github.io/eff1gy/#link="
+
+enum { REMOTE_IDLE, REMOTE_ASKED, REMOTE_ANSWERED, REMOTE_STOP, REMOTE_DONE };
+
+typedef struct {
+	char code[9];
+	char room[33];
+	uint8_t key[32];
+	char consoleToken[65];
+	char consoleHash[65];
+	char phoneHash[65];
+	const char *kind;
+	void (*random)(void *out, size_t size);
+
+	volatile int state;
+	uint8_t *msg;
+	uint32_t msgLen;
+	uint8_t *wire;
+	char msgId[24];
+	volatile int up;
+	char note[96];
+	uint64_t lastSeq;
+} Remote;
+
+// a fresh code and everything that comes from it. false if there's no memory for the buffers
+int remoteSetup(Remote *r, const char *kind, void (*random)(void *, size_t));
+void remoteFree(Remote *r);
+// the worker thread. returns after state is set to REMOTE_STOP, then state is REMOTE_DONE
+void remoteRun(Remote *r);
+
+// for the main loop: the request waiting in msg, split up. returns 0 if it's a fresh request it should answer
+int remoteRequest(Remote *r, uint64_t *seq, char *cmd, size_t cmdMax, const uint8_t **body, uint32_t *bodyLen);
+// puts the answer in msg and hands it back to the worker
+void remoteAnswer(Remote *r, uint64_t seq, const char *err, const void *data, uint32_t size);
