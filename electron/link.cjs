@@ -1,6 +1,7 @@
 const dgram = require("node:dgram");
 const net = require("node:net");
 const os = require("node:os");
+const crypto = require("node:crypto");
 
 const TCP_PORT = 48230;
 const UDP_PORT = 48231;
@@ -50,25 +51,48 @@ const LINK = { slow: "The console stopped answering", refused: "Eff1gy Link isn'
 const MGBA = { slow: "mGBA stopped answering, is the game paused?", refused: "The Eff1gy script isn't running in mGBA. Load eff1gy.lua from Tools > Scripting.", said: "mGBA said" };
 const MGBA_PORT = 48232;
 
-function request(host, port, head, body, wait = 15000, who = LINK) {
+const OLD = "This Eff1gy Link is too old. Update it on your console.";
+const GREETING = /^EFF1GY 2 ([0-9a-f]{32})$/;
+const sum = (data) => crypto.createHash("sha256").update(data).digest("hex");
+
+// link consoles open with a one-time nonce and we answer with an hmac of it, so the pairing code never goes over the wifi
+function request(host, port, cmd, body, { wait = 15000, who = LINK, code = null } = {}) {
   return new Promise((resolve, reject) => {
     const sock = net.connect({ host, port });
     let data = Buffer.alloc(0);
     let need = -1;
     let start = 0;
+    let greeted = code === null;
+    let greetTimer = null;
     const done = (err, value) => {
+      clearTimeout(greetTimer);
       sock.destroy();
       if (err) reject(err);
       else resolve(value);
     };
+    const send = (line) => {
+      sock.write(`${line}\n`);
+      if (body) sock.write(body);
+    };
     sock.setTimeout(wait, () => done(new Error(who.slow)));
     sock.on("error", (e) => done(new Error(e.code === "ECONNREFUSED" ? who.refused : e.message)));
     sock.on("connect", () => {
-      sock.write(`${head}\n`);
-      if (body) sock.write(body);
+      if (greeted) send(cmd);
+      else greetTimer = setTimeout(() => done(new Error(OLD)), 4000);
     });
     sock.on("data", (chunk) => {
       data = Buffer.concat([data, chunk]);
+      if (!greeted) {
+        const nl = data.indexOf(10);
+        if (nl < 0) return data.length > 128 ? done(new Error(OLD)) : undefined;
+        const m = GREETING.exec(data.subarray(0, nl).toString());
+        if (!m) return done(new Error(OLD));
+        clearTimeout(greetTimer);
+        greeted = true;
+        data = data.subarray(nl + 1);
+        send(`${crypto.createHmac("sha256", code).update(`${m[1]} ${cmd}`).digest("hex")} ${cmd}`);
+        if (!data.length) return;
+      }
       if (need < 0) {
         const nl = data.indexOf(10);
         if (nl < 0) return data.length > 512 ? done(new Error("The console sent something unexpected")) : undefined;
@@ -83,56 +107,57 @@ function request(host, port, head, body, wait = 15000, who = LINK) {
       if (data.length - start > need) return done(new Error("The console sent something unexpected"));
       if (data.length - start === need) done(null, data.subarray(start, start + need));
     });
-    sock.on("close", () => need < 0 || data.length - start < need ? done(new Error("The connection dropped")) : null);
+    sock.on("close", () => (need < 0 || data.length - start < need ? done(new Error("The connection dropped")) : null));
   });
 }
 
 const clean = (code) => String(code ?? "").replace(/\D/g, "").slice(0, 6) || "-";
+const linkReq = (host, port, cmd, code, body = null, wait = 15000) => request(host, port, cmd, body, { wait, code: clean(code) });
 
 async function list(host, port = TCP_PORT, code = "") {
-  return JSON.parse((await request(host, port, `${clean(code)} LIST`)).toString());
+  return JSON.parse((await linkReq(host, port, "LIST", code)).toString());
 }
 
 function get(host, port, id, media, code = "") {
-  return request(host, port, `${clean(code)} GET ${id} ${media}`);
+  return linkReq(host, port, `GET ${id} ${media}`, code);
 }
 
 async function put(host, port, id, media, data, code = "") {
-  await request(host, port, `${clean(code)} PUT ${id} ${media} ${data.length}`, data, 180000);
+  await linkReq(host, port, `PUT ${id} ${media} ${data.length} ${sum(data)}`, code, data, 180000);
   return true;
 }
 
 async function game(host, port, code = "") {
-  return JSON.parse((await request(host, port, `${clean(code)} GAME`)).toString());
+  return JSON.parse((await linkReq(host, port, "GAME", code)).toString());
 }
 
 async function scan(host, port, stride, end, min, code = "") {
   const hex = (n) => (Number(n) >>> 0).toString(16);
-  return JSON.parse((await request(host, port, `${clean(code)} SCAN ${hex(stride)} ${hex(end)} ${Number(min) >>> 0}`, null, 300000)).toString());
+  return JSON.parse((await linkReq(host, port, `SCAN ${hex(stride)} ${hex(end)} ${Number(min) >>> 0}`, code, null, 300000)).toString());
 }
 
 const addr = (a) => String(a).replace(/[^0-9a-fA-F]/g, "").slice(0, 16) || "0";
 
 function read(host, port, at, size, code = "") {
-  return request(host, port, `${clean(code)} READ ${addr(at)} ${Number(size) >>> 0}`);
+  return linkReq(host, port, `READ ${addr(at)} ${Number(size) >>> 0}`, code);
 }
 
 async function write(host, port, at, data, code = "") {
-  await request(host, port, `${clean(code)} WRITE ${addr(at)} ${data.length}`, data);
+  await linkReq(host, port, `WRITE ${addr(at)} ${data.length} ${sum(data)}`, code, data);
   return true;
 }
 
 async function mgbaHello() {
-  return JSON.parse((await request("127.0.0.1", MGBA_PORT, "HELLO", null, 5000, MGBA)).toString());
+  return JSON.parse((await request("127.0.0.1", MGBA_PORT, "HELLO", null, { wait: 5000, who: MGBA })).toString());
 }
 
 function mgbaRead(at, size) {
-  return request("127.0.0.1", MGBA_PORT, `READ ${addr(at)} ${Number(size) >>> 0}`, null, 15000, MGBA);
+  return request("127.0.0.1", MGBA_PORT, `READ ${addr(at)} ${Number(size) >>> 0}`, null, { who: MGBA });
 }
 
 async function mgbaSwap(at, before, after) {
   if (before.length !== after.length) throw new Error("mismatched write");
-  await request("127.0.0.1", MGBA_PORT, `SWAP ${addr(at)} ${after.length}`, Buffer.concat([before, after]), 15000, MGBA);
+  await request("127.0.0.1", MGBA_PORT, `SWAP ${addr(at)} ${after.length}`, Buffer.concat([before, after]), { who: MGBA });
   return true;
 }
 

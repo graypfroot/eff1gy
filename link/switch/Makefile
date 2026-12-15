@@ -9,8 +9,8 @@ include $(DEVKITPRO)/libnx/switch_rules
 
 TARGET		:=	Eff1gy-Link
 BUILD		:=	build
-SOURCES		:=	source
-INCLUDES	:=	include
+SOURCES		:=	source ../common
+INCLUDES	:=	include ../common
 APP_TITLE	:=	Eff1gy Link
 APP_AUTHOR	:=	graypfroot
 APP_VERSION	:=	1.0.0

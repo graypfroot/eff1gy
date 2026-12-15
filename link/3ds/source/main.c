@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#include "auth.h"
 
 #define TCP_PORT 48230
 #define UDP_PORT 48231
@@ -316,20 +317,69 @@ static void loadCode(void) {
 	}
 }
 
+static char nonce[33];
+static int strikes;
+static time_t firstStrike, lockedUntil;
+static int psReady;
+
+static void strike(void) {
+	time_t now = time(NULL);
+	if (now - firstStrike > 600) {
+		firstStrike = now;
+		strikes = 0;
+	}
+	if (++strikes >= 5) {
+		lockedUntil = now + 300;
+		strikes = 0;
+	}
+	svcSleepThread(1000000000LL);
+}
+
+static void newNonce(void) {
+	u8 seed[16] = {0};
+	if (!psReady || R_FAILED(PS_GenerateRandomBytes(seed, sizeof(seed)))) {
+		u64 t = svcGetSystemTick();
+		for (int i = 0; i < 16; i++) seed[i] ^= (u8)(t >> ((i % 8) * 8)) ^ (u8)rand();
+	}
+	toHex(seed, sizeof(seed), nonce);
+}
+
+// the pc proves it knows the code by signing this connection's nonce, so the code itself never crosses the wifi
 static const char *paired(char *line) {
-	char given[8] = {0};
-	int off = 0;
-	if (sscanf(line, "%7s %n", given, &off) < 1 || strcmp(given, code)) {
-		svcSleepThread(1000000000LL);
+	if (strlen(line) < 66 || line[64] != ' ') {
+		strike();
 		return NULL;
 	}
-	return line + off;
+	const char *cmd = line + 65;
+	char msg[300], hex[65];
+	u8 mac[32];
+	snprintf(msg, sizeof(msg), "%s %s", nonce, cmd);
+	hmacSha256(code, strlen(code), msg, strlen(msg), mac);
+	toHex(mac, 32, hex);
+	if (!sameHex(hex, line, 64)) {
+		strike();
+		return NULL;
+	}
+	return cmd;
+}
+
+static int sameSum(const u8 *data, u32 size, const char *want) {
+	u8 sum[32];
+	char hex[65];
+	sha256(data, size, sum);
+	toHex(sum, 32, hex);
+	return strlen(want) == 64 && sameHex(hex, want, 64);
 }
 
 static void handle(int sock) {
-	char line[128], hex[24];
+	char line[300], hex[24], sum[72] = {0};
 	int media = 0;
 	unsigned long size = 0;
+	newNonce();
+	char hello[64];
+	snprintf(hello, sizeof(hello), "EFF1GY 2 %s\n", nonce);
+	if (sendAll(sock, hello, strlen(hello))) return;
+	if (time(NULL) < lockedUntil) return reply(sock, "too many wrong codes, wait a few minutes", NULL, 0);
 	if (recvLine(sock, line, sizeof(line)) < 0) return;
 	const char *cmd = paired(line);
 	if (!cmd) {
@@ -366,11 +416,12 @@ static void handle(int sock) {
 		return;
 	}
 
-	if (sscanf(cmd, "PUT %20s %d %lu", hex, &media, &size) == 3) {
+	if (sscanf(cmd, "PUT %20s %d %lu %64s", hex, &media, &size, sum) == 4) {
 		Found *f = lookup(hex, media);
 		u32 now = 0;
 		if (!f || size == 0 || size > MAX_SAVE) return reply(sock, "unknown save", NULL, 0);
 		if (recvAll(sock, buf, size)) return;
+		if (!sameSum(buf, size, sum)) return reply(sock, "the upload got changed on the way, nothing was written", NULL, 0);
 		if ((int)f->media == DS_CARD) {
 			if (size != DS_SAVE) return reply(sock, "that save is the wrong size for this game", NULL, 0);
 			if (!cardIsFlash()) return reply(sock, "this cartridge has a save chip Eff1gy Link doesn't know, nothing was written", NULL, 0);
@@ -413,7 +464,7 @@ static void answerFind(int udp) {
 	msg[n] = 0;
 	if (strncmp(msg, "EFF1GY?", 7)) return;
 	char out[96];
-	int k = snprintf(out, sizeof(out), "{\"app\":\"eff1gy-link\",\"v\":1,\"console\":\"3DS\",\"port\":%d}", TCP_PORT);
+	int k = snprintf(out, sizeof(out), "{\"app\":\"eff1gy-link\",\"v\":2,\"console\":\"3DS\",\"port\":%d}", TCP_PORT);
 	sendto(udp, out, k, 0, (struct sockaddr *)&from, len);
 }
 
@@ -452,6 +503,8 @@ int main(void) {
 	consoleInit(GFX_TOP, NULL);
 	amInit();
 	pxiDevInit();
+	psReady = R_SUCCEEDED(psInit());
+	srand((unsigned)svcGetSystemTick());
 	buf = malloc(MAX_SAVE);
 	old = malloc(MAX_SAVE);
 	u32 *socBuf = memalign(0x1000, SOC_SIZE);
@@ -507,6 +560,7 @@ int main(void) {
 	free(buf);
 	free(old);
 	pxiDevExit();
+	if (psReady) psExit();
 	amExit();
 	gfxExit();
 	return 0;

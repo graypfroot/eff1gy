@@ -586,5 +586,8 @@
   "that write is too big": "essa gravação é grande demais",
   "that slot didn't pass its checksum, nothing was written": "esse espaço não passou na soma de verificação, nada foi gravado",
   "couldn't write to the game": "não foi possível gravar no jogo",
-  "Put at least one Pokémon in a box and save in the game first.": "Coloque pelo menos um Pokémon numa caixa e salve no jogo primeiro."
+  "Put at least one Pokémon in a box and save in the game first.": "Coloque pelo menos um Pokémon numa caixa e salve no jogo primeiro.",
+  "This Eff1gy Link is too old. Update it on your console.": "Este Eff1gy Link é antigo demais. Atualize-o no seu console.",
+  "too many wrong codes, wait a few minutes": "códigos errados demais, espere alguns minutos",
+  "the upload got changed on the way, nothing was written": "o envio foi alterado no caminho, nada foi gravado"
 }

@@ -2,6 +2,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const RUNTIME_KEYS = [
+  "This Eff1gy Link is too old. Update it on your console.",
+  "too many wrong codes, wait a few minutes",
+  "the upload got changed on the way, nothing was written",
   "mGBA stopped answering, is the game paused?",
   "The Eff1gy script isn't running in mGBA. Load eff1gy.lua from Tools > Scripting.",
   "no game loaded in mGBA",

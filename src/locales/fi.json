@@ -586,5 +586,8 @@
   "that write is too big": "kirjoitus on liian suuri",
   "that slot didn't pass its checksum, nothing was written": "paikka ei läpäissyt tarkistussummaansa, mitään ei kirjoitettu",
   "couldn't write to the game": "peliin ei voitu kirjoittaa",
-  "Put at least one Pokémon in a box and save in the game first.": "Laita ensin ainakin yksi Pokémon laatikkoon ja tallenna pelissä."
+  "Put at least one Pokémon in a box and save in the game first.": "Laita ensin ainakin yksi Pokémon laatikkoon ja tallenna pelissä.",
+  "This Eff1gy Link is too old. Update it on your console.": "Tämä Eff1gy Link on liian vanha. Päivitä se konsoliisi.",
+  "too many wrong codes, wait a few minutes": "liian monta väärää koodia, odota muutama minuutti",
+  "the upload got changed on the way, nothing was written": "lähetys muuttui matkalla, mitään ei kirjoitettu"
 }

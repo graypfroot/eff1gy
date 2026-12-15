@@ -9,8 +9,8 @@ include $(DEVKITARM)/3ds_rules
 
 TARGET		:=	Eff1gy-Link
 BUILD		:=	build
-SOURCES		:=	source
-INCLUDES	:=	include
+SOURCES		:=	source ../common
+INCLUDES	:=	include ../common
 APP_TITLE	:=	Eff1gy Link
 APP_DESCRIPTION	:=	Edit your saves with Eff1gy over Wi-Fi
 APP_AUTHOR	:=	graypfroot

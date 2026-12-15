@@ -1,3 +1,4 @@
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createSocket } from "node:dgram";
 import { createRequire } from "node:module";
 import { createServer, type AddressInfo } from "node:net";
@@ -16,6 +17,8 @@ const ID = "00040000001B5000";
 const CODE = "482913";
 let save = Buffer.from(BUILDERS.usum());
 const tcp = createServer((sock) => {
+  const nonce = randomBytes(16).toString("hex");
+  sock.write(`EFF1GY 2 ${nonce}\n`);
   let buf = Buffer.alloc(0);
   let head: string | null = null;
   sock.on("data", (chunk: Buffer) => {
@@ -26,8 +29,8 @@ const tcp = createServer((sock) => {
       head = buf.subarray(0, nl).toString();
       buf = buf.subarray(nl + 1);
     }
-    const [given, cmd, id, , size] = head.split(" ");
-    if (given !== CODE) return void sock.end("ERR wrong code\n");
+    const [mac, cmd, id, , size, sum] = head.split(" ");
+    if (mac !== createHmac("sha256", CODE).update(`${nonce} ${head.slice(65)}`).digest("hex")) return void sock.end("ERR wrong code\n");
     if (cmd === "HUGE") return void sock.end("OK 999999999999\n");
     if (cmd === "LIST") {
       const json = JSON.stringify([{ id: ID, media: 2, size: save.length, name: "Pokemon Ultra Sun" }]);
@@ -36,6 +39,7 @@ const tcp = createServer((sock) => {
       sock.end(id === ID ? Buffer.concat([Buffer.from(`OK ${save.length}\n`), save]) : "ERR can't read that save\n");
     } else if (cmd === "PUT") {
       if (buf.length < Number(size)) return;
+      if (createHash("sha256").update(buf.subarray(0, Number(size))).digest("hex") !== sum) return void sock.end("ERR the upload got changed on the way, nothing was written\n");
       if (Number(size) !== save.length) return void sock.end("ERR that save is the wrong size for this game\n");
       save = Buffer.from(buf.subarray(0, Number(size)));
       sock.end("OK 0\n");
@@ -85,7 +89,7 @@ describe("eff1gy link", () => {
 
 describe("replies", () => {
   it("won't take a reply too big to be a save", async () => {
-    const big = createServer((sock) => sock.end("OK 999999999999\n"));
+    const big = createServer((sock) => sock.end(`EFF1GY 2 ${"ab".repeat(16)}\nOK 999999999999\n`));
     await new Promise<void>((r) => big.listen(0, "127.0.0.1", r));
     await expect(link.list("127.0.0.1", (big.address() as AddressInfo).port, CODE)).rejects.toThrow("too big to be a save");
     big.close();

@@ -586,5 +586,8 @@
   "that write is too big": "要写入的内容太大",
   "that slot didn't pass its checksum, nothing was written": "这个格子没有通过校验和，什么都没写入",
   "couldn't write to the game": "无法写入游戏",
-  "Put at least one Pokémon in a box and save in the game first.": "请先在盒子里放至少一只宝可梦，并在游戏里存档。"
+  "Put at least one Pokémon in a box and save in the game first.": "请先在盒子里放至少一只宝可梦，并在游戏里存档。",
+  "This Eff1gy Link is too old. Update it on your console.": "这个 Eff1gy Link 太旧了，请在主机上更新它。",
+  "too many wrong codes, wait a few minutes": "错误的代码太多了，请等几分钟",
+  "the upload got changed on the way, nothing was written": "上传的数据在途中被改动了，什么都没写入"
 }

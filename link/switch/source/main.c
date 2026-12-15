@@ -11,6 +11,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "live.h"
+#include "auth.h"
 
 #define TCP_PORT 48230
 #define UDP_PORT 48231
@@ -243,20 +244,61 @@ static void loadCode(void) {
 	}
 }
 
+static char nonce[33];
+static int strikes;
+static time_t firstStrike, lockedUntil;
+
+static void strike(void) {
+	time_t now = time(NULL);
+	if (now - firstStrike > 600) {
+		firstStrike = now;
+		strikes = 0;
+	}
+	if (++strikes >= 5) {
+		lockedUntil = now + 300;
+		strikes = 0;
+	}
+	svcSleepThread(1000000000LL);
+}
+
+// the pc proves it knows the code by signing this connection's nonce, so the code itself never crosses the wifi
 static const char *paired(char *line) {
-	char given[8] = {0};
-	int off = 0;
-	if (sscanf(line, "%7s %n", given, &off) < 1 || strcmp(given, code)) {
-		svcSleepThread(1000000000LL);
+	if (strlen(line) < 66 || line[64] != ' ') {
+		strike();
 		return NULL;
 	}
-	return line + off;
+	const char *cmd = line + 65;
+	char msg[300], hex[65];
+	u8 mac[32];
+	snprintf(msg, sizeof(msg), "%s %s", nonce, cmd);
+	hmacSha256(code, strlen(code), msg, strlen(msg), mac);
+	toHex(mac, 32, hex);
+	if (!sameHex(hex, line, 64)) {
+		strike();
+		return NULL;
+	}
+	return cmd;
+}
+
+static int sameSum(const u8 *data, u64 size, const char *want) {
+	u8 sum[32];
+	char hex[65];
+	sha256(data, size, sum);
+	toHex(sum, 32, hex);
+	return strlen(want) == 64 && sameHex(hex, want, 64);
 }
 
 static void handle(int sock) {
-	char line[160], id[64];
+	char line[300], id[64], sum[72] = {0};
 	int media = 0;
 	unsigned long size = 0;
+	u8 seed[16];
+	randomGet(seed, sizeof(seed));
+	toHex(seed, sizeof(seed), nonce);
+	char hello[64];
+	snprintf(hello, sizeof(hello), "EFF1GY 2 %s\n", nonce);
+	if (sendAll(sock, hello, strlen(hello))) return;
+	if (time(NULL) < lockedUntil) return reply(sock, "too many wrong codes, wait a few minutes", NULL, 0);
 	if (recvLine(sock, line, sizeof(line)) < 0) return;
 	const char *cmd = paired(line);
 	if (!cmd) {
@@ -309,9 +351,10 @@ static void handle(int sock) {
 		return reply(sock, NULL, liveBuf, size);
 	}
 
-	if (sscanf(cmd, "WRITE %lx %lu", &addr, &size) == 2) {
+	if (sscanf(cmd, "WRITE %lx %lu %64s", &addr, &size, sum) == 3) {
 		if (!liveBuf || !liveCheck || size == 0 || size > LIVE_MAX) return reply(sock, "that write is too big", NULL, 0);
 		if (recvAll(sock, liveBuf, size)) return;
+		if (!sameSum(liveBuf, size, sum)) return reply(sock, "the upload got changed on the way, nothing was written", NULL, 0);
 		int rc = liveWrite(addr, liveBuf, size, liveCheck);
 		if (rc == -2) return reply(sock, "that slot didn't pass its checksum, nothing was written", NULL, 0);
 		if (rc) return reply(sock, "couldn't write to the game", NULL, 0);
@@ -328,11 +371,12 @@ static void handle(int sock) {
 		return;
 	}
 
-	if (sscanf(cmd, "PUT %63s %d %lu", id, &media, &size) == 3) {
+	if (sscanf(cmd, "PUT %63s %d %lu %64s", id, &media, &size, sum) == 4) {
 		Found *f = lookup(id);
 		u32 now = 0;
 		if (!f || !buf || !old || size == 0 || size > MAX_SAVE) return reply(sock, "unknown save", NULL, 0);
 		if (recvAll(sock, buf, size)) return;
+		if (!sameSum(buf, size, sum)) return reply(sock, "the upload got changed on the way, nothing was written", NULL, 0);
 		if (readFile(f, old, &now)) return reply(sock, "can't read the current save, close the game first", NULL, 0);
 		backup(f, old, now);
 		show("Writing the save. Don't close Eff1gy Link.");
@@ -363,7 +407,7 @@ static void answerFind(int udp) {
 	msg[n] = 0;
 	if (strncmp(msg, "EFF1GY?", 7)) return;
 	char out[96];
-	int k = snprintf(out, sizeof(out), "{\"app\":\"eff1gy-link\",\"v\":1,\"console\":\"Switch\",\"port\":%d}", TCP_PORT);
+	int k = snprintf(out, sizeof(out), "{\"app\":\"eff1gy-link\",\"v\":2,\"console\":\"Switch\",\"port\":%d}", TCP_PORT);
 	sendto(udp, out, k, 0, (struct sockaddr *)&from, len);
 }
 
