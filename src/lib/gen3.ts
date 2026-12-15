@@ -329,7 +329,7 @@ export class SaveGen3 extends SaveFile {
   private storage = new Uint8Array(USED * 9);
   private L: Layout;
   private key = 0;
-  private loaded: { name: string; party: Mon[]; boxes: (Mon | null)[][]; boxNames: string[]; pockets: string[] };
+  private loaded!: { name: string; party: Mon[]; boxes: (Mon | null)[][]; boxNames: string[]; pockets: string[] };
 
   constructor(file: Uint8Array) {
     super();
@@ -416,6 +416,11 @@ export class SaveGen3 extends SaveFile {
       locations: [...D.locations].sort((a, b) => a[0] - b[0]),
     };
 
+    this.remember();
+  }
+
+  // what the buffers hold now, so the next export only touches what changed since this one
+  private remember() {
     this.loaded = {
       name: this.trainer.name,
       party: [...this.party],
@@ -489,7 +494,9 @@ export class SaveGen3 extends SaveFile {
       });
     });
 
-    return this.seal();
+    const out = this.seal();
+    this.remember();
+    return out;
   }
 
   private packBoxes() {
@@ -500,6 +507,7 @@ export class SaveGen3 extends SaveFile {
         const ofs = 4 + (b * PER_BOX + i) * BOX_SIZE;
         st.fill(0, ofs, ofs + BOX_SIZE);
         if (m) st.set(pack3(m, false), ofs);
+        this.loaded.boxes[b][i] = m;
       });
     });
     return st.subarray(4, 4 + BOXES * PER_BOX * BOX_SIZE);

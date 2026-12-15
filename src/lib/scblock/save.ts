@@ -230,7 +230,10 @@ export abstract class SCSave extends SaveFile {
     if (cur && cur.data.length && this.currentBox !== loaded.currentBox) cur.data[0] = this.currentBox;
 
     this.writeGame();
-    return encryptSave(this.blocks);
+    const out = encryptSave(this.blocks);
+    // the blocks hold this now, so the next export only touches what changed since this one
+    this.snapshot();
+    return out;
   }
 
   private packBoxes() {
@@ -242,6 +245,7 @@ export abstract class SCSave extends SaveFile {
         const slot = bd.subarray((b * PER_BOX + i) * cfg.boxSlot, (b * PER_BOX + i + 1) * cfg.boxSlot);
         slot.set(m ? packPk(m, L, this.data, { stats: cfg.boxStats }) : emptySlot(L, cfg.boxStats));
         this.sealBoxSlot(slot);
+        loaded.boxes[b][i] = m;
       });
     });
     return bd.subarray(0, this.boxes.length * PER_BOX * cfg.boxSlot);
