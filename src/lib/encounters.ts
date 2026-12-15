@@ -4,14 +4,14 @@ import type { Mon, SaveFile } from "./model";
 
 type Slot = [number, number, number];
 type Table = Record<string, Slot[]>;
-const DATA = raw as unknown as { prevo: Record<string, number>; outbreaks: number[][]; games: Record<string, Table>; dens?: Record<string, number[]> };
+const DATA = raw as unknown as { prevo: Record<string, number>; outbreaks: number[][]; games: Record<string, Table>; dens?: Record<string, number[]>; anywhere?: Record<string, number[]> };
 
 const PAL_PARK = 55;
 const POKEWALKER = 233;
 const POKE_TRANSFER = 30001;
 const GEN_OF: Record<number, number> = {
   1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 7: 4, 8: 4, 10: 4, 11: 4, 12: 4,
-  20: 5, 21: 5, 22: 5, 23: 5, 24: 6, 25: 6, 26: 6, 27: 6, 30: 7, 31: 7, 32: 7, 33: 7, 42: 7, 43: 7, 44: 8, 45: 8, 47: 8, 48: 8, 49: 8, 52: 9,
+  20: 5, 21: 5, 22: 5, 23: 5, 24: 6, 25: 6, 26: 6, 27: 6, 30: 7, 31: 7, 32: 7, 33: 7, 42: 7, 43: 7, 44: 8, 45: 8, 47: 8, 48: 8, 49: 8, 50: 9, 51: 9, 52: 9,
 };
 const ORDER: Record<number, number[]> = {
   1: [1, 2, 3, 4, 5], 2: [2, 1, 3, 4, 5], 3: [3, 2, 1, 4, 5], 4: [4, 5, 3, 2, 1], 5: [5, 4, 3, 2, 1],
@@ -19,7 +19,7 @@ const ORDER: Record<number, number[]> = {
   20: [20, 21, 22, 23], 21: [21, 20, 23, 22], 22: [22, 23, 20, 21], 23: [23, 22, 21, 20],
   24: [24, 25, 26, 27], 25: [25, 24, 27, 26], 26: [26, 27, 24, 25], 27: [27, 26, 25, 24],
   30: [30, 31, 32, 33], 31: [31, 30, 33, 32], 32: [32, 33, 30, 31], 33: [33, 32, 31, 30],
-  42: [42, 43], 43: [43, 42], 44: [44, 45], 45: [45, 44], 47: [47], 48: [48, 49], 49: [49, 48], 52: [52],
+  42: [42, 43], 43: [43, 42], 44: [44, 45], 45: [45, 44], 47: [47], 48: [48, 49], 49: [49, 48], 50: [50, 51], 51: [51, 50], 52: [52],
 };
 const FIRST: Record<number, number> = { 3: 3, 4: 12, 5: 21, 6: 24, 7: 30 };
 // pikachu in emerald only lives in the safari zone and that broke like 3 tests
@@ -84,7 +84,9 @@ export function encounterIssue(save: SaveFile, m: Mon): EncounterIssue | null {
   const name = save.data.species[m.species]?.n ?? "This Pokémon";
   // event raids came over the internet and arent in the game files, so a den spot only gets a soft warning
   const den = !!DATA.dens?.[m.originGame]?.includes(m.metLocation);
-  if (!fits.length) return { text: later ? t("{name} can't be found where it was met in {game}", { name, game }) : t("{name} can't be found at {place} in {game}", { name, place, game }), severe: !den };
+  // sv event outbreaks drop species outside their usual region, so one that lives somewhere else in the game only gets a soft warning
+  const elsewhere = !!DATA.anywhere?.[m.originGame]?.some((sp) => family(m.species).includes(sp));
+  if (!fits.length) return { text: later ? t("{name} can't be found where it was met in {game}", { name, game }) : t("{name} can't be found at {place} in {game}", { name, place, game }), severe: !den && !elsewhere };
   // sos chains wander a few levels off the listed range, lanakila and blush mountain both do it. dexnav in oras goes way over, so oras only gets a floor. let's go spawns one over the top of every range
   const [under, over] = m.originGame >= 30 && m.originGame <= 33 ? [3, 5] : m.originGame === 26 || m.originGame === 27 ? [0, 100] : m.originGame === 42 || m.originGame === 43 ? [0, 1] : [0, 0];
   if (fits.some(([, lo, hi]) => m.metLevel >= lo - under && m.metLevel <= hi + over)) return null;

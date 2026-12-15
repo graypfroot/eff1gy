@@ -4,7 +4,7 @@ import { applyBatch } from "../src/lib/batch";
 import { check, loadLearnsets, rngIssue } from "../src/lib/check";
 import { legalize } from "../src/lib/legalize";
 import { applyShowdown, parseShowdown, toShowdown } from "../src/lib/showdown";
-import { placeEncounter } from "../src/lib/encounters";
+import { encounterIssue, placeEncounter } from "../src/lib/encounters";
 import { adopt } from "../src/lib/transfer";
 import { BUILDERS } from "./all-fixtures";
 
@@ -1305,5 +1305,38 @@ describe("crystal catch data", () => {
     const red = await open("r");
     const { mon } = adopt(red, again, make(red, 25, [33], 20));
     expect([mon!.metLocation, mon!.metLevel, mon!.otGender]).toEqual([0, 0, 0]);
+  });
+});
+
+describe("scarlet/violet encounters", () => {
+  const wildSV = async (species: number, at: number, origin = 50) => {
+    const s = await open("sv");
+    const m = make(s, species, [33], 50);
+    Object.assign(m, { originGame: origin, metLocation: at, metLevel: 30, eggLocation: 0, fateful: false });
+    return { s, m };
+  };
+
+  it("knows paldea, kitakami and blueberry", async () => {
+    for (const [sp, at] of [[906, 70], [25, 6], [1007, 124], [1017, 158], [1024, 124], [999, 20]] as const) {
+      const { s, m } = await wildSV(sp, at);
+      expect(encounterIssue(s, m), `${sp}@${at}`).toBeNull();
+    }
+    const raid = await wildSV(6, 30024);
+    expect(encounterIssue(raid.s, raid.m)).toBeNull();
+  });
+
+  it("lets version exclusives through since events swapped them", async () => {
+    const { s, m } = await wildSV(371, 18, 50);
+    expect(encounterIssue(s, m)).toBeNull();
+  });
+
+  it("only warns when the species lives in another region", async () => {
+    const { s, m } = await wildSV(4, 20);
+    expect(encounterIssue(s, m)).toMatchObject({ severe: false });
+  });
+
+  it("flags species sv never has outside raids and gifts", async () => {
+    const { s, m } = await wildSV(487, 14, 51);
+    expect(encounterIssue(s, m)).toMatchObject({ text: "Giratina can't be found at South Province (Area Four) in Violet", severe: true });
   });
 });
