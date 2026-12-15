@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { ItemIcon } from "./ItemIcon";
+import { fillable, fillPocket } from "../lib/fillbag";
 import { t } from "../lib/i18n";
-import type { Option, SaveFile } from "../lib";
+import type { Option, Pocket, SaveFile } from "../lib";
 import { Icon } from "./Icon";
 import { Combo, Num, Seg, Text } from "./controls";
 
@@ -76,7 +77,41 @@ export function TrainerPanel({ save, onChange }: Props) {
   );
 }
 
-export function BagPanel({ save, onChange }: Props) {
+function AddAll({ save, pocket, onChange, toast }: Props & { pocket: Pocket; toast: (s: string) => void }) {
+  const [wanted, setWanted] = useState(999);
+  const max = pocket.maxQty;
+  const qty = Math.min(wanted, max);
+  if (!pocket.fixed && !fillable(save, pocket).length) return null;
+  const fill = fillPocket(save, pocket, qty);
+  const presets = max > 99 ? [100, 500, 999] : [10, 50, 99];
+  const notes = [
+    fill.lowered > 0 && t("{n} go down to {qty}", { n: fill.lowered, qty }),
+    fill.left > 0 && t("{n} don't fit", { n: fill.left }),
+  ].filter(Boolean);
+  const run = () => {
+    pocket.slots.splice(0, pocket.slots.length, ...fill.slots);
+    onChange();
+    toast([
+      fill.added > 0 && t("Added {n} items", { n: fill.added }),
+      fill.set > 0 && t("Set {n} items to {qty}", { n: fill.set, qty }),
+      fill.left > 0 && t("{n} don't fit", { n: fill.left }),
+    ].filter(Boolean).join(" · "));
+  };
+  return (
+    <div className="add-all">
+      {max > 1 && (
+        <>
+          <Seg value={String(qty)} onChange={(v) => setWanted(+v)} options={presets.map((n) => ({ id: String(n), label: n }))} />
+          <Num key={max} value={qty} min={1} max={max} onChange={setWanted} />
+        </>
+      )}
+      <button className="btn" disabled={!fill.added && !fill.set} onClick={run}>{t("Add All")}</button>
+      {notes.length > 0 && <span className="aside">{notes.join(" · ")}</span>}
+    </div>
+  );
+}
+
+export function BagPanel({ save, onChange, toast }: Props & { toast: (s: string) => void }) {
   const [index, setIndex] = useState(0);
   const pocket = save.pockets[Math.min(index, save.pockets.length - 1)];
   const options = useMemo(
@@ -101,6 +136,7 @@ export function BagPanel({ save, onChange }: Props) {
         })}
       </div>
       <div className="items">
+        <AddAll save={save} pocket={pocket} onChange={onChange} toast={toast} />
         {rows.map((i) => {
           const s = pocket.slots[i];
           return (

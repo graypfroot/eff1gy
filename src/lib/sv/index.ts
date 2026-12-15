@@ -63,6 +63,9 @@ const POUCHES: IndexedPouch[] = [
 const FLAG_OBTAINED = 4;
 
 const KITAKAMI = 0x0623f549;
+const BLUEBERRY = 0x0323f090;
+const NARANJA = [2313, 2318, 2323, 2329];
+const UVA = [2314, 2319, 2324, 2330];
 
 const CLOTHES: Closet = [
   [0x0221a618, ids("4001-4185")],
@@ -88,6 +91,11 @@ export class SaveSV extends SCSave {
     this.loadedGame = { money: t.money, hours: t.hours, minutes: t.minutes, seconds: t.seconds };
     this.pockets = readIndexedBag(this.blk(K.items).data, POUCHES);
     this.snapshot();
+  }
+
+  override lacks(item: number) {
+    if ((this.version === 51 ? NARANJA : UVA).includes(item)) return true;
+    return item >= 2401 && !this.opt(item >= 2482 ? BLUEBERRY : KITAKAMI);
   }
 
   override hasClothes() {

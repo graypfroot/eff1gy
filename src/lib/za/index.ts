@@ -62,6 +62,8 @@ const POUCHES: IndexedPouch[] = [
   { name: "Key Items", pouch: 4, maxQty: 1, items: ids("632,700,765,847,1278,2588-2592,2595-2613,2620-2634") },
 ];
 
+const HYPERSPACE = new Set(ids("5,116-119,258-259,499,534-535,576,851,1582,1592,1691,1861,2137,2344,2558,2651-2684"));
+
 const FLAG_NOTIFY = 4;
 const FLAGS_FRESH = 0b1101;
 
@@ -100,6 +102,10 @@ export class SaveZA extends SCSave {
   protected override sealPartySlot(slot: Uint8Array) {
     if (this.revision !== 0) slot[SLOT_WRITTEN] = 1;
     slot[PARTY_WRITTEN] = 1;
+  }
+
+  override lacks(item: number) {
+    return !this.revision && HYPERSPACE.has(item);
   }
 
   override hasClothes() {

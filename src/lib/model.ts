@@ -238,6 +238,9 @@ export abstract class SaveFile {
   salvage(_m: Mon): Mon | null {
     return null;
   }
+  lacks(_item: number): boolean {
+    return false;
+  }
   hasClothes(): boolean {
     return false;
   }

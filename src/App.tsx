@@ -1152,7 +1152,7 @@ export function App() {
               />
             )}
             {view === "Trainer" && <TrainerPanel save={save} onChange={changed} />}
-            {view === "Bag" && <BagPanel save={save} onChange={changed} />}
+            {view === "Bag" && <BagPanel save={save} onChange={changed} toast={toast} />}
             {view === "Events" && events && <EventsPanel save={save} events={events} onChange={changed} />}
             {view === "Blocks" && work && (
               <BlocksPanel save={work.save} onEdit={() => setWork((w) => (w && !w.dirty ? { ...w, dirty: true } : w))}
