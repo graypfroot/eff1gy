@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { openSave, PARTY, type SaveFile } from "../src/lib";
-import { adopt } from "../src/lib/transfer";
+import { openSave, PARTY, type Mon, type SaveFile } from "../src/lib";
+import { adopt, restore, snapshot } from "../src/lib/transfer";
 import { BUILDERS } from "./all-fixtures";
 
 const open = (kind: string) => openSave(BUILDERS[kind](), `${kind}.sav`);
@@ -72,5 +72,35 @@ describe("moving Pokémon between games", () => {
     const modern = sample(sv, 906);
     expect(adopt(sv, r, modern)).toMatchObject({ mon: null });
     expect(adopt(sv, r, modern).reason).toContain("Red");
+  });
+});
+
+describe("portable snapshots", () => {
+  const traits = (s: SaveFile, m: Mon) => ({
+    species: m.species, form: m.form, nickname: m.nickname, level: m.level, moves: m.moves, ppUps: m.ppUps, ivs: m.ivs, evs: m.evs,
+    nature: s.nature(m), shiny: s.isShiny(m), gender: s.gender(m), ability: s.abilityValue(m), item: m.item, ball: m.ball,
+    otName: m.otName, tid: m.tid, sid: m.sid, metLevel: m.metLevel, language: m.language, originGame: m.originGame, friendship: m.friendship,
+  });
+
+  it.each(PAIRS)("a snapshot from %s stored as json rebuilds the same %s Pokémon as a direct move", async (a, b) => {
+    const from = await open(a);
+    const to = await open(b);
+    const src = sample(from, 25);
+    const direct = adopt(from, to, src);
+    const stored = JSON.parse(JSON.stringify(snapshot(from, src)));
+    const later = restore(to, stored);
+    expect(later.reason).toBe(direct.reason);
+    expect(later.dropped).toEqual(direct.dropped);
+    if (from.constructor === to.constructor) return;
+    // gen 1 and 2 have no gender or abilities, so both sides roll those at random
+    const loose = (m: Mon) => ({ ...traits(to, m), gender: stored.gender === "-" ? null : to.gender(m), ability: stored.abilityLabel ? to.abilityValue(m) : null });
+    expect(loose(later.mon!)).toEqual(loose(direct.mon!));
+  });
+
+  it("refuses an unreadable Pokémon", async () => {
+    const s = await open("e");
+    const m = s.blank();
+    m.bad = true;
+    expect(snapshot(s, m)).toBeNull();
   });
 });

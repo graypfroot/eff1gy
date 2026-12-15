@@ -1,93 +1,167 @@
 import { t } from "./i18n";
-import { cloneMon, type Mon, type Option, type SaveFile } from "./model";
+import { cloneMon, type Gender, type Mon, type Option, type SaveFile } from "./model";
 
 const plain = (label: string) => label.replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase();
 
 const byLabel = (options: Option[], label: string | undefined) =>
   label === undefined ? undefined : options.find(([, l]) => plain(l) === plain(label));
 
-export function adopt(from: SaveFile, to: SaveFile, src: Mon): { mon: Mon | null; reason?: string; dropped: string[] } {
-  if (from.constructor === to.constructor) return { mon: cloneMon(src), dropped: [] };
-  const dropped: string[] = [];
+// everything a move to another game needs, by name so it still works after the source save is closed
+export interface Portable {
+  v: 1;
+  species: number;
+  name: string;
+  form: number;
+  formLabel?: string;
+  nickname: string;
+  defaultName: boolean;
+  level: number;
+  exp: number;
+  moves: { id: number; name?: string; ppUps: number }[];
+  ivs: number[];
+  evs: number[];
+  gbStats: boolean;
+  otName: string;
+  tid: number;
+  sid: number | null;
+  otGender: number;
+  friendship: number;
+  metLevel: number;
+  fateful: boolean;
+  pokerus: number | null;
+  language: number;
+  originGame: number;
+  item: number;
+  itemLabel?: string;
+  ballLabel?: string;
+  nature: number;
+  statNature: number | null;
+  gender: Gender;
+  shiny: boolean;
+  abilityLabel?: string;
+}
+
+export function snapshot(from: SaveFile, src: Mon): Portable | null {
   const name = from.data.species[src.species]?.n;
-  if (src.bad || !name) return { mon: null, reason: t("That Pokémon could not be read"), dropped };
-  if (to.data.species[src.species]?.n !== name) return { mon: null, reason: t("{name} is not in {game}", { name, game: to.game }), dropped };
+  if (src.bad || !name) return null;
+  return {
+    v: 1,
+    species: src.species,
+    name,
+    form: src.form,
+    formLabel: src.form ? from.formOptions(src).find(([v]) => v === src.form)?.[1] : undefined,
+    nickname: src.nickname,
+    defaultName: !src.nickname || plain(src.nickname) === plain(name),
+    level: src.level,
+    exp: src.exp,
+    moves: src.moves.map((id, i) => ({ id, name: from.data.moves[id]?.n, ppUps: src.ppUps[i] })),
+    ivs: [...src.ivs],
+    evs: [...src.evs],
+    gbStats: from.has("gbStats"),
+    otName: src.otName,
+    tid: src.tid,
+    sid: from.has("sid") ? src.sid : null,
+    otGender: src.otGender,
+    friendship: src.friendship,
+    metLevel: src.metLevel,
+    fateful: src.fateful,
+    pokerus: from.has("pokerus") ? src.pokerus : null,
+    language: src.language,
+    originGame: src.originGame,
+    item: src.item,
+    itemLabel: src.item ? from.data.items.get(src.item) : undefined,
+    ballLabel: from.lists.balls.find(([v]) => v === src.ball)?.[1],
+    nature: from.nature(src) >= 0 ? from.nature(src) : src.exp % 25,
+    statNature: from.has("statNature") ? src.statNature : null,
+    gender: from.gender(src),
+    shiny: from.isShiny(src),
+    abilityLabel: from.abilityOptions(src).find(([v]) => v === from.abilityValue(src))?.[1],
+  };
+}
+
+export function restore(to: SaveFile, p: Portable): { mon: Mon | null; reason?: string; dropped: string[] } {
+  const dropped: string[] = [];
+  if (to.data.species[p.species]?.n !== p.name) return { mon: null, reason: t("{name} is not in {game}", { name: p.name, game: to.game }), dropped };
 
   const m = to.blank();
-  to.setSpecies(m, src.species);
-  if (src.form) {
-    const label = from.formOptions(src).find(([v]) => v === src.form)?.[1];
-    const hit = byLabel(to.formOptions(m), label);
+  to.setSpecies(m, p.species);
+  if (p.form) {
+    const hit = byLabel(to.formOptions(m), p.formLabel);
     if (hit) m.form = hit[0];
     else dropped.push(t("Form"));
   }
 
-  const isDefault = !src.nickname || plain(src.nickname) === plain(name);
-  m.nickname = isDefault ? to.defaultName(src.species) : to.cleanText(src.nickname, to.nickLen) || to.defaultName(src.species);
-  m.isNicknamed = !isDefault;
-  to.setLevel(m, src.level);
-  to.setExp(m, Math.max(m.exp, src.exp));
-  if (m.level !== src.level) to.setLevel(m, src.level);
+  m.nickname = p.defaultName ? to.defaultName(p.species) : to.cleanText(p.nickname, to.nickLen) || to.defaultName(p.species);
+  m.isNicknamed = !p.defaultName;
+  to.setLevel(m, p.level);
+  to.setExp(m, Math.max(m.exp, p.exp));
+  if (m.level !== p.level) to.setLevel(m, p.level);
 
   let slot = 0;
   m.moves = [0, 0, 0, 0];
   m.pp = [0, 0, 0, 0];
   m.ppUps = [0, 0, 0, 0];
-  src.moves.forEach((move, i) => {
-    if (!move) return;
-    if (to.data.moves[move]?.n !== from.data.moves[move]?.n) return void dropped.push(from.data.moves[move]?.n ?? `#${move}`);
-    m.ppUps[slot] = src.ppUps[i];
-    to.setMove(m, slot++, move);
-  });
+  for (const move of p.moves) {
+    if (!move.id) continue;
+    if (to.data.moves[move.id]?.n !== move.name) {
+      dropped.push(move.name ?? `#${move.id}`);
+      continue;
+    }
+    m.ppUps[slot] = move.ppUps;
+    to.setMove(m, slot++, move.id);
+  }
   if (!slot) to.setMove(m, 0, 33);
 
-  const oldStats = from.has("gbStats");
   const newStats = to.has("gbStats");
-  if (oldStats === newStats) {
-    m.ivs = src.ivs.map((v) => Math.min(v, to.maxIv));
-    m.evs = src.evs.map((v) => Math.min(v, to.maxEv));
-  } else if (oldStats) {
-    m.ivs = src.ivs.map((dv) => dv * 2 + 1);
+  if (p.gbStats === newStats) {
+    m.ivs = p.ivs.map((v) => Math.min(v, to.maxIv));
+    m.evs = p.evs.map((v) => Math.min(v, to.maxEv));
+  } else if (p.gbStats) {
+    m.ivs = p.ivs.map((dv) => dv * 2 + 1);
     m.evs = [0, 0, 0, 0, 0, 0];
   } else {
-    m.ivs = src.ivs.map((iv) => iv >> 1);
+    m.ivs = p.ivs.map((iv) => iv >> 1);
     m.evs = [0, 0, 0, 0, 0, 0];
   }
 
-  m.otName = to.cleanText(src.otName, to.otLen) || to.trainer.name;
-  m.tid = src.tid;
-  if (to.has("sid")) m.sid = from.has("sid") ? src.sid : 0;
-  m.friendship = src.friendship;
+  m.otName = to.cleanText(p.otName, to.otLen) || to.trainer.name;
+  m.tid = p.tid;
+  if (to.has("sid")) m.sid = p.sid ?? 0;
+  m.friendship = p.friendship;
   // gen 2 catch data only ever comes from crystal itself, anything arriving from elsewhere has none
-  m.otGender = to.gen === 2 ? 0 : src.otGender;
-  m.metLevel = to.gen === 2 ? 0 : Math.min(src.metLevel || src.level, src.level);
-  m.fateful = src.fateful;
-  if (to.has("pokerus") && from.has("pokerus")) m.pokerus = src.pokerus;
-  if (to.lists.languages.some(([v]) => v === src.language)) m.language = src.language;
-  if (to.lists.games.some(([v]) => v === src.originGame)) m.originGame = src.originGame;
+  m.otGender = to.gen === 2 ? 0 : p.otGender;
+  m.metLevel = to.gen === 2 ? 0 : Math.min(p.metLevel || p.level, p.level);
+  m.fateful = p.fateful;
+  if (to.has("pokerus") && p.pokerus !== null) m.pokerus = p.pokerus;
+  if (to.lists.languages.some(([v]) => v === p.language)) m.language = p.language;
+  if (to.lists.games.some(([v]) => v === p.originGame)) m.originGame = p.originGame;
 
-  if (src.item && to.has("item")) {
-    const label = from.data.items.get(src.item);
-    const hit = label ? [...to.data.items].find(([, l]) => l === label) : undefined;
+  if (p.item && to.has("item")) {
+    const hit = p.itemLabel ? [...to.data.items].find(([, l]) => l === p.itemLabel) : undefined;
     if (hit) m.item = hit[0];
-    else dropped.push(label ?? t("Held item"));
+    else dropped.push(p.itemLabel ?? t("Held item"));
   }
-  const ball = byLabel(to.lists.balls, from.lists.balls.find(([v]) => v === src.ball)?.[1]);
+  const ball = byLabel(to.lists.balls, p.ballLabel);
   if (ball) m.ball = ball[0];
 
   to.fixup(m);
   if (to.nature(m) >= 0) {
-    const nature = from.nature(src) >= 0 ? from.nature(src) : src.exp % 25;
-    to.setNature(m, nature);
-    if (to.has("statNature")) m.statNature = from.has("statNature") ? src.statNature : nature;
+    to.setNature(m, p.nature);
+    if (to.has("statNature")) m.statNature = p.statNature ?? p.nature;
   }
-  const gender = from.gender(src);
-  if (gender !== "-" && to.canSetGender(m) && to.gender(m) !== gender) to.setGender(m, gender);
-  if (from.isShiny(src) !== to.isShiny(m)) to.setShiny(m, from.isShiny(src));
-  const ability = byLabel(to.abilityOptions(m), from.abilityOptions(src).find(([v]) => v === from.abilityValue(src))?.[1]);
+  if (p.gender !== "-" && to.canSetGender(m) && to.gender(m) !== p.gender) to.setGender(m, p.gender);
+  if (p.shiny !== to.isShiny(m)) to.setShiny(m, p.shiny);
+  const ability = byLabel(to.abilityOptions(m), p.abilityLabel);
   if (ability) to.setAbility(m, ability[0]);
 
   m.dirty = true;
   to.fixup(m);
   return { mon: m, dropped };
+}
+
+export function adopt(from: SaveFile, to: SaveFile, src: Mon): { mon: Mon | null; reason?: string; dropped: string[] } {
+  if (from.constructor === to.constructor) return { mon: cloneMon(src), dropped: [] };
+  const p = snapshot(from, src);
+  if (!p) return { mon: null, reason: t("That Pokémon could not be read"), dropped: [] };
+  return restore(to, p);
 }
