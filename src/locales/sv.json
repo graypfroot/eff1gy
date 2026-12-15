@@ -597,5 +597,6 @@
   "IVs": "IV:er",
   "Doesn't fit the {event} event: {fields}": "Passar inte eventet {event}: {fields}",
   "Matches the {event} event, but isn't marked as an event Pokémon": "Stämmer med eventet {event}, men är inte märkt som event-Pokémon",
-  "Event: {event}": "Event: {event}"
+  "Event: {event}": "Event: {event}",
+  "Eggs can only be pasted into the same kind of game": "Ägg kan bara klistras in i samma sorts spel"
 }

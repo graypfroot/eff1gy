@@ -597,5 +597,6 @@
   "IVs": "IV",
   "Doesn't fit the {event} event: {fields}": "No encaja con el evento {event}: {fields}",
   "Matches the {event} event, but isn't marked as an event Pokémon": "Coincide con el evento {event}, pero no está marcado como Pokémon de evento",
-  "Event: {event}": "Evento: {event}"
+  "Event: {event}": "Evento: {event}",
+  "Eggs can only be pasted into the same kind of game": "Los huevos solo se pueden pegar en el mismo tipo de juego"
 }

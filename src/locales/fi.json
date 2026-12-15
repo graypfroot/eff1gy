@@ -597,5 +597,6 @@
   "IVs": "IV:t",
   "Doesn't fit the {event} event: {fields}": "Ei sovi tapahtumaan {event}: {fields}",
   "Matches the {event} event, but isn't marked as an event Pokémon": "Vastaa tapahtumaa {event}, mutta sitä ei ole merkitty tapahtuma-Pokémoniksi",
-  "Event: {event}": "Tapahtuma: {event}"
+  "Event: {event}": "Tapahtuma: {event}",
+  "Eggs can only be pasted into the same kind of game": "Munia voi liittää vain samanlaiseen peliin"
 }

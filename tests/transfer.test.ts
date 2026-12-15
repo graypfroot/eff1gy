@@ -73,6 +73,18 @@ describe("moving Pokémon between games", () => {
     expect(adopt(sv, r, modern)).toMatchObject({ mon: null });
     expect(adopt(sv, r, modern).reason).toContain("Red");
   });
+
+  it("won't turn an egg into a hatched Pokémon called EGG", async () => {
+    const e = await open("e");
+    const egg = sample(e, 172);
+    egg.isEgg = true;
+    expect(adopt(e, await open("frlg"), egg).mon?.isEgg).toBe(true);
+    for (const kind of ["dp", "sv", "c"]) {
+      const got = adopt(e, await open(kind), egg);
+      expect(got.mon).toBeNull();
+      expect(got.reason).toBe("Eggs can only be pasted into the same kind of game");
+    }
+  });
 });
 
 describe("portable snapshots", () => {

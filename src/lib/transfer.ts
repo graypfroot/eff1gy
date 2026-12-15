@@ -161,6 +161,8 @@ export function restore(to: SaveFile, p: Portable): { mon: Mon | null; reason?: 
 
 export function adopt(from: SaveFile, to: SaveFile, src: Mon): { mon: Mon | null; reason?: string; dropped: string[] } {
   if (from.constructor === to.constructor) return { mon: cloneMon(src), dropped: [] };
+  // an egg can't be rebuilt for another game, it would just hatch with the name EGG
+  if (src.isEgg) return { mon: null, reason: t("Eggs can only be pasted into the same kind of game"), dropped: [] };
   const p = snapshot(from, src);
   if (!p) return { mon: null, reason: t("That Pokémon could not be read"), dropped: [] };
   return restore(to, p);
