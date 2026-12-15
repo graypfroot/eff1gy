@@ -3,6 +3,7 @@ import { placeEncounter } from "../encounters";
 import { type GenData, type SpeciesInfo } from "../data";
 import { newMon, SaveFile, type Box, type Feature, type Gender, type Mon, type Option, type RawBlock } from "../model";
 import type { LiveLayout } from "../liveram";
+import { addClothes, type Closet } from "./clothes";
 import { decryptSave, encryptSave, indexBlocks, T, typeSize, type Block } from "./block";
 import {
   cleanText16, decodePk, emptySlot, exportPk, HYPER_KEYS, importPk, packPk, readText, salvagePk, writeText, type PkLayout,
@@ -230,10 +231,40 @@ export abstract class SCSave extends SaveFile {
     if (cur && cur.data.length && this.currentBox !== loaded.currentBox) cur.data[0] = this.currentBox;
 
     this.writeGame();
+    this.writeClothes();
     const out = encryptSave(this.blocks);
     // the blocks hold this now, so the next export only touches what changed since this one
     this.snapshot();
     return out;
+  }
+
+  protected closet(): Closet | null {
+    return [];
+  }
+
+  protected readonly ownedFlag: number = 0;
+  private undressed: Map<number, Uint8Array> | null = null;
+
+  override clothesLeft() {
+    const closet = this.closet();
+    if (!closet) return null;
+    if (this.allClothes) return 0;
+    return closet.reduce((n, [key, ids]) => {
+      const d = this.undressed?.get(key) ?? this.opt(key)?.data;
+      return d ? n + addClothes(d.slice(), ids, this.ownedFlag) : n;
+    }, 0);
+  }
+
+  private writeClothes() {
+    if (!this.allClothes && !this.undressed) return;
+    const had = (this.undressed ??= new Map());
+    for (const [key, ids] of this.closet() ?? []) {
+      const d = this.opt(key)?.data;
+      if (!d) continue;
+      if (!had.has(key)) had.set(key, d.slice());
+      d.set(had.get(key)!);
+      if (this.allClothes) addClothes(d, ids, this.ownedFlag);
+    }
   }
 
   private packBoxes() {

@@ -70,9 +70,13 @@ const COMMON = {
   teams: 0x4c4,
 };
 
+const CLOTHES_SM = "0-5,11-33,193-212,245-267,292-310,335-368,393-403,428-440,465-475,500,644-667,692-719,744-748," +
+  "948-960,1106-1120,1145-1166,1191-1195,1303-1315,1340-1351,1376-1387";
+
 export const SM: Layout = {
   ...COMMON, size: 0x6be00, blocks: BLOCKS_SM, pockets: POCKETS_SM, data: DATA_SM, maxItem: 920,
   signature: { block: 36, ofs: 0x100, table: 0x140 },
+  clothes: { block: 18, step: 8, items: [CLOTHES_SM, null] },
   game: "Sun / Moon", titles: { 30: "Sun", 31: "Moon" },
 };
 

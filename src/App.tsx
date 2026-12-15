@@ -725,6 +725,16 @@ export function App() {
     toast(t("Added {n} Pokémon", { n: 1 }));
   }, [save, makeFresh, learn, target, place, toast]);
 
+  const unlockClothes = useCallback(() => {
+    if (!save) return;
+    const n = save.clothesLeft();
+    if (n === null) return toast(t("This save is from an older version of the game. Update the game, save in it, then try again."), true);
+    if (!n) return toast(t("Nothing new to unlock"));
+    save.allClothes = true;
+    changed();
+    toast(t("Unlocked {n} clothing items", { n }));
+  }, [save, changed, toast]);
+
   const pluginCtx = useRef<PluginContext>({ save: null, learn: null, sel: null, box: 0, fresh: () => null, changed: () => {}, toast: () => {} });
   pluginCtx.current = { save, learn, sel, box, fresh, changed, toast };
   const host = useRef<PluginHost | null>(null);
@@ -910,6 +920,7 @@ export function App() {
           null,
           { label: t("Fill Living Dex…"), disabled: !has, run: () => setDialog("dex") },
           { label: t("Mystery Gift Database…"), disabled: !has || eventPlace(save!) === null, run: () => setDialog("gifts") },
+          ...(save?.hasClothes() ? [{ label: t("Unlock Clothing"), run: unlockClothes }] : []),
           { label: t("Import Showdown Sets…"), shortcut: "Ctrl+Shift+V", disabled: !has, run: () => setDialog("showdown") },
           {
             label: t("Copy Box as Showdown Team"), disabled: !has, run: () => {
@@ -941,7 +952,7 @@ export function App() {
         ],
       },
     ];
-  }, [save, doc, ram, ramBusy, goLive, stopLive, saveScript, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, holdEff1gy, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue, copyText, lang, pluginRev]);
+  }, [save, doc, ram, ramBusy, goLive, stopLive, saveScript, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, holdEff1gy, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue, copyText, unlockClothes, lang, pluginRev]);
 
   useShortcuts(menus);
 

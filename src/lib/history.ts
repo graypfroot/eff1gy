@@ -11,6 +11,7 @@ interface Snapshot {
   trainer: Trainer;
   pockets: BagSlot[][];
   currentBox: number;
+  allClothes: boolean;
 }
 
 const LISTS = ["moves", "pp", "ppUps", "relearn", "ivs", "evs", "metDate", "eggDate"] as const;
@@ -56,6 +57,7 @@ function take(save: SaveFile, prev?: Snapshot): Snapshot {
     trainer: { ...save.trainer },
     pockets: save.pockets.map((p) => p.slots.map((s) => ({ ...s }))),
     currentBox: save.currentBox,
+    allClothes: save.allClothes,
   };
 }
 
@@ -69,6 +71,7 @@ function restore(save: SaveFile, snap: Snapshot) {
   Object.assign(save.trainer, snap.trainer);
   snap.pockets.forEach((slots, i) => save.pockets[i].slots.splice(0, save.pockets[i].slots.length, ...slots.map((s) => ({ ...s }))));
   save.currentBox = snap.currentBox;
+  save.allClothes = snap.allClothes;
 }
 
 const LIMIT = 100;

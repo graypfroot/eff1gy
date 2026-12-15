@@ -192,6 +192,7 @@ export abstract class SaveFile {
   currentBox = 0;
   pockets: Pocket[] = [];
   checks: { name: string; ok: boolean }[] = [];
+  allClothes = false;
 
   abstract export(): Uint8Array;
   abstract blank(): Mon;
@@ -236,6 +237,12 @@ export abstract class SaveFile {
   }
   salvage(_m: Mon): Mon | null {
     return null;
+  }
+  hasClothes(): boolean {
+    return false;
+  }
+  clothesLeft(): number | null {
+    return 0;
   }
   hasEvents(): boolean {
     return false;

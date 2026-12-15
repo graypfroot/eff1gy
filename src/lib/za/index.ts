@@ -5,6 +5,7 @@ import type { SaveFile } from "../model";
 import { ids, NO_POUCH, readIndexedBag, writeIndexedPocket, type IndexedPouch } from "../scblock/items";
 import { PA9 } from "../scblock/pkm";
 import { SCSave, type SCConfig } from "../scblock/save";
+import { CLOTHES } from "./clothes";
 
 const D = loadData(9, raw as unknown as RawData);
 
@@ -99,6 +100,16 @@ export class SaveZA extends SCSave {
   protected override sealPartySlot(slot: Uint8Array) {
     if (this.revision !== 0) slot[SLOT_WRITTEN] = 1;
     slot[PARTY_WRITTEN] = 1;
+  }
+
+  override hasClothes() {
+    return true;
+  }
+
+  protected override readonly ownedFlag = 0x10;
+
+  protected override closet() {
+    return this.revision ? CLOTHES : null;
   }
 
   protected writeGame() {

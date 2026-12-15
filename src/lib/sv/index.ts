@@ -3,6 +3,7 @@ import { u32le, w32le } from "../bytes";
 import { loadData, type RawData } from "../data";
 import type { SaveFile } from "../model";
 import { ids, readIndexedBag, writeIndexedPocket, type IndexedPouch } from "../scblock/items";
+import type { Closet } from "../scblock/clothes";
 import { PK9 } from "../scblock/pkm";
 import { SCSave, type SCConfig } from "../scblock/save";
 
@@ -61,6 +62,18 @@ const POUCHES: IndexedPouch[] = [
 
 const FLAG_OBTAINED = 4;
 
+const KITAKAMI = 0x0623f549;
+
+const CLOTHES: Closet = [
+  [0x0221a618, ids("4001-4185")],
+  [0xcba20ed5, ids("1001-1164,1166-1223,1225-1228")],
+  [0x581667b1, ids("2001-2151")],
+  [0x5d6f8110, ids("3002-3141")],
+  [0x860cd8fb, ids("5001-5504")],
+  [0xd186222e, ids("6000-6122")],
+  [0xed0ac675, ids("8000-8068")],
+];
+
 export class SaveSV extends SCSave {
   private readonly loadedGame: { money: number; hours: number; minutes: number; seconds: number };
 
@@ -75,6 +88,14 @@ export class SaveSV extends SCSave {
     this.loadedGame = { money: t.money, hours: t.hours, minutes: t.minutes, seconds: t.seconds };
     this.pockets = readIndexedBag(this.blk(K.items).data, POUCHES);
     this.snapshot();
+  }
+
+  override hasClothes() {
+    return true;
+  }
+
+  protected override closet() {
+    return this.opt(KITAKAMI) ? CLOTHES : null;
   }
 
   protected writeGame() {

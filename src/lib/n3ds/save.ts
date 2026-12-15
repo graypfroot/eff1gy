@@ -46,6 +46,7 @@ export interface Layout {
   teams?: number;
   signature?: { block: number; ofs: number; table: number };
   pockets: PocketDef[];
+  clothes?: { block: number; step: number; items: (string | null)[] };
   data: GenData;
   maxItem: number;
 }
@@ -322,7 +323,26 @@ export class Save3DS extends SaveFile {
       }
     });
 
+    const closet = this.allClothes ? this.closet(out) : null;
+    for (const [o, bit] of closet ?? []) out[o] |= bit;
+
     return this.seal(out);
+  }
+
+  private closet(f: Uint8Array): [ofs: number, bit: number][] | null {
+    const c = this.L.clothes;
+    const list = c?.items[this.trainer.gender];
+    if (!c || !list) return null;
+    return expand(list).map((id): [number, number] => [this.at[c.block] + ((id * c.step) >> 3), 1 << ((id * c.step) & 7)])
+      .filter(([o, bit]) => !(f[o] & bit));
+  }
+
+  override hasClothes() {
+    return this.closet(this.file) !== null;
+  }
+
+  override clothesLeft() {
+    return this.allClothes ? 0 : this.closet(this.file)?.length ?? 0;
   }
 
   private seal(out: Uint8Array) {
