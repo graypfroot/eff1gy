@@ -604,5 +604,6 @@
   "Console": "Konsoll",
   "Disconnect": "Koble fra",
   "No saves on the {console}.": "Ingen lagringer på {console}.",
-  "over the internet": "over internett"
+  "over the internet": "over internett",
+  "Press A on your {console} to let this browser in.": "Trykk A på {console} for å slippe inn denne nettleseren."
 }

@@ -604,5 +604,6 @@
   "Console": "Konsoli",
   "Disconnect": "Katkaise yhteys",
   "No saves on the {console}.": "Konsolissa {console} ei ole tallennuksia.",
-  "over the internet": "internetin kautta"
+  "over the internet": "internetin kautta",
+  "Press A on your {console} to let this browser in.": "Paina A konsolissa {console}, niin tämä selain pääsee sisään."
 }

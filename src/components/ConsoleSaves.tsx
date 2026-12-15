@@ -43,6 +43,7 @@ function RemoteSaves({ onOpen }: { onOpen: (target: LinkTarget) => void }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [waiting, setWaiting] = useState<string | null>(null);
 
   const go = useCallback(async (typed: string) => {
     setBusy(true);
@@ -50,7 +51,14 @@ function RemoteSaves({ onOpen }: { onOpen: (target: LinkTarget) => void }) {
     try {
       const c = await addRemote(typed);
       setCon(c);
-      setSaves(await links.list(c));
+      // the console asks before letting a new browser in, so say so if the answer takes more than a moment
+      const hint = setTimeout(() => setWaiting(c.console), 800);
+      try {
+        setSaves(await links.list(c));
+      } finally {
+        clearTimeout(hint);
+        setWaiting(null);
+      }
       setCode("");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -113,6 +121,7 @@ function RemoteSaves({ onOpen }: { onOpen: (target: LinkTarget) => void }) {
           <button className="btn sm" disabled={busy || !code.trim()}>{busy ? t("Connecting…") : t("Connect")}</button>
         </form>
       )}
+      {waiting && <div className="emu-empty"><b>{t("Press A on your {console} to let this browser in.", { console: waiting })}</b></div>}
       {error && <div className="emu-empty" style={{ color: "var(--bad)" }}>{error}</div>}
     </section>
   );

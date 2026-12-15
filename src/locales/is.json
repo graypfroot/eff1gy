@@ -604,5 +604,6 @@
   "Console": "Leikjatölva",
   "Disconnect": "Aftengja",
   "No saves on the {console}.": "Engar vistanir á {console}.",
-  "over the internet": "yfir netið"
+  "over the internet": "yfir netið",
+  "Press A on your {console} to let this browser in.": "Ýttu á A á {console} til að hleypa þessum vafra inn."
 }

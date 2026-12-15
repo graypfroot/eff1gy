@@ -604,5 +604,6 @@
   "Console": "Console",
   "Disconnect": "Desconectar",
   "No saves on the {console}.": "Nenhum save no {console}.",
-  "over the internet": "pela internet"
+  "over the internet": "pela internet",
+  "Press A on your {console} to let this browser in.": "Aperte A no seu {console} para deixar este navegador entrar."
 }

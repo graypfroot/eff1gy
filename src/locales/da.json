@@ -604,5 +604,6 @@
   "Console": "Konsol",
   "Disconnect": "Afbryd",
   "No saves on the {console}.": "Ingen gemte spil på {console}.",
-  "over the internet": "over internettet"
+  "over the internet": "over internettet",
+  "Press A on your {console} to let this browser in.": "Tryk A på din {console} for at lukke browseren ind."
 }
