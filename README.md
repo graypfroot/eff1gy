@@ -101,6 +101,13 @@ gh attestation verify Eff1gy-Setup.exe --repo graypfroot/eff1gy
 - plugins: drop in a .js file and it gets its own menu commands. they run locked down, no internet, no files, only the open save. see the wiki
 - the app speaks english, norsk, dansk, íslenska, svenska, suomi, español, 简体中文, 日本語, 한국어 and português (file > settings). pokemon, move and item names stay in english for now
 
+## The other apps
+
+Two more apps are built on Eff1gy's save code, so they read every game the same way it does.
+
+- **[Eff1gy Arca](https://github.com/graypfroot/eff1gy-arca)** is a free bank. Park Pokémon from any game and take them out in any other, with an optional cloud backup and no account.
+- **[Eff1gy Bytte](https://github.com/graypfroot/eff1gy-bytte)** is for trading. Trade between two saves, with your Arca bank, or with a friend over the internet using a short code. Trade evolutions happen like a real trade.
+
 ## Running from source
 
 ```
