@@ -606,9 +606,11 @@ export function App() {
     if (!save) return;
     m.dirty = true;
     save.set(loc, m);
-    setSel(save.find(m));
+    const at = save.find(m);
+    if (!at) return toast(t("No room left in the boxes"), true);
+    setSel(at);
     changed();
-  }, [save, changed]);
+  }, [save, changed, toast]);
 
   const firstFree = useCallback((): Loc | null => {
     if (!save) return null;
@@ -673,6 +675,11 @@ export function App() {
       notes.push(...r.warnings);
       if (legal) legalize(save, r.mon, learn, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer });
       save.set(loc, r.mon);
+      // let's go shares one limit between the boxes and the party, so an empty looking slot can still say no
+      if (!save.find(r.mon)) {
+        notes.push(t("No room left in the boxes"));
+        break;
+      }
       used.add(`${loc.box}:${loc.index}`);
       first ??= loc;
       count++;
@@ -692,8 +699,13 @@ export function App() {
     const { mons, illegal, plain } = livingDex(save, () => fresh()!, learn, opts, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer });
     const order = [box, ...save.boxes.map((_, i) => i).filter((i) => i !== box)].flatMap((b) => save.boxes[b].slots.map((_, index) => ({ box: b, index })));
     const free = order.filter((l) => !save.get(l));
-    const placed = Math.min(free.length, mons.length);
-    for (let i = 0; i < placed; i++) save.set(free[i], mons[i]);
+    let placed = 0;
+    for (const m of mons) {
+      if (!free[placed]) break;
+      save.set(free[placed], m);
+      if (!save.find(m)) break;
+      placed++;
+    }
     setDialog(null);
     if (placed) {
       changed();

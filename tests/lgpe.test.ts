@@ -78,6 +78,29 @@ describe("Let's Go detection", () => {
 });
 
 describe("Let's Go save", () => {
+  it("shares one limit of 1000 between the boxes and the party, and turns the 1001st away", () => {
+    const s = load(blankLGPE());
+    const make = () => {
+      const m = s.blank();
+      s.setSpecies(m, 4);
+      s.setLevel(m, 12);
+      m.dirty = true;
+      s.fixup(m);
+      return m;
+    };
+    s.party = [make()];
+    let left = 998;
+    for (const b of s.boxes) for (let i = 0; i < b.slots.length && left > 0; i++, left--) b.slots[i] = make();
+    const last = { box: s.boxes.length - 1, index: s.boxes.at(-1)!.slots.findIndex((m) => !m) };
+    const fits = make();
+    s.set(last, fits);
+    expect(s.find(fits)).not.toBeNull();
+    const extra = make();
+    s.set({ box: last.box, index: s.boxes.at(-1)!.slots.findIndex((m) => !m) }, extra);
+    expect(s.find(extra)).toBeNull();
+    expect([...s.all()].length).toBe(1000);
+  });
+
   it("loads with valid checksums", () => {
     const s = load(blankLGPE());
     expect(s).toBeInstanceOf(SaveLGPE);

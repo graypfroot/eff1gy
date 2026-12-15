@@ -51,7 +51,8 @@ export function snapshot(from: SaveFile, src: Mon): Portable | null {
     form: src.form,
     formLabel: src.form ? from.formOptions(src).find(([v]) => v === src.form)?.[1] : undefined,
     nickname: src.nickname,
-    defaultName: !src.nickname || plain(src.nickname) === plain(name),
+    // games that store a nickname flag get the final say, older ones only count an exact match as no nickname
+    defaultName: !src.nickname || (from.has("nicknamed") ? !src.isNicknamed : src.nickname === from.defaultName(src.species)),
     level: src.level,
     exp: src.exp,
     moves: src.moves.map((id, i) => ({ id, name: from.data.moves[id]?.n, ppUps: src.ppUps[i] })),

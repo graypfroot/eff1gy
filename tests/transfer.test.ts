@@ -83,6 +83,26 @@ describe("moving Pokémon between games", () => {
     expect(got.dropped).toContain("Light Ball");
   });
 
+  it("keeps a nickname the game says is a nickname, even when it's just the name in odd caps", async () => {
+    for (const name of ["Buddy", "pIkAcHu", "PikaChu(1)", "Pikachu"]) {
+      let oras = await open("oras");
+      const m = sample(oras, 25);
+      m.nickname = oras.cleanText(name, oras.nickLen);
+      m.isNicknamed = true;
+      oras.set({ box: 0, index: 0 }, m);
+      oras = await openSave(oras.export(), "a.sav");
+      const usum = await open("usum");
+      usum.set({ box: 0, index: 0 }, adopt(oras, usum, oras.get({ box: 0, index: 0 })!).mon);
+      const back = (await openSave(usum.export(), "b.sav")).get({ box: 0, index: 0 })!;
+      expect([back.nickname, back.isNicknamed]).toEqual([name, true]);
+    }
+    const oras = await open("oras");
+    const plain = sample(oras, 25);
+    plain.nickname = oras.defaultName(25);
+    plain.isNicknamed = false;
+    expect(adopt(oras, await open("usum"), plain).mon?.isNicknamed).toBe(false);
+  });
+
   it("won't turn an egg into a hatched Pokémon called EGG", async () => {
     const e = await open("e");
     const egg = sample(e, 172);
