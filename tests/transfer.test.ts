@@ -74,6 +74,15 @@ describe("moving Pokémon between games", () => {
     expect(adopt(sv, r, modern).reason).toContain("Red");
   });
 
+  it("says when a held item gets left behind, even in a game with no items at all", async () => {
+    const e = await open("e");
+    const src = sample(e, 25);
+    src.item = [...e.data.items].find(([, l]) => l === "Light Ball")![0];
+    const got = adopt(e, await open("r"), src);
+    expect(got.mon?.item ?? 0).toBe(0);
+    expect(got.dropped).toContain("Light Ball");
+  });
+
   it("won't turn an egg into a hatched Pokémon called EGG", async () => {
     const e = await open("e");
     const egg = sample(e, 172);

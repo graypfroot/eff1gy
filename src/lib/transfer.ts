@@ -136,7 +136,8 @@ export function restore(to: SaveFile, p: Portable): { mon: Mon | null; reason?: 
   if (to.lists.languages.some(([v]) => v === p.language)) m.language = p.language;
   if (to.lists.games.some(([v]) => v === p.originGame)) m.originGame = p.originGame;
 
-  if (p.item && to.has("item")) {
+  if (p.item && !to.has("item")) dropped.push(p.itemLabel ?? t("Held item"));
+  else if (p.item) {
     const hit = p.itemLabel ? [...to.data.items].find(([, l]) => l === p.itemLabel) : undefined;
     if (hit) m.item = hit[0];
     else dropped.push(p.itemLabel ?? t("Held item"));
