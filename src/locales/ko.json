@@ -560,5 +560,16 @@
   "{stat} AV": "{stat} AV",
   "{stat} hyper trained": "{stat} 대단한 특훈 완료",
   "♀ Female": "♀ 암컷",
-  "♂ Male": "♂ 수컷"
+  "♂ Male": "♂ 수컷",
+  "Box edits go straight into the game. Save in the game when you're done.": "박스를 고치면 바로 게임에 들어가요. 다 끝나면 게임에서 저장하세요.",
+  "Couldn't find the boxes in {game}. Make sure it's past the title screen.": "{game}에서 박스를 찾지 못했어요. 타이틀 화면을 지났는지 확인하세요.",
+  "Edit Boxes Live in the Game": "게임 속 박스 실시간 편집",
+  "Going live swaps your boxes for what's in the game right now. Box edits you haven't saved will be lost.": "실시간으로 전환하면 박스가 지금 게임에 있는 내용으로 바뀌어요. 저장하지 않은 박스 변경 내용은 사라져요.",
+  "Live editing stopped: {error}": "실시간 편집이 멈췄어요: {error}",
+  "Live in {game}.": "{game}에서 실시간 편집 중.",
+  "Looking for the boxes in the game...": "게임에서 박스를 찾는 중...",
+  "Stop": "중지",
+  "Stop Editing Live": "실시간 편집 중지",
+  "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "게임 속 박스가 이 세이브와 맞지 않아요. 게임에서 저장하고, 그 세이브를 Eff1gy에서 연 다음 다시 실시간으로 전환하세요.",
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "메모리에 박스가 여러 벌 있고 내용이 서로 달라서 아무것도 건드리지 않았어요."
 }

@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#include "live.h"
 
 #define TCP_PORT 48230
 #define UDP_PORT 48231
@@ -17,6 +18,7 @@
 #define MAX_FOUND 32
 #define CHUNK (512 * 1024)
 #define SWITCH_SAVE 4
+#define LIVE_MAX (1024 * 1024)
 
 typedef struct {
 	u64 app;
@@ -35,6 +37,8 @@ static u8 *buf;
 static u8 *old;
 static u32 shownIp;
 static char *json;
+static u8 *liveBuf;
+static u8 *liveCheck;
 
 static void show(const char *msg);
 
@@ -277,10 +281,48 @@ static void handle(int sock) {
 		return;
 	}
 
+	unsigned long addr = 0;
+	unsigned stride = 0, end = 0, min = 0;
+	if (!strcmp(cmd, "GAME")) {
+		u64 title = 0;
+		char name[64], safe[96];
+		if (liveGame(&title)) return reply(sock, "no game running, start it, press HOME and open Eff1gy Link from the album", NULL, 0);
+		appName(title, name, sizeof(name));
+		quoted(safe, sizeof(safe), name);
+		int n = snprintf(json, 64 * MAX_FOUND * 4, "{\"app\":\"%016lX\",\"name\":\"%s\"}", title, safe);
+		return reply(sock, NULL, json, n);
+	}
+
+	if (sscanf(cmd, "SCAN %x %x %u", &stride, &end, &min) == 3) {
+		show("Looking for the boxes in the game...");
+		int found = liveScan(stride, end, min, json, 64 * MAX_FOUND * 4);
+		if (found < 0) {
+			snprintf(status, sizeof(status), "Couldn't look inside the game");
+			return reply(sock, found == -2 ? "not enough memory to look inside the game" : "couldn't look inside the game, is Atmosphere running?", NULL, 0);
+		}
+		snprintf(status, sizeof(status), found ? "Live editing. Go back to the game and save when you're done." : "Couldn't find the boxes in the game");
+		return reply(sock, NULL, json, strlen(json));
+	}
+
+	if (sscanf(cmd, "READ %lx %lu", &addr, &size) == 2) {
+		if (!liveBuf || size > LIVE_MAX || liveRead(addr, size, liveBuf)) return reply(sock, "can't read that part of the game", NULL, 0);
+		return reply(sock, NULL, liveBuf, size);
+	}
+
+	if (sscanf(cmd, "WRITE %lx %lu", &addr, &size) == 2) {
+		if (!liveBuf || !liveCheck || size == 0 || size > LIVE_MAX) return reply(sock, "that write is too big", NULL, 0);
+		if (recvAll(sock, liveBuf, size)) return;
+		int rc = liveWrite(addr, liveBuf, size, liveCheck);
+		if (rc == -2) return reply(sock, "that slot didn't pass its checksum, nothing was written", NULL, 0);
+		if (rc) return reply(sock, "couldn't write to the game", NULL, 0);
+		snprintf(status, sizeof(status), "Live editing. Go back to the game and save when you're done.");
+		return reply(sock, NULL, NULL, 0);
+	}
+
 	if (sscanf(cmd, "GET %63s %d", id, &media) == 2) {
 		Found *f = lookup(id);
 		u32 got = 0;
-		if (!f || readFile(f, buf, &got)) return reply(sock, "can't read that save, close the game first", NULL, 0);
+		if (!f || !buf || readFile(f, buf, &got)) return reply(sock, "can't read that save, close the game first", NULL, 0);
 		reply(sock, NULL, buf, got);
 		snprintf(status, sizeof(status), "Sent %s to Eff1gy", f->name);
 		return;
@@ -289,7 +331,7 @@ static void handle(int sock) {
 	if (sscanf(cmd, "PUT %63s %d %lu", id, &media, &size) == 3) {
 		Found *f = lookup(id);
 		u32 now = 0;
-		if (!f || size == 0 || size > MAX_SAVE) return reply(sock, "unknown save", NULL, 0);
+		if (!f || !buf || !old || size == 0 || size > MAX_SAVE) return reply(sock, "unknown save", NULL, 0);
 		if (recvAll(sock, buf, size)) return;
 		if (readFile(f, old, &now)) return reply(sock, "can't read the current save, close the game first", NULL, 0);
 		backup(f, old, now);
@@ -335,6 +377,7 @@ static void draw(u32 ip) {
 		printf("Open Eff1gy on your PC, it finds this Switch on its own.\n\n");
 		printf("This Switch: %s\n", inet_ntoa(a));
 		printf("Code: %s\n\n", code);
+		printf("To edit a game live: start it, press HOME,\nthen open Eff1gy Link from the album.\n\n");
 	}
 	printf("Saves:\n");
 	if (!foundCount) printf("  none found\n");
@@ -362,6 +405,8 @@ int main(int argc, char **argv) {
 	buf = malloc(MAX_SAVE);
 	old = malloc(MAX_SAVE);
 	json = malloc(64 * MAX_FOUND * 4);
+	liveBuf = malloc(LIVE_MAX);
+	liveCheck = malloc(LIVE_MAX);
 	int net = R_SUCCEEDED(socketInitializeDefault());
 	u32 ip = 0;
 	if (net && R_SUCCEEDED(nifmInitialize(NifmServiceType_User))) nifmGetCurrentIpAddress(&ip);
@@ -381,7 +426,8 @@ int main(int argc, char **argv) {
 		if (udp >= 0 && !bind(udp, (struct sockaddr *)&addr, sizeof(addr))) nonblocking(udp);
 	}
 
-	if (!buf || !old || !json) snprintf(status, sizeof(status), "Not enough memory, open Eff1gy Link from a game instead of the album");
+	if (!json) snprintf(status, sizeof(status), "Not enough memory to start");
+	else if (!buf || !old) snprintf(status, sizeof(status), "Only live editing works from the album. Close the game to move saves.");
 	loadCode();
 	scan();
 	char shown[128] = "";
@@ -390,7 +436,7 @@ int main(int argc, char **argv) {
 		padUpdate(&pad);
 		if (padGetButtonsDown(&pad) & HidNpadButton_Plus) break;
 		if (udp >= 0) answerFind(udp);
-		if (tcp >= 0 && buf && old && json) {
+		if (tcp >= 0 && json) {
 			struct sockaddr_in from;
 			socklen_t len = sizeof(from);
 			int client = accept(tcp, (struct sockaddr *)&from, &len);
@@ -415,6 +461,9 @@ int main(int argc, char **argv) {
 	free(buf);
 	free(old);
 	free(json);
+	free(liveBuf);
+	free(liveCheck);
+	liveExit();
 	accountExit();
 	nsExit();
 	consoleExit(NULL);

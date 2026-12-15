@@ -560,5 +560,16 @@
   "{stat} AV": "{stat} AV",
   "{stat} hyper trained": "{stat} hypertreenattu",
   "♀ Female": "♀ Naaras",
-  "♂ Male": "♂ Koiras"
+  "♂ Male": "♂ Koiras",
+  "Box edits go straight into the game. Save in the game when you're done.": "Laatikoiden muutokset menevät suoraan peliin. Tallenna pelissä, kun olet valmis.",
+  "Couldn't find the boxes in {game}. Make sure it's past the title screen.": "Laatikoita ei löytynyt pelistä {game}. Varmista, että olet ohittanut aloitusruudun.",
+  "Edit Boxes Live in the Game": "Muokkaa laatikoita livenä pelissä",
+  "Going live swaps your boxes for what's in the game right now. Box edits you haven't saved will be lost.": "Liveen siirtyminen korvaa laatikkosi sillä, mitä pelissä on juuri nyt. Tallentamattomat laatikkomuutokset menetetään.",
+  "Live editing stopped: {error}": "Livemuokkaus pysähtyi: {error}",
+  "Live in {game}.": "Livenä pelissä {game}.",
+  "Looking for the boxes in the game...": "Etsitään laatikoita pelistä...",
+  "Stop": "Lopeta",
+  "Stop Editing Live": "Lopeta livemuokkaus",
+  "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "Pelin laatikot eivät vastaa tätä tallennusta. Tallenna pelissä, avaa se tallennus Eff1gyssä ja siirry sitten uudelleen liveen.",
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "Pelin muistissa on useampi laatikkosarja, eivätkä ne täsmää, joten mihinkään ei koskettu."
 }

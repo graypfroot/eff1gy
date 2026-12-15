@@ -560,5 +560,16 @@
   "{stat} AV": "{stat} AV（覚醒値）",
   "{stat} hyper trained": "{stat}：すごいとっくん済み",
   "♀ Female": "♀ メス",
-  "♂ Male": "♂ オス"
+  "♂ Male": "♂ オス",
+  "Box edits go straight into the game. Save in the game when you're done.": "ボックスの変更はそのままゲームに反映されます。終わったらゲーム内でセーブしてください。",
+  "Couldn't find the boxes in {game}. Make sure it's past the title screen.": "{game}のボックスが見つかりませんでした。タイトル画面より先に進んでいるか確認してください。",
+  "Edit Boxes Live in the Game": "ゲーム内のボックスをライブ編集",
+  "Going live swaps your boxes for what's in the game right now. Box edits you haven't saved will be lost.": "ライブにすると、ボックスは今ゲーム内にある内容に置き換わります。保存していないボックスの変更は失われます。",
+  "Live editing stopped: {error}": "ライブ編集が止まりました: {error}",
+  "Live in {game}.": "{game}でライブ中。",
+  "Looking for the boxes in the game...": "ゲーム内のボックスを探しています...",
+  "Stop": "停止",
+  "Stop Editing Live": "ライブ編集をやめる",
+  "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "ゲーム内のボックスがこのセーブと一致しません。ゲーム内でセーブし、そのセーブをEff1gyで開いてから、もう一度ライブにしてください。",
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "メモリ内にボックスが複数あり、内容が一致しないため、何も変更しませんでした。"
 }

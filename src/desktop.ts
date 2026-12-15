@@ -60,6 +60,10 @@ export interface Desktop {
   linkGet?(host: string, port: number, id: string, media: number, code?: string): Promise<Uint8Array>;
   linkPut?(host: string, port: number, id: string, media: number, data: Uint8Array, code?: string): Promise<boolean>;
   linkKeep?(name: string, data: Uint8Array): Promise<boolean>;
+  linkGame?(host: string, port: number, code?: string): Promise<{ app: string; name: string }>;
+  linkScan?(host: string, port: number, stride: number, end: number, min: number, code?: string): Promise<{ addr: string; count: number }[]>;
+  linkRead?(host: string, port: number, at: string, size: number, code?: string): Promise<Uint8Array>;
+  linkWrite?(host: string, port: number, at: string, data: Uint8Array, code?: string): Promise<boolean>;
   setDirty(value: boolean): void;
   setTheme(theme: string): void;
   setAutoUpdate?(on: boolean): void;

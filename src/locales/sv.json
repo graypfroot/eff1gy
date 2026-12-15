@@ -560,5 +560,16 @@
   "{stat} AV": "{stat} AV",
   "{stat} hyper trained": "{stat} hypertränad",
   "♀ Female": "♀ Hona",
-  "♂ Male": "♂ Hane"
+  "♂ Male": "♂ Hane",
+  "Box edits go straight into the game. Save in the game when you're done.": "Ändringar i boxarna går direkt in i spelet. Spara i spelet när du är klar.",
+  "Couldn't find the boxes in {game}. Make sure it's past the title screen.": "Hittade inte boxarna i {game}. Se till att du är förbi titelskärmen.",
+  "Edit Boxes Live in the Game": "Redigera boxar live i spelet",
+  "Going live swaps your boxes for what's in the game right now. Box edits you haven't saved will be lost.": "När du går live byts dina boxar ut mot det som finns i spelet just nu. Ändringar i boxarna som du inte har sparat går förlorade.",
+  "Live editing stopped: {error}": "Liveredigeringen stoppades: {error}",
+  "Live in {game}.": "Live i {game}.",
+  "Looking for the boxes in the game...": "Letar efter boxarna i spelet...",
+  "Stop": "Stoppa",
+  "Stop Editing Live": "Sluta redigera live",
+  "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "Boxarna i spelet stämmer inte med den här sparfilen. Spara i spelet, öppna den sparfilen i Eff1gy och gå live igen.",
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "Spelet har mer än en uppsättning boxar i minnet och de stämmer inte överens, så inget rördes."
 }

@@ -560,5 +560,16 @@
   "{stat} AV": "{stat} AV",
   "{stat} hyper trained": "{stat} hypertrænet",
   "♀ Female": "♀ Hun",
-  "♂ Male": "♂ Han"
+  "♂ Male": "♂ Han",
+  "Box edits go straight into the game. Save in the game when you're done.": "Ændringer i boksene går direkte ind i spillet. Gem i spillet, når du er færdig.",
+  "Couldn't find the boxes in {game}. Make sure it's past the title screen.": "Kunne ikke finde boksene i {game}. Sørg for, at du er forbi titelskærmen.",
+  "Edit Boxes Live in the Game": "Rediger bokse live i spillet",
+  "Going live swaps your boxes for what's in the game right now. Box edits you haven't saved will be lost.": "Når du går live, bliver dine bokse skiftet ud med det, der er i spillet lige nu. Ændringer i boksene, du ikke har gemt, går tabt.",
+  "Live editing stopped: {error}": "Live-redigering stoppet: {error}",
+  "Live in {game}.": "Live i {game}.",
+  "Looking for the boxes in the game...": "Leder efter boksene i spillet...",
+  "Stop": "Stop",
+  "Stop Editing Live": "Stop live-redigering",
+  "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "Boksene i spillet passer ikke med denne fil. Gem i spillet, åbn den fil i Eff1gy, og gå live igen.",
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "Spillet har mere end ét sæt bokse i hukommelsen, og de er ikke ens, så intet blev rørt."
 }

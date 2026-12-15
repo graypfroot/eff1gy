@@ -346,6 +346,10 @@ ipcMain.handle("link:get", async (_e, host, port, id, media, code) =>
   new Uint8Array(await link.get(String(host), Number(port), String(id), Number(media), String(code ?? ""))));
 ipcMain.handle("link:put", (_e, host, port, id, media, data, code) =>
   link.put(String(host), Number(port), String(id), Number(media), Buffer.from(data), String(code ?? "")));
+ipcMain.handle("link:game", (_e, host, port, code) => link.game(String(host), Number(port), String(code ?? "")));
+ipcMain.handle("link:scan", (_e, host, port, stride, end, min, code) => link.scan(String(host), Number(port), stride, end, min, String(code ?? "")));
+ipcMain.handle("link:read", async (_e, host, port, at, size, code) => new Uint8Array(await link.read(String(host), Number(port), at, size, String(code ?? ""))));
+ipcMain.handle("link:write", (_e, host, port, at, data, code) => link.write(String(host), Number(port), at, Buffer.from(data), String(code ?? "")));
 ipcMain.handle("link:keep", async (_e, name, data) => {
   const safe = String(name).replace(/[^A-Za-z0-9 _-]/g, "").trim().slice(0, 40) || "console";
   return keepCopy(`${safe}.link.`, Buffer.from(data), KEEP_BACKUPS);

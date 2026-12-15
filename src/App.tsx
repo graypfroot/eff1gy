@@ -4,6 +4,8 @@ import { desktop, download, pickInBrowser, type OpenedFile, type UpdateStatus } 
 import { cloneMon, FORMATS, openSave, PARTY, type GameEvents, type Loc, type Mon, type SaveFile } from "./lib";
 import { check, loadLearnsets, type Learnsets } from "./lib/check";
 import { History } from "./lib/history";
+import { addHex, changedRanges, lineUp } from "./lib/liveram";
+import { canLive, PER_BOX } from "./lib/scblock/save";
 import { legalize } from "./lib/legalize";
 import { adopt } from "./lib/transfer";
 import { BlocksPanel } from "./components/Blocks";
@@ -236,6 +238,65 @@ export function App() {
     setRev((r) => r + 1);
     setUnsaved(true);
   }, []);
+
+  const [ram, setRam] = useState<{ link: LinkTarget; targets: string[]; last: Uint8Array; game: string } | null>(null);
+  const [ramBusy, setRamBusy] = useState(false);
+  const ramRef = useRef(ram);
+  ramRef.current = ram;
+  const ramQueue = useRef(Promise.resolve());
+
+  const stopLive = useCallback(() => setRam(null), []);
+
+  const goLive = useCallback(async () => {
+    const l = doc?.link;
+    const s = doc?.save;
+    if (!desktop?.linkScan || !desktop.linkGame || !desktop.linkRead || !l || !s || !canLive(s)) return;
+    if (unsaved && !window.confirm(t("Going live swaps your boxes for what's in the game right now. Box edits you haven't saved will be lost."))) return;
+    setRamBusy(true);
+    try {
+      const game = await desktop.linkGame(l.host, l.port, l.code);
+      const { stride, end, slots } = s.liveLayout();
+      const runs = (await desktop.linkScan(l.host, l.port, stride, end, PER_BOX, l.code)).filter((r) => r.count >= slots);
+      if (!runs.length) throw new Error(t("Couldn't find the boxes in {game}. Make sure it's past the title screen.", { game: game.name }));
+      const found = [];
+      for (const r of runs) found.push({ addr: r.addr, bytes: await desktop.linkRead(l.host, l.port, r.addr, r.count * stride, l.code) });
+      const hit = lineUp(s.liveBoxes(), found, stride, slots);
+      if ("error" in hit) throw new Error(t(hit.error));
+      s.liveLoad(hit.ram);
+      history.current = new History(s);
+      edits.current++;
+      setRev((r) => r + 1);
+      setRam({ link: l, targets: hit.targets, last: hit.ram.slice(), game: game.name });
+    } catch (e) {
+      toast(said(e), true);
+    } finally {
+      setRamBusy(false);
+    }
+  }, [doc, unsaved, toast]);
+
+  useEffect(() => {
+    setRam(null);
+  }, [save]);
+
+  useEffect(() => {
+    const s = save;
+    if (!ram || !s || !canLive(s) || !desktop?.linkWrite) return;
+    const timer = setTimeout(() => {
+      ramQueue.current = ramQueue.current.then(async () => {
+        const cur = ramRef.current;
+        if (!cur || cur !== ram) return;
+        const next = s.liveBoxes();
+        for (const r of changedRanges(cur.last, next, s.liveLayout().stride)) {
+          for (const at of cur.targets) await desktop!.linkWrite!(cur.link.host, cur.link.port, addHex(at, r.offset), r.bytes, cur.link.code);
+          cur.last.set(r.bytes, r.offset);
+        }
+      }).catch((e) => {
+        setRam(null);
+        toast(t("Live editing stopped: {error}", { error: said(e) }), true);
+      });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [rev, ram, save, toast]);
 
   const issues = useMemo(() => {
     if (!save || !mon || !settings.legality) return [];
@@ -795,6 +856,9 @@ export function App() {
           { label: t("Check Legality…"), shortcut: "Ctrl+L", disabled: !has, run: () => setDialog("check") },
           { label: t("Make Selected Pokémon Legal"), disabled: !mon || !sel || mon.bad, run: () => mon && sel && makeLegal([[mon, sel]]) },
           { label: t("Make All Pokémon Legal"), disabled: !has, run: () => save && makeLegal([...save.all()]) },
+          ...(desktop?.linkScan && doc?.link && save && canLive(save)
+            ? [ram ? { label: t("Stop Editing Live"), run: stopLive } : { label: t("Edit Boxes Live in the Game"), disabled: ramBusy, run: () => void goLive() }]
+            : []),
           null,
           { label: t("Fill Living Dex…"), disabled: !has, run: () => setDialog("dex") },
           { label: t("Mystery Gift Database…"), disabled: !has || eventPlace(save!) === null, run: () => setDialog("gifts") },
@@ -829,7 +893,7 @@ export function App() {
         ],
       },
     ];
-  }, [save, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, holdEff1gy, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue, copyText, lang, pluginRev]);
+  }, [save, doc, ram, ramBusy, goLive, stopLive, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, holdEff1gy, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue, copyText, lang, pluginRev]);
 
   useShortcuts(menus);
 
@@ -888,6 +952,15 @@ export function App() {
           <Icon name="alert" size={18} />
           <span><b>{t("This isn't the official Eff1gy.")}</b> {t("Someone changed or rebuilt this copy, so it might not be safe. The real one is free at github.com/graypfroot/eff1gy.")}</span>
           <button className="btn sm" onClick={() => window.open(OFFICIAL_URL, "_blank")}>{t("Get the official version")}</button>
+        </div>
+      )}
+
+      {save && (ram || ramBusy) && (
+        <div className="livebar" role="status">
+          <Icon name={ram ? "check" : "box"} size={16} />
+          {ram ? <span><b>{t("Live in {game}.", { game: ram.game })}</b> {t("Box edits go straight into the game. Save in the game when you're done.")}</span>
+            : <span>{t("Looking for the boxes in the game...")}</span>}
+          {ram && <button className="btn sm ghost" onClick={stopLive}>{t("Stop")}</button>}
         </div>
       )}
 

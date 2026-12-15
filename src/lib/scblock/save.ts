@@ -32,6 +32,14 @@ export interface SCConfig {
 }
 
 export const PER_BOX = 30;
+
+export interface LiveLayout {
+  stride: number;
+  end: number;
+  slots: number;
+}
+
+export const canLive = (s: SaveFile): s is SCSave => s instanceof SCSave;
 const BOX_NAME_BYTES = 0x22;
 const NAME_BYTES = 0x1a;
 
@@ -216,26 +224,57 @@ export abstract class SCSave extends SaveFile {
     }
     if (cfg.countByte && this.party.length !== loaded.party.length) pb[6 * cfg.partySlot] = this.party.length;
 
-    const bd = this.blk(cfg.keys.box).data;
     const names = this.opt(cfg.keys.boxNames)?.data;
     this.boxes.forEach((box, b) => {
       if (box.name !== loaded.boxNames[b] && names && (b + 1) * BOX_NAME_BYTES <= names.length) {
         names.fill(0, b * BOX_NAME_BYTES, (b + 1) * BOX_NAME_BYTES);
         writeText(names, b * BOX_NAME_BYTES, BOX_NAME_BYTES / 2, box.name, this.boxNameLen);
       }
-      box.slots.forEach((m, i) => {
-        if (m === loaded.boxes[b][i] && !m?.dirty) return;
-        const slot = bd.subarray((b * PER_BOX + i) * cfg.boxSlot, (b * PER_BOX + i + 1) * cfg.boxSlot);
-        slot.set(m ? packPk(m, L, D, { stats: cfg.boxStats }) : emptySlot(L, cfg.boxStats));
-        this.sealBoxSlot(slot);
-      });
     });
+    this.packBoxes();
 
     const cur = this.opt(cfg.keys.currentBox);
     if (cur && cur.data.length && this.currentBox !== loaded.currentBox) cur.data[0] = this.currentBox;
 
     this.writeGame();
     return encryptSave(this.blocks);
+  }
+
+  private packBoxes() {
+    const { cfg, L, loaded } = this;
+    const bd = this.blk(cfg.keys.box).data;
+    this.boxes.forEach((box, b) => {
+      box.slots.forEach((m, i) => {
+        if (m === loaded.boxes[b][i] && !m?.dirty) return;
+        const slot = bd.subarray((b * PER_BOX + i) * cfg.boxSlot, (b * PER_BOX + i + 1) * cfg.boxSlot);
+        slot.set(m ? packPk(m, L, this.data, { stats: cfg.boxStats }) : emptySlot(L, cfg.boxStats));
+        this.sealBoxSlot(slot);
+      });
+    });
+    return bd.subarray(0, this.boxes.length * PER_BOX * cfg.boxSlot);
+  }
+
+  liveLayout(): LiveLayout {
+    return { stride: this.cfg.boxSlot, end: this.L.stored, slots: this.boxes.length * PER_BOX };
+  }
+
+  liveBoxes(): Uint8Array {
+    return this.packBoxes().slice();
+  }
+
+  // what the game has in memory right now wins over the file
+  liveLoad(bytes: Uint8Array) {
+    const { cfg, L } = this;
+    const bd = this.blk(cfg.keys.box).data;
+    bd.set(bytes.subarray(0, Math.min(bytes.length, this.boxes.length * PER_BOX * cfg.boxSlot)));
+    const slotBytes = cfg.boxStats ? L.party : L.stored;
+    this.boxes.forEach((box, b) => {
+      box.slots = box.slots.map((_, i) => {
+        const o = (b * PER_BOX + i) * cfg.boxSlot;
+        return decodePk(bd.subarray(o, o + slotBytes), L, this.data, cfg.boxStats, false);
+      });
+    });
+    this.loaded.boxes = this.boxes.map((b) => [...b.slots]);
   }
 
   override rawBlocks(): RawBlock[] {

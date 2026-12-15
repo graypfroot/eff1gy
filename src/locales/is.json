@@ -560,5 +560,16 @@
   "{stat} AV": "{stat} AV",
   "{stat} hyper trained": "{stat} ofurþjálfað",
   "♀ Female": "♀ Kvenkyns",
-  "♂ Male": "♂ Karlkyns"
+  "♂ Male": "♂ Karlkyns",
+  "Box edits go straight into the game. Save in the game when you're done.": "Breytingar á kössum fara beint inn í leikinn. Vistaðu í leiknum þegar þú ert búin(n).",
+  "Couldn't find the boxes in {game}. Make sure it's past the title screen.": "Fann ekki kassana í {game}. Gakktu úr skugga um að þú sért komin(n) fram hjá upphafsskjánum.",
+  "Edit Boxes Live in the Game": "Breyta kössum í beinni í leiknum",
+  "Going live swaps your boxes for what's in the game right now. Box edits you haven't saved will be lost.": "Þegar þú ferð í beina breytingu koma kassarnir úr leiknum eins og þeir eru núna í stað þinna. Óvistaðar breytingar á kössum glatast.",
+  "Live editing stopped: {error}": "Bein breyting stöðvaðist: {error}",
+  "Live in {game}.": "Í beinni í {game}.",
+  "Looking for the boxes in the game...": "Leita að kössunum í leiknum...",
+  "Stop": "Stöðva",
+  "Stop Editing Live": "Hætta beinni breytingu",
+  "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "Kassarnir í leiknum passa ekki við þessa vistun. Vistaðu í leiknum, opnaðu þá vistun í Eff1gy og farðu svo aftur í beina breytingu.",
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "Leikurinn er með fleiri en eitt sett af kössum í minni og þau stemma ekki, svo engu var breytt."
 }

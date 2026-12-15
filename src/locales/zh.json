@@ -560,5 +560,16 @@
   "{stat} AV": "{stat} AV",
   "{stat} hyper trained": "{stat} 极限特训",
   "♀ Female": "♀ 雌性",
-  "♂ Male": "♂ 雄性"
+  "♂ Male": "♂ 雄性",
+  "Box edits go straight into the game. Save in the game when you're done.": "对盒子的修改会直接写进游戏。改完后请在游戏里存档。",
+  "Couldn't find the boxes in {game}. Make sure it's past the title screen.": "在 {game} 中找不到盒子。请确认已经过了标题画面。",
+  "Edit Boxes Live in the Game": "在游戏中实时编辑盒子",
+  "Going live swaps your boxes for what's in the game right now. Box edits you haven't saved will be lost.": "开始实时编辑后，你的盒子会换成游戏里现在的内容。未保存的盒子修改将会丢失。",
+  "Live editing stopped: {error}": "实时编辑已停止：{error}",
+  "Live in {game}.": "正在 {game} 中实时编辑。",
+  "Looking for the boxes in the game...": "正在游戏中查找盒子...",
+  "Stop": "停止",
+  "Stop Editing Live": "停止实时编辑",
+  "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "游戏里的盒子和这个存档对不上。请在游戏里存档，在 Eff1gy 中打开那个存档，然后再开始实时编辑。",
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "游戏内存里有不止一组盒子，而且内容不一致，所以没有做任何改动。"
 }

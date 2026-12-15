@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const RUNTIME_KEYS = [
+  "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.",
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.",
   "Items", "Key Items", "TMs & HMs", "Medicine", "Berries", "TMs", "Candy", "Power-Ups", "Catching", "Battle", "Mail", "Balls", "Battle Items", "PC",
   "Z-Crystals", "Poké Balls", "Other Items", "Treasures", "Picnic", "Materials", "TMs & TRs", "Ingredients", "Roto Powers", "Mega Stones", "Satchel",
   "Item Storage", "Recipes",

@@ -560,5 +560,16 @@
   "{stat} AV": "AV {stat}",
   "{stat} hyper trained": "{stat} con entrenamiento extremo",
   "♀ Female": "♀ Hembra",
-  "♂ Male": "♂ Macho"
+  "♂ Male": "♂ Macho",
+  "Box edits go straight into the game. Save in the game when you're done.": "Los cambios en las cajas van directos al juego. Guarda en el juego cuando termines.",
+  "Couldn't find the boxes in {game}. Make sure it's past the title screen.": "No se encontraron las cajas en {game}. Asegúrate de haber pasado la pantalla de título.",
+  "Edit Boxes Live in the Game": "Editar cajas en vivo en el juego",
+  "Going live swaps your boxes for what's in the game right now. Box edits you haven't saved will be lost.": "Al pasar a vivo, tus cajas se cambian por lo que hay ahora en el juego. Se perderán los cambios en las cajas que no hayas guardado.",
+  "Live editing stopped: {error}": "Se detuvo la edición en vivo: {error}",
+  "Live in {game}.": "En vivo en {game}.",
+  "Looking for the boxes in the game...": "Buscando las cajas en el juego...",
+  "Stop": "Detener",
+  "Stop Editing Live": "Detener edición en vivo",
+  "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "Las cajas del juego no coinciden con esta partida. Guarda en el juego, abre esa partida en Eff1gy y vuelve a pasar a vivo.",
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "El juego tiene más de un juego de cajas en memoria y no coinciden, así que no se tocó nada."
 }

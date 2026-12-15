@@ -98,4 +98,24 @@ async function put(host, port, id, media, data, code = "") {
   return true;
 }
 
-module.exports = { find, list, get, put, TCP_PORT, UDP_PORT };
+async function game(host, port, code = "") {
+  return JSON.parse((await request(host, port, `${clean(code)} GAME`)).toString());
+}
+
+async function scan(host, port, stride, end, min, code = "") {
+  const hex = (n) => (Number(n) >>> 0).toString(16);
+  return JSON.parse((await request(host, port, `${clean(code)} SCAN ${hex(stride)} ${hex(end)} ${Number(min) >>> 0}`, null, 300000)).toString());
+}
+
+const addr = (a) => String(a).replace(/[^0-9a-fA-F]/g, "").slice(0, 16) || "0";
+
+function read(host, port, at, size, code = "") {
+  return request(host, port, `${clean(code)} READ ${addr(at)} ${Number(size) >>> 0}`);
+}
+
+async function write(host, port, at, data, code = "") {
+  await request(host, port, `${clean(code)} WRITE ${addr(at)} ${data.length}`, data);
+  return true;
+}
+
+module.exports = { find, list, get, put, game, scan, read, write, TCP_PORT, UDP_PORT };
