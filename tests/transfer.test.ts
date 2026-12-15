@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { openSave, PARTY, type Mon, type SaveFile } from "../src/lib";
 import { adopt, restore, snapshot } from "../src/lib/transfer";
+import { check } from "../src/lib/check";
+import { placeEncounter } from "../src/lib/encounters";
 import { BUILDERS } from "./all-fixtures";
 
 const open = (kind: string) => openSave(BUILDERS[kind](), `${kind}.sav`);
@@ -101,6 +103,22 @@ describe("moving Pokémon between games", () => {
     plain.nickname = oras.defaultName(25);
     plain.isNicknamed = false;
     expect(adopt(oras, await open("usum"), plain).mon?.isNicknamed).toBe(false);
+  });
+
+  it("keeps where it was met between switch games and gives it a tera type of its own in scarlet and violet", async () => {
+    const swsh = await open("swsh");
+    const m = swsh.blank();
+    swsh.setSpecies(m, 93);
+    swsh.setLevel(m, 30);
+    swsh.setMove(m, 0, 33);
+    placeEncounter(swsh, m);
+    m.dirty = true;
+    swsh.fixup(m);
+    const before = new Set(check(swsh, m, null).filter((i) => i.severe).map((i) => i.text));
+    const sv = await open("sv");
+    const got = adopt(swsh, sv, m).mon!;
+    expect([got.metLocation, got.metLevel, got.originGame]).toEqual([m.metLocation, m.metLevel, m.originGame]);
+    expect(check(sv, got, null).filter((i) => i.severe && !before.has(i.text)).map((i) => i.text)).toEqual([]);
   });
 
   it("won't turn an egg into a hatched Pokémon called EGG", async () => {

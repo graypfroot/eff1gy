@@ -1,5 +1,6 @@
 import { t } from "./i18n";
 import { cloneMon, type Gender, type Mon, type Option, type SaveFile } from "./model";
+import { fixTera } from "./tera";
 
 const plain = (label: string) => label.replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase();
 
@@ -27,6 +28,8 @@ export interface Portable {
   otGender: number;
   friendship: number;
   metLevel: number;
+  // where and when it was met, egg is null when it never was one
+  met?: { gen: number; location: number; egg: number | null; date: number[] };
   fateful: boolean;
   pokerus: number | null;
   language: number;
@@ -65,6 +68,7 @@ export function snapshot(from: SaveFile, src: Mon): Portable | null {
     otGender: src.otGender,
     friendship: src.friendship,
     metLevel: src.metLevel,
+    met: { gen: from.gen, location: src.metLocation, egg: src.eggLocation === from.blank().eggLocation ? null : src.eggLocation, date: [...src.metDate] },
     fateful: src.fateful,
     pokerus: from.has("pokerus") ? src.pokerus : null,
     language: src.language,
@@ -136,6 +140,12 @@ export function restore(to: SaveFile, p: Portable): { mon: Mon | null; reason?: 
   if (to.has("pokerus") && p.pokerus !== null) m.pokerus = p.pokerus;
   if (to.lists.languages.some(([v]) => v === p.language)) m.language = p.language;
   if (to.lists.games.some(([v]) => v === p.originGame)) m.originGame = p.originGame;
+  // bank and home keep where a pokemon was met between 3ds and switch games, the older transfers rewrite it
+  if (p.met && p.met.gen >= 6 && to.gen >= 6 && m.originGame === p.originGame) {
+    m.metLocation = p.met.location;
+    if (p.met.egg !== null) m.eggLocation = p.met.egg;
+    if (to.has("metDate")) m.metDate = [...p.met.date];
+  }
 
   if (p.item && !to.has("item")) dropped.push(p.itemLabel ?? t("Held item"));
   else if (p.item) {
@@ -156,6 +166,8 @@ export function restore(to: SaveFile, p: Portable): { mon: Mon | null; reason?: 
   const ability = byLabel(to.abilityOptions(m), p.abilityLabel);
   if (ability) to.setAbility(m, ability[0]);
 
+  // a pokemon brought into scarlet or violet gets one of its own types as its tera type
+  fixTera(to, m);
   m.dirty = true;
   to.fixup(m);
   return { mon: m, dropped };
