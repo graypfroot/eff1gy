@@ -571,5 +571,20 @@
   "Stop": "Detener",
   "Stop Editing Live": "Detener edición en vivo",
   "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "Las cajas del juego no coinciden con esta partida. Guarda en el juego, abre esa partida en Eff1gy y vuelve a pasar a vivo.",
-  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "El juego tiene más de un juego de cajas en memoria y no coinciden, así que no se tocó nada."
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "El juego tiene más de un juego de cajas en memoria y no coinciden, así que no se tocó nada.",
+  "Save the mGBA Script…": "Guardar el script de mGBA…",
+  "mGBA said: {reply}": "mGBA respondió: {reply}",
+  "mGBA stopped answering, is the game paused?": "mGBA dejó de responder. ¿Está el juego en pausa?",
+  "The Eff1gy script isn't running in mGBA. Load eff1gy.lua from Tools > Scripting.": "El script de Eff1gy no se está ejecutando en mGBA. Carga eff1gy.lua desde Tools > Scripting.",
+  "no game loaded in mGBA": "no hay ningún juego cargado en mGBA",
+  "that address isn't in the game's ram": "esa dirección no está en la RAM del juego",
+  "the write didn't stick": "la escritura no se aplicó",
+  "no game running, start it, press HOME and open Eff1gy Link from the album": "no hay ningún juego abierto. Ábrelo, pulsa HOME y abre Eff1gy Link desde el álbum",
+  "not enough memory to look inside the game": "no hay memoria suficiente para mirar dentro del juego",
+  "couldn't look inside the game, is Atmosphere running?": "no se pudo mirar dentro del juego. ¿Está Atmosphere en marcha?",
+  "can't read that part of the game": "no se puede leer esa parte del juego",
+  "that write is too big": "esa escritura es demasiado grande",
+  "that slot didn't pass its checksum, nothing was written": "esa casilla no pasó su suma de verificación, no se escribió nada",
+  "couldn't write to the game": "no se pudo escribir en el juego",
+  "Put at least one Pokémon in a box and save in the game first.": "Pon al menos un Pokémon en una caja y guarda en el juego primero."
 }

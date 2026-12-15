@@ -61,6 +61,9 @@ export interface Desktop {
   linkPut?(host: string, port: number, id: string, media: number, data: Uint8Array, code?: string): Promise<boolean>;
   linkKeep?(name: string, data: Uint8Array): Promise<boolean>;
   linkGame?(host: string, port: number, code?: string): Promise<{ app: string; name: string }>;
+  mgbaHello?(): Promise<{ code: string; title: string }>;
+  mgbaRead?(at: string, size: number): Promise<Uint8Array>;
+  mgbaSwap?(at: string, before: Uint8Array, after: Uint8Array): Promise<boolean>;
   linkScan?(host: string, port: number, stride: number, end: number, min: number, code?: string): Promise<{ addr: string; count: number }[]>;
   linkRead?(host: string, port: number, at: string, size: number, code?: string): Promise<Uint8Array>;
   linkWrite?(host: string, port: number, at: string, data: Uint8Array, code?: string): Promise<boolean>;

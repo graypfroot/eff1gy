@@ -571,5 +571,20 @@
   "Stop": "Stöðva",
   "Stop Editing Live": "Hætta beinni breytingu",
   "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "Kassarnir í leiknum passa ekki við þessa vistun. Vistaðu í leiknum, opnaðu þá vistun í Eff1gy og farðu svo aftur í beina breytingu.",
-  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "Leikurinn er með fleiri en eitt sett af kössum í minni og þau stemma ekki, svo engu var breytt."
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "Leikurinn er með fleiri en eitt sett af kössum í minni og þau stemma ekki, svo engu var breytt.",
+  "Save the mGBA Script…": "Vista mGBA-skriftuna…",
+  "mGBA said: {reply}": "mGBA svaraði: {reply}",
+  "mGBA stopped answering, is the game paused?": "mGBA hætti að svara. Er leikurinn í bið?",
+  "The Eff1gy script isn't running in mGBA. Load eff1gy.lua from Tools > Scripting.": "Eff1gy-skriftan er ekki í gangi í mGBA. Hladdu inn eff1gy.lua úr Tools > Scripting.",
+  "no game loaded in mGBA": "enginn leikur hlaðinn í mGBA",
+  "that address isn't in the game's ram": "það vistfang er ekki í vinnsluminni leiksins",
+  "the write didn't stick": "skrifin héldust ekki",
+  "no game running, start it, press HOME and open Eff1gy Link from the album": "enginn leikur í gangi. Ræstu hann, ýttu á HOME og opnaðu Eff1gy Link úr albúminu",
+  "not enough memory to look inside the game": "ekki nóg minni til að skoða inn í leikinn",
+  "couldn't look inside the game, is Atmosphere running?": "gat ekki skoðað inn í leikinn. Er Atmosphere í gangi?",
+  "can't read that part of the game": "get ekki lesið þann hluta leiksins",
+  "that write is too big": "þau skrif eru of stór",
+  "that slot didn't pass its checksum, nothing was written": "það hólf stóðst ekki gátsummuna sína, ekkert var skrifað",
+  "couldn't write to the game": "gat ekki skrifað í leikinn",
+  "Put at least one Pokémon in a box and save in the game first.": "Settu að minnsta kosti einn Pokémon í kassa og vistaðu í leiknum fyrst."
 }

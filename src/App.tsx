@@ -4,8 +4,9 @@ import { desktop, download, pickInBrowser, type OpenedFile, type UpdateStatus } 
 import { cloneMon, FORMATS, openSave, PARTY, type GameEvents, type Loc, type Mon, type SaveFile } from "./lib";
 import { check, loadLearnsets, type Learnsets } from "./lib/check";
 import { History } from "./lib/history";
-import { addHex, changedRanges, lineUp } from "./lib/liveram";
-import { canLive, PER_BOX } from "./lib/scblock/save";
+import { addHex, canLive, changedRanges, lineUp, locate, type LineUp } from "./lib/liveram";
+import { PER_BOX } from "./lib/scblock/save";
+import mgbaScript from "../link/mgba/eff1gy.lua?raw";
 import { legalize } from "./lib/legalize";
 import { adopt } from "./lib/transfer";
 import { BlocksPanel } from "./components/Blocks";
@@ -239,7 +240,7 @@ export function App() {
     setUnsaved(true);
   }, []);
 
-  const [ram, setRam] = useState<{ link: LinkTarget; targets: string[]; last: Uint8Array; game: string } | null>(null);
+  const [ram, setRam] = useState<{ link?: LinkTarget; targets: string[]; last: Uint8Array; game: string } | null>(null);
   const [ramBusy, setRamBusy] = useState(false);
   const ramRef = useRef(ram);
   ramRef.current = ram;
@@ -247,32 +248,48 @@ export function App() {
 
   const stopLive = useCallback(() => setRam(null), []);
 
+  const findInMgba = useCallback(async (mine: Uint8Array, stride: number, slots: number): Promise<LineUp> => {
+    const ewram = await desktop!.mgbaRead!("2000000", 0x40000);
+    const iwram = await desktop!.mgbaRead!("3000000", 0x8000);
+    return locate(ewram, 0x2000000, mine, stride, slots, iwram);
+  }, []);
+
   const goLive = useCallback(async () => {
     const l = doc?.link;
     const s = doc?.save;
-    if (!desktop?.linkScan || !desktop.linkGame || !desktop.linkRead || !l || !s || !canLive(s)) return;
+    if (!desktop || !s || !canLive(s)) return;
     if (unsaved && !window.confirm(t("Going live swaps your boxes for what's in the game right now. Box edits you haven't saved will be lost."))) return;
     setRamBusy(true);
     try {
-      const game = await desktop.linkGame(l.host, l.port, l.code);
       const { stride, end, slots } = s.liveLayout();
-      const runs = (await desktop.linkScan(l.host, l.port, stride, end, PER_BOX, l.code)).filter((r) => r.count >= slots);
-      if (!runs.length) throw new Error(t("Couldn't find the boxes in {game}. Make sure it's past the title screen.", { game: game.name }));
-      const found = [];
-      for (const r of runs) found.push({ addr: r.addr, bytes: await desktop.linkRead(l.host, l.port, r.addr, r.count * stride, l.code) });
-      const hit = lineUp(s.liveBoxes(), found, stride, slots);
+      let hit: LineUp;
+      let game: string;
+      if (l) {
+        if (!desktop.linkScan || !desktop.linkGame || !desktop.linkRead) return;
+        game = (await desktop.linkGame(l.host, l.port, l.code)).name;
+        const runs = (await desktop.linkScan(l.host, l.port, stride, end, PER_BOX, l.code)).filter((r) => r.count >= slots);
+        if (!runs.length) throw new Error(t("Couldn't find the boxes in {game}. Make sure it's past the title screen.", { game }));
+        const found = [];
+        for (const r of runs) found.push({ addr: r.addr, bytes: await desktop.linkRead(l.host, l.port, r.addr, r.count * stride, l.code) });
+        hit = lineUp(s.liveBoxes(), found, stride, slots);
+      } else {
+        if (!desktop.mgbaHello || !desktop.mgbaRead) return;
+        await desktop.mgbaHello();
+        game = "mGBA";
+        hit = await findInMgba(s.liveBoxes(), stride, slots);
+      }
       if ("error" in hit) throw new Error(t(hit.error));
       s.liveLoad(hit.ram);
       history.current = new History(s);
       edits.current++;
       setRev((r) => r + 1);
-      setRam({ link: l, targets: hit.targets, last: hit.ram.slice(), game: game.name });
+      setRam({ link: l, targets: hit.targets, last: hit.ram.slice(), game });
     } catch (e) {
       toast(said(e), true);
     } finally {
       setRamBusy(false);
     }
-  }, [doc, unsaved, toast]);
+  }, [doc, unsaved, toast, findInMgba]);
 
   useEffect(() => {
     setRam(null);
@@ -280,14 +297,28 @@ export function App() {
 
   useEffect(() => {
     const s = save;
-    if (!ram || !s || !canLive(s) || !desktop?.linkWrite) return;
+    if (!ram || !s || !canLive(s) || !desktop) return;
     const timer = setTimeout(() => {
       ramQueue.current = ramQueue.current.then(async () => {
         const cur = ramRef.current;
         if (!cur || cur !== ram) return;
+        const { stride, slots } = s.liveLayout();
         const next = s.liveBoxes();
-        for (const r of changedRanges(cur.last, next, s.liveLayout().stride)) {
-          for (const at of cur.targets) await desktop!.linkWrite!(cur.link.host, cur.link.port, addHex(at, r.offset), r.bytes, cur.link.code);
+        for (const r of changedRanges(cur.last, next, stride)) {
+          const before = cur.last.slice(r.offset, r.offset + r.bytes.length);
+          const l = cur.link;
+          if (l) {
+            for (const at of cur.targets) await desktop!.linkWrite!(l.host, l.port, addHex(at, r.offset), r.bytes, l.code);
+          } else {
+            const put = () => Promise.all(cur.targets.map((at) => desktop!.mgbaSwap!(addHex(at, r.offset), before, r.bytes)));
+            // emerald and frlg move their save data around on map changes, so find it again and retry once
+            await put().catch(async () => {
+              const hit = await findInMgba(cur.last, stride, slots);
+              if ("error" in hit) throw new Error(t(hit.error));
+              cur.targets = hit.targets;
+              await put();
+            });
+          }
           cur.last.set(r.bytes, r.offset);
         }
       }).catch((e) => {
@@ -296,7 +327,13 @@ export function App() {
       });
     }, 250);
     return () => clearTimeout(timer);
-  }, [rev, ram, save, toast]);
+  }, [rev, ram, save, toast, findInMgba]);
+
+  const saveScript = useCallback(async () => {
+    const bytes = new TextEncoder().encode(mgbaScript);
+    if (desktop) await desktop.saveAs("eff1gy.lua", bytes, "lua");
+    else download("eff1gy.lua", bytes);
+  }, []);
 
   const issues = useMemo(() => {
     if (!save || !mon || !settings.legality) return [];
@@ -856,9 +893,10 @@ export function App() {
           { label: t("Check Legality…"), shortcut: "Ctrl+L", disabled: !has, run: () => setDialog("check") },
           { label: t("Make Selected Pokémon Legal"), disabled: !mon || !sel || mon.bad, run: () => mon && sel && makeLegal([[mon, sel]]) },
           { label: t("Make All Pokémon Legal"), disabled: !has, run: () => save && makeLegal([...save.all()]) },
-          ...(desktop?.linkScan && doc?.link && save && canLive(save)
+          ...(save && canLive(save) && ((doc?.link && desktop?.linkScan) || (!doc?.link && save.gen === 3 && desktop?.mgbaRead))
             ? [ram ? { label: t("Stop Editing Live"), run: stopLive } : { label: t("Edit Boxes Live in the Game"), disabled: ramBusy, run: () => void goLive() }]
             : []),
+          ...(save?.gen === 3 && desktop?.mgbaRead ? [{ label: t("Save the mGBA Script…"), run: () => void saveScript() }] : []),
           null,
           { label: t("Fill Living Dex…"), disabled: !has, run: () => setDialog("dex") },
           { label: t("Mystery Gift Database…"), disabled: !has || eventPlace(save!) === null, run: () => setDialog("gifts") },
@@ -893,7 +931,7 @@ export function App() {
         ],
       },
     ];
-  }, [save, doc, ram, ramBusy, goLive, stopLive, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, holdEff1gy, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue, copyText, lang, pluginRev]);
+  }, [save, doc, ram, ramBusy, goLive, stopLive, saveScript, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, holdEff1gy, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue, copyText, lang, pluginRev]);
 
   useShortcuts(menus);
 

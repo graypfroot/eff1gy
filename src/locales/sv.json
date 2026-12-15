@@ -571,5 +571,20 @@
   "Stop": "Stoppa",
   "Stop Editing Live": "Sluta redigera live",
   "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "Boxarna i spelet stämmer inte med den här sparfilen. Spara i spelet, öppna den sparfilen i Eff1gy och gå live igen.",
-  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "Spelet har mer än en uppsättning boxar i minnet och de stämmer inte överens, så inget rördes."
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "Spelet har mer än en uppsättning boxar i minnet och de stämmer inte överens, så inget rördes.",
+  "Save the mGBA Script…": "Spara mGBA-skriptet…",
+  "mGBA said: {reply}": "mGBA svarade: {reply}",
+  "mGBA stopped answering, is the game paused?": "mGBA slutade svara. Är spelet pausat?",
+  "The Eff1gy script isn't running in mGBA. Load eff1gy.lua from Tools > Scripting.": "Eff1gy-skriptet körs inte i mGBA. Läs in eff1gy.lua från Tools > Scripting.",
+  "no game loaded in mGBA": "inget spel inläst i mGBA",
+  "that address isn't in the game's ram": "den adressen finns inte i spelets RAM",
+  "the write didn't stick": "skrivningen fastnade inte",
+  "no game running, start it, press HOME and open Eff1gy Link from the album": "inget spel körs. Starta det, tryck på HOME och öppna Eff1gy Link från albumet",
+  "not enough memory to look inside the game": "inte tillräckligt med minne för att titta in i spelet",
+  "couldn't look inside the game, is Atmosphere running?": "kunde inte titta in i spelet. Körs Atmosphere?",
+  "can't read that part of the game": "kan inte läsa den delen av spelet",
+  "that write is too big": "den skrivningen är för stor",
+  "that slot didn't pass its checksum, nothing was written": "den platsen klarade inte sin kontrollsumma, inget skrevs",
+  "couldn't write to the game": "kunde inte skriva till spelet",
+  "Put at least one Pokémon in a box and save in the game first.": "Lägg minst en Pokémon i en box och spara i spelet först."
 }

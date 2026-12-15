@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { openSave, type SaveFile } from "../src/lib";
-import { changedRanges, lineUp } from "../src/lib/liveram";
-import { canLive } from "../src/lib/scblock/save";
+import { changedRanges, lineUp, locate } from "../src/lib/liveram";
+import { canLive } from "../src/lib/liveram";
 import { BUILDERS } from "./all-fixtures";
 
 const open = (kind: string) => openSave(BUILDERS[kind](), `${kind}.sav`);
@@ -141,5 +141,66 @@ describe("live box editing", () => {
     const tie2 = box.slice();
     tie2.set(box.subarray(2 * stride, 3 * stride), 0);
     expect(lineUp(box, scan(memory(tie, tie2), stride, end, 30), stride, slots)).toHaveProperty("error");
+  });
+});
+
+describe("live gba box editing", () => {
+  const ewram = (...copies: [number, Uint8Array][]) => {
+    const mem = Uint8Array.from({ length: 0x40000 }, (_, i) => (i * 197 + 11) & 0xff);
+    for (const [o, b] of copies) mem.set(b, o);
+    return mem;
+  };
+  const pointer = (to: number) => {
+    const iw = new Uint8Array(0x8000);
+    new DataView(iw.buffer).setUint32(0x5d8c, to, true);
+    return iw;
+  };
+
+  it.each(["rs", "e", "frlg"])("finds %s boxes anywhere in ram and writes them back", async (kind) => {
+    const s = await open(kind);
+    if (!canLive(s)) throw new Error("not live");
+    fill(s, 35);
+    const { stride, slots } = s.liveLayout();
+    expect([stride, slots]).toEqual([80, 420]);
+    const game = s.liveBoxes();
+    game.set(game.subarray(0, stride), 200 * stride);
+    const at = 0x29ec4;
+    const hit = locate(ewram([at, game]), 0x2000000, s.liveBoxes(), stride, slots);
+    if ("error" in hit) throw new Error(hit.error);
+    expect(hit.targets).toEqual([(0x2000000 + at).toString(16).toUpperCase()]);
+    s.liveLoad(hit.ram);
+    expect(s.boxes[6].slots[20]?.species).toBe(25);
+    s.setLevel(s.boxes[1].slots[0]!, 60);
+    s.boxes[1].slots[0]!.dirty = true;
+    const sent = changedRanges(hit.ram, s.liveBoxes(), stride);
+    expect(sent.map((r) => r.offset)).toEqual([30 * stride]);
+    const again = await openSave(s.export(), "x.sav");
+    expect(again.boxes[1].slots[0]?.level).toBe(60);
+    expect(again.boxes[6].slots[20]?.species).toBe(25);
+  });
+
+  it("follows the pointer when emerald leaves a stale copy behind, and finds the boxes after they move", async () => {
+    const s = await open("e");
+    if (!canLive(s)) throw new Error("not live");
+    fill(s, 10);
+    const { stride, slots } = s.liveLayout();
+    const box = s.liveBoxes();
+    const mem = ewram([0x1000, box], [0x30000 - box.length, box]);
+    const live = 0x2000000 + 0x30000 - box.length;
+    const hit = locate(mem, 0x2000000, box, stride, slots, pointer(live - 4));
+    expect("targets" in hit && hit.targets).toEqual([live.toString(16).toUpperCase()]);
+    const both = locate(mem, 0x2000000, box, stride, slots);
+    expect("targets" in both && both.targets.length).toBe(2);
+
+    const moved = ewram([0x1000 + 0x44, box]);
+    const after = locate(moved, 0x2000000, box, stride, slots);
+    expect("targets" in after && after.targets).toEqual([(0x2001044).toString(16).toUpperCase()]);
+  });
+
+  it("needs something in the boxes to go on", async () => {
+    const s = await open("e");
+    if (!canLive(s)) throw new Error("not live");
+    const { stride, slots } = s.liveLayout();
+    expect(locate(ewram(), 0x2000000, s.liveBoxes(), stride, slots)).toHaveProperty("error");
   });
 });

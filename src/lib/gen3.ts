@@ -1,6 +1,7 @@
 import { clamp, isZero, rand32, u16le, u32le, w16le, w32le } from "./bytes";
 import { DATA, levelForExp } from "./data";
 import { newMon, PARTY, SaveFile, type Box, type Feature, type Gender, type Mon, type Option, type Pocket } from "./model";
+import type { LiveLayout } from "./liveram";
 import { readGen3, writeGen3 } from "./ribbons";
 import { rollMethod1 } from "./rng";
 import { placeEncounter } from "./encounters";
@@ -472,13 +473,8 @@ export class SaveGen3 extends SaveFile {
     st[0] = this.currentBox;
     this.boxes.forEach((box, b) => {
       if (box.name !== this.loaded.boxNames[b]) st.set(encodeText(this.cs, box.name, 9, 8), 0x8344 + b * 9);
-      box.slots.forEach((m, i) => {
-        if (m === this.loaded.boxes[b][i] && !m?.dirty) return;
-        const ofs = 4 + (b * PER_BOX + i) * BOX_SIZE;
-        st.fill(0, ofs, ofs + BOX_SIZE);
-        if (m) st.set(pack3(m, false), ofs);
-      });
     });
+    this.packBoxes();
 
     this.pockets.forEach((pocket, p) => {
       if (JSON.stringify(pocket.slots) === this.loaded.pockets[p]) return;
@@ -494,6 +490,38 @@ export class SaveGen3 extends SaveFile {
     });
 
     return this.seal();
+  }
+
+  private packBoxes() {
+    const st = this.storage;
+    this.boxes.forEach((box, b) => {
+      box.slots.forEach((m, i) => {
+        if (m === this.loaded.boxes[b][i] && !m?.dirty) return;
+        const ofs = 4 + (b * PER_BOX + i) * BOX_SIZE;
+        st.fill(0, ofs, ofs + BOX_SIZE);
+        if (m) st.set(pack3(m, false), ofs);
+      });
+    });
+    return st.subarray(4, 4 + BOXES * PER_BOX * BOX_SIZE);
+  }
+
+  liveLayout(): LiveLayout {
+    return { stride: BOX_SIZE, end: BOX_SIZE, slots: BOXES * PER_BOX };
+  }
+
+  liveBoxes(): Uint8Array {
+    return this.packBoxes().slice();
+  }
+
+  liveLoad(bytes: Uint8Array) {
+    this.storage.set(bytes.subarray(0, BOXES * PER_BOX * BOX_SIZE), 4);
+    this.boxes.forEach((box, b) => {
+      box.slots = box.slots.map((_, i) => {
+        const ofs = 4 + (b * PER_BOX + i) * BOX_SIZE;
+        return decode3(this.storage.subarray(ofs, ofs + BOX_SIZE), false);
+      });
+    });
+    this.loaded.boxes = this.boxes.map((b) => [...b.slots]);
   }
 
   private seal() {

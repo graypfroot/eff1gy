@@ -571,5 +571,20 @@
   "Stop": "Stopp",
   "Stop Editing Live": "Stopp live-redigering",
   "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "Boksene i spillet stemmer ikke med denne filen. Lagre i spillet, åpne den filen i Eff1gy og gå live igjen.",
-  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "Spillet har mer enn ett sett bokser i minnet, og de stemmer ikke overens, så ingenting ble rørt."
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "Spillet har mer enn ett sett bokser i minnet, og de stemmer ikke overens, så ingenting ble rørt.",
+  "Save the mGBA Script…": "Lagre mGBA-skriptet…",
+  "mGBA said: {reply}": "mGBA svarte: {reply}",
+  "mGBA stopped answering, is the game paused?": "mGBA sluttet å svare. Er spillet satt på pause?",
+  "The Eff1gy script isn't running in mGBA. Load eff1gy.lua from Tools > Scripting.": "Eff1gy-skriptet kjører ikke i mGBA. Last inn eff1gy.lua fra Tools > Scripting.",
+  "no game loaded in mGBA": "ingen spill lastet inn i mGBA",
+  "that address isn't in the game's ram": "den adressen er ikke i spillets RAM",
+  "the write didn't stick": "skrivingen ble ikke stående",
+  "no game running, start it, press HOME and open Eff1gy Link from the album": "ingen spill kjører. Start det, trykk HOME og åpne Eff1gy Link fra albumet",
+  "not enough memory to look inside the game": "ikke nok minne til å se inn i spillet",
+  "couldn't look inside the game, is Atmosphere running?": "fikk ikke sett inn i spillet. Kjører Atmosphere?",
+  "can't read that part of the game": "kan ikke lese den delen av spillet",
+  "that write is too big": "den skrivingen er for stor",
+  "that slot didn't pass its checksum, nothing was written": "den plassen besto ikke kontrollsummen sin, ingenting ble skrevet",
+  "couldn't write to the game": "kunne ikke skrive til spillet",
+  "Put at least one Pokémon in a box and save in the game first.": "Legg minst én Pokémon i en boks og lagre i spillet først."
 }

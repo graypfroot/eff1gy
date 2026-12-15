@@ -15,7 +15,9 @@ export function said(e: unknown): string {
   const raw = e instanceof Error ? e.message : String(e);
   const msg = raw.replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
   const reply = /^The console said: (.*)$/s.exec(msg);
-  return reply ? t("The console said: {reply}", { reply: t(reply[1]) }) : t(msg);
+  if (reply) return t("The console said: {reply}", { reply: t(reply[1]) });
+  const mgba = /^mGBA said: (.*)$/s.exec(msg);
+  return mgba ? t("mGBA said: {reply}", { reply: t(mgba[1]) }) : t(msg);
 }
 
 export type UiLanguage = "system" | "en" | "nb" | "da" | "is" | "sv" | "fi" | "es" | "zh" | "ja" | "ko" | "pt";

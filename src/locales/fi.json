@@ -571,5 +571,20 @@
   "Stop": "Lopeta",
   "Stop Editing Live": "Lopeta livemuokkaus",
   "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "Pelin laatikot eivät vastaa tätä tallennusta. Tallenna pelissä, avaa se tallennus Eff1gyssä ja siirry sitten uudelleen liveen.",
-  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "Pelin muistissa on useampi laatikkosarja, eivätkä ne täsmää, joten mihinkään ei koskettu."
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "Pelin muistissa on useampi laatikkosarja, eivätkä ne täsmää, joten mihinkään ei koskettu.",
+  "Save the mGBA Script…": "Tallenna mGBA-skripti…",
+  "mGBA said: {reply}": "mGBA vastasi: {reply}",
+  "mGBA stopped answering, is the game paused?": "mGBA lakkasi vastaamasta. Onko peli tauolla?",
+  "The Eff1gy script isn't running in mGBA. Load eff1gy.lua from Tools > Scripting.": "Eff1gy-skripti ei ole käynnissä mGBA:ssa. Lataa eff1gy.lua kohdasta Tools > Scripting.",
+  "no game loaded in mGBA": "mGBA:han ei ole ladattu peliä",
+  "that address isn't in the game's ram": "se osoite ei ole pelin RAM-muistissa",
+  "the write didn't stick": "kirjoitus ei pysynyt",
+  "no game running, start it, press HOME and open Eff1gy Link from the album": "mikään peli ei ole käynnissä. Käynnistä se, paina HOME ja avaa Eff1gy Link albumista",
+  "not enough memory to look inside the game": "muisti ei riitä pelin sisään katsomiseen",
+  "couldn't look inside the game, is Atmosphere running?": "peliin ei päästy katsomaan. Onko Atmosphere käynnissä?",
+  "can't read that part of the game": "pelin sitä osaa ei voi lukea",
+  "that write is too big": "kirjoitus on liian suuri",
+  "that slot didn't pass its checksum, nothing was written": "paikka ei läpäissyt tarkistussummaansa, mitään ei kirjoitettu",
+  "couldn't write to the game": "peliin ei voitu kirjoittaa",
+  "Put at least one Pokémon in a box and save in the game first.": "Laita ensin ainakin yksi Pokémon laatikkoon ja tallenna pelissä."
 }

@@ -2,6 +2,19 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const RUNTIME_KEYS = [
+  "mGBA stopped answering, is the game paused?",
+  "The Eff1gy script isn't running in mGBA. Load eff1gy.lua from Tools > Scripting.",
+  "no game loaded in mGBA",
+  "that address isn't in the game's ram",
+  "the write didn't stick",
+  "no game running, start it, press HOME and open Eff1gy Link from the album",
+  "not enough memory to look inside the game",
+  "couldn't look inside the game, is Atmosphere running?",
+  "can't read that part of the game",
+  "that write is too big",
+  "that slot didn't pass its checksum, nothing was written",
+  "couldn't write to the game",
+  "Put at least one Pokémon in a box and save in the game first.",
   "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.",
   "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.",
   "Items", "Key Items", "TMs & HMs", "Medicine", "Berries", "TMs", "Candy", "Power-Ups", "Catching", "Battle", "Mail", "Balls", "Battle Items", "PC",

@@ -81,12 +81,14 @@ jobs:
     container: devkitpro/devkita64
     steps:
       - uses: actions/checkout@v5
-      - run: make -C link/switch
+      - run: make -C link/switch && cp link/mgba/eff1gy.lua link/switch/
       - uses: actions/upload-artifact@v5
         with:
           name: Link-Switch
           if-no-files-found: error
-          path: link/switch/Eff1gy-Link.nro
+          path: |
+            link/switch/Eff1gy-Link.nro
+            link/switch/eff1gy.lua
 
   release:
     needs: [build, link, link-switch]

@@ -46,7 +46,11 @@ function find({ hosts = [], wait = 1500, port = UDP_PORT } = {}) {
   });
 }
 
-function request(host, port, head, body, wait = 15000) {
+const LINK = { slow: "The console stopped answering", refused: "Eff1gy Link isn't open on the console", said: "The console said" };
+const MGBA = { slow: "mGBA stopped answering, is the game paused?", refused: "The Eff1gy script isn't running in mGBA. Load eff1gy.lua from Tools > Scripting.", said: "mGBA said" };
+const MGBA_PORT = 48232;
+
+function request(host, port, head, body, wait = 15000, who = LINK) {
   return new Promise((resolve, reject) => {
     const sock = net.connect({ host, port });
     let data = Buffer.alloc(0);
@@ -57,8 +61,8 @@ function request(host, port, head, body, wait = 15000) {
       if (err) reject(err);
       else resolve(value);
     };
-    sock.setTimeout(wait, () => done(new Error("The console stopped answering")));
-    sock.on("error", (e) => done(new Error(e.code === "ECONNREFUSED" ? "Eff1gy Link isn't open on the console" : e.message)));
+    sock.setTimeout(wait, () => done(new Error(who.slow)));
+    sock.on("error", (e) => done(new Error(e.code === "ECONNREFUSED" ? who.refused : e.message)));
     sock.on("connect", () => {
       sock.write(`${head}\n`);
       if (body) sock.write(body);
@@ -69,7 +73,7 @@ function request(host, port, head, body, wait = 15000) {
         const nl = data.indexOf(10);
         if (nl < 0) return data.length > 512 ? done(new Error("The console sent something unexpected")) : undefined;
         const line = data.subarray(0, nl).toString();
-        if (line.startsWith("ERR ")) return done(new Error(`The console said: ${line.slice(4)}`));
+        if (line.startsWith("ERR ")) return done(new Error(`${who.said}: ${line.slice(4)}`));
         const m = /^OK (\d+)$/.exec(line);
         if (!m) return done(new Error("The console sent something unexpected"));
         need = Number(m[1]);
@@ -118,4 +122,18 @@ async function write(host, port, at, data, code = "") {
   return true;
 }
 
-module.exports = { find, list, get, put, game, scan, read, write, TCP_PORT, UDP_PORT };
+async function mgbaHello() {
+  return JSON.parse((await request("127.0.0.1", MGBA_PORT, "HELLO", null, 5000, MGBA)).toString());
+}
+
+function mgbaRead(at, size) {
+  return request("127.0.0.1", MGBA_PORT, `READ ${addr(at)} ${Number(size) >>> 0}`, null, 15000, MGBA);
+}
+
+async function mgbaSwap(at, before, after) {
+  if (before.length !== after.length) throw new Error("mismatched write");
+  await request("127.0.0.1", MGBA_PORT, `SWAP ${addr(at)} ${after.length}`, Buffer.concat([before, after]), 15000, MGBA);
+  return true;
+}
+
+module.exports = { find, list, get, put, game, scan, read, write, mgbaHello, mgbaRead, mgbaSwap, TCP_PORT, UDP_PORT };

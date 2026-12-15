@@ -571,5 +571,20 @@
   "Stop": "停止",
   "Stop Editing Live": "ライブ編集をやめる",
   "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "ゲーム内のボックスがこのセーブと一致しません。ゲーム内でセーブし、そのセーブをEff1gyで開いてから、もう一度ライブにしてください。",
-  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "メモリ内にボックスが複数あり、内容が一致しないため、何も変更しませんでした。"
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "メモリ内にボックスが複数あり、内容が一致しないため、何も変更しませんでした。",
+  "Save the mGBA Script…": "mGBAスクリプトを保存…",
+  "mGBA said: {reply}": "mGBAの応答: {reply}",
+  "mGBA stopped answering, is the game paused?": "mGBAが応答しなくなりました。ゲームが一時停止していませんか?",
+  "The Eff1gy script isn't running in mGBA. Load eff1gy.lua from Tools > Scripting.": "mGBAでEff1gyスクリプトが動いていません。Tools > Scriptingからeff1gy.luaを読み込んでください。",
+  "no game loaded in mGBA": "mGBAにゲームが読み込まれていません",
+  "that address isn't in the game's ram": "そのアドレスはゲームのRAMの範囲外です",
+  "the write didn't stick": "書き込みが反映されませんでした",
+  "no game running, start it, press HOME and open Eff1gy Link from the album": "ゲームが起動していません。ゲームを起動してHOMEを押し、アルバムからEff1gy Linkを開いてください",
+  "not enough memory to look inside the game": "ゲームの中を見るためのメモリが足りません",
+  "couldn't look inside the game, is Atmosphere running?": "ゲームの中を見られませんでした。Atmosphereは動いていますか?",
+  "can't read that part of the game": "ゲームのその部分は読めません",
+  "that write is too big": "書き込むデータが大きすぎます",
+  "that slot didn't pass its checksum, nothing was written": "そのスロットはチェックサムが合わないため、何も書き込みませんでした",
+  "couldn't write to the game": "ゲームに書き込めませんでした",
+  "Put at least one Pokémon in a box and save in the game first.": "先にポケモンを1匹以上ボックスに入れて、ゲーム内でセーブしてください。"
 }

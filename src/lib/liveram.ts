@@ -1,3 +1,19 @@
+import type { SaveFile } from "./model";
+
+export interface LiveLayout {
+  stride: number;
+  end: number;
+  slots: number;
+}
+
+export interface LiveBoxes {
+  liveLayout(): LiveLayout;
+  liveBoxes(): Uint8Array;
+  liveLoad(bytes: Uint8Array): void;
+}
+
+export const canLive = (s: SaveFile): s is SaveFile & LiveBoxes => typeof (s as Partial<LiveBoxes>).liveBoxes === "function";
+
 export interface Found {
   addr: string;
   bytes: Uint8Array;
@@ -61,4 +77,31 @@ export function changedRanges(before: Uint8Array, after: Uint8Array, stride: num
   }
   flush(slots);
   return out;
+}
+
+const pointsTo = (refs: Uint8Array, addr: number) => {
+  for (let p = 0; p + 4 <= refs.length; p += 4) if ((refs[p] | (refs[p + 1] << 8) | (refs[p + 2] << 16) | (refs[p + 3] << 24)) >>> 0 === addr) return true;
+  return false;
+};
+
+// gba saves sit anywhere in ram and emerald shuffles them around, so look for the slots themselves
+export function locate(mem: Uint8Array, memAddr: number, mine: Uint8Array, stride: number, slots: number, refs?: Uint8Array): LineUp {
+  const anchors: number[] = [];
+  for (let i = 0; i < slots && anchors.length < 3; i++) if (filled(mine, i * stride)) anchors.push(i);
+  if (!anchors.length) return { error: "Put at least one Pokémon in a box and save in the game first." };
+  const bases = new Set<number>();
+  for (const i of anchors) {
+    const o = i * stride;
+    for (let p = 0; p + stride <= mem.length; p += 4) {
+      if (mem[p] !== mine[o] || mem[p + 1] !== mine[o + 1] || mem[p + 2] !== mine[o + 2] || mem[p + 3] !== mine[o + 3]) continue;
+      const base = p - o;
+      if (base >= 0 && base + slots * stride <= mem.length && same(mem, p, mine, o, stride)) bases.add(base);
+    }
+  }
+  let found = [...bases].map((b) => ({ addr: (memAddr + b).toString(16), bytes: mem.subarray(b, b + slots * stride) }));
+  if (refs && found.length > 1) {
+    const pointed = found.filter((f) => pointsTo(refs, parseInt(f.addr, 16) - 4));
+    if (pointed.length) found = pointed;
+  }
+  return lineUp(mine, found, stride, slots);
 }

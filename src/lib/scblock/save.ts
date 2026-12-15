@@ -2,6 +2,7 @@ import { clamp, rand32, u16le, w16le } from "../bytes";
 import { placeEncounter } from "../encounters";
 import { type GenData, type SpeciesInfo } from "../data";
 import { newMon, SaveFile, type Box, type Feature, type Gender, type Mon, type Option, type RawBlock } from "../model";
+import type { LiveLayout } from "../liveram";
 import { decryptSave, encryptSave, indexBlocks, T, typeSize, type Block } from "./block";
 import {
   cleanText16, decodePk, emptySlot, exportPk, HYPER_KEYS, importPk, packPk, readText, salvagePk, writeText, type PkLayout,
@@ -32,14 +33,6 @@ export interface SCConfig {
 }
 
 export const PER_BOX = 30;
-
-export interface LiveLayout {
-  stride: number;
-  end: number;
-  slots: number;
-}
-
-export const canLive = (s: SaveFile): s is SCSave => s instanceof SCSave;
 const BOX_NAME_BYTES = 0x22;
 const NAME_BYTES = 0x1a;
 

@@ -571,5 +571,20 @@
   "Stop": "Stop",
   "Stop Editing Live": "Stop live-redigering",
   "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "Boksene i spillet passer ikke med denne fil. Gem i spillet, åbn den fil i Eff1gy, og gå live igen.",
-  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "Spillet har mere end ét sæt bokse i hukommelsen, og de er ikke ens, så intet blev rørt."
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "Spillet har mere end ét sæt bokse i hukommelsen, og de er ikke ens, så intet blev rørt.",
+  "Save the mGBA Script…": "Gem mGBA-scriptet…",
+  "mGBA said: {reply}": "mGBA svarede: {reply}",
+  "mGBA stopped answering, is the game paused?": "mGBA holdt op med at svare. Er spillet sat på pause?",
+  "The Eff1gy script isn't running in mGBA. Load eff1gy.lua from Tools > Scripting.": "Eff1gy-scriptet kører ikke i mGBA. Indlæs eff1gy.lua fra Tools > Scripting.",
+  "no game loaded in mGBA": "intet spil indlæst i mGBA",
+  "that address isn't in the game's ram": "den adresse er ikke i spillets ram",
+  "the write didn't stick": "skrivningen holdt ikke",
+  "no game running, start it, press HOME and open Eff1gy Link from the album": "intet spil kører. Start det, tryk på HOME, og åbn Eff1gy Link fra albummet",
+  "not enough memory to look inside the game": "ikke nok hukommelse til at kigge ind i spillet",
+  "couldn't look inside the game, is Atmosphere running?": "kunne ikke kigge ind i spillet. Kører Atmosphere?",
+  "can't read that part of the game": "kan ikke læse den del af spillet",
+  "that write is too big": "den skrivning er for stor",
+  "that slot didn't pass its checksum, nothing was written": "den plads bestod ikke sin kontrolsum, intet blev skrevet",
+  "couldn't write to the game": "kunne ikke skrive til spillet",
+  "Put at least one Pokémon in a box and save in the game first.": "Læg mindst én Pokémon i en boks, og gem i spillet først."
 }

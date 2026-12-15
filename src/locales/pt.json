@@ -571,5 +571,20 @@
   "Stop": "Parar",
   "Stop Editing Live": "Parar edição ao vivo",
   "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "As caixas do jogo não batem com este save. Salve no jogo, abra esse save no Eff1gy e entre ao vivo de novo.",
-  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "O jogo tem mais de um conjunto de caixas na memória e eles não batem, então nada foi alterado."
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "O jogo tem mais de um conjunto de caixas na memória e eles não batem, então nada foi alterado.",
+  "Save the mGBA Script…": "Salvar o script do mGBA…",
+  "mGBA said: {reply}": "O mGBA respondeu: {reply}",
+  "mGBA stopped answering, is the game paused?": "O mGBA parou de responder. O jogo está pausado?",
+  "The Eff1gy script isn't running in mGBA. Load eff1gy.lua from Tools > Scripting.": "O script do Eff1gy não está rodando no mGBA. Carregue o eff1gy.lua em Tools > Scripting.",
+  "no game loaded in mGBA": "nenhum jogo carregado no mGBA",
+  "that address isn't in the game's ram": "esse endereço não está na RAM do jogo",
+  "the write didn't stick": "a gravação não ficou",
+  "no game running, start it, press HOME and open Eff1gy Link from the album": "nenhum jogo aberto. Abra o jogo, aperte HOME e abra o Eff1gy Link pelo álbum",
+  "not enough memory to look inside the game": "memória insuficiente para olhar dentro do jogo",
+  "couldn't look inside the game, is Atmosphere running?": "não deu para olhar dentro do jogo. O Atmosphere está rodando?",
+  "can't read that part of the game": "não dá para ler essa parte do jogo",
+  "that write is too big": "essa gravação é grande demais",
+  "that slot didn't pass its checksum, nothing was written": "esse espaço não passou na soma de verificação, nada foi gravado",
+  "couldn't write to the game": "não foi possível gravar no jogo",
+  "Put at least one Pokémon in a box and save in the game first.": "Coloque pelo menos um Pokémon numa caixa e salve no jogo primeiro."
 }

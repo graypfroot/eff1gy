@@ -571,5 +571,20 @@
   "Stop": "중지",
   "Stop Editing Live": "실시간 편집 중지",
   "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "게임 속 박스가 이 세이브와 맞지 않아요. 게임에서 저장하고, 그 세이브를 Eff1gy에서 연 다음 다시 실시간으로 전환하세요.",
-  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "메모리에 박스가 여러 벌 있고 내용이 서로 달라서 아무것도 건드리지 않았어요."
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "메모리에 박스가 여러 벌 있고 내용이 서로 달라서 아무것도 건드리지 않았어요.",
+  "Save the mGBA Script…": "mGBA 스크립트 저장…",
+  "mGBA said: {reply}": "mGBA 응답: {reply}",
+  "mGBA stopped answering, is the game paused?": "mGBA가 응답하지 않아요. 게임이 일시 정지됐나요?",
+  "The Eff1gy script isn't running in mGBA. Load eff1gy.lua from Tools > Scripting.": "mGBA에서 Eff1gy 스크립트가 실행되고 있지 않아요. Tools > Scripting에서 eff1gy.lua를 불러오세요.",
+  "no game loaded in mGBA": "mGBA에 불러온 게임이 없어요",
+  "that address isn't in the game's ram": "그 주소는 게임 RAM 범위 밖이에요",
+  "the write didn't stick": "쓰기가 반영되지 않았어요",
+  "no game running, start it, press HOME and open Eff1gy Link from the album": "실행 중인 게임이 없어요. 게임을 켜고 HOME을 누른 다음 앨범에서 Eff1gy Link를 여세요",
+  "not enough memory to look inside the game": "게임 안을 들여다볼 메모리가 부족해요",
+  "couldn't look inside the game, is Atmosphere running?": "게임 안을 들여다보지 못했어요. Atmosphere가 실행 중인가요?",
+  "can't read that part of the game": "게임의 그 부분은 읽을 수 없어요",
+  "that write is too big": "쓰려는 데이터가 너무 커요",
+  "that slot didn't pass its checksum, nothing was written": "그 칸이 체크섬을 통과하지 못해 아무것도 쓰지 않았어요",
+  "couldn't write to the game": "게임에 쓰지 못했어요",
+  "Put at least one Pokémon in a box and save in the game first.": "먼저 박스에 포켓몬을 한 마리 이상 넣고 게임에서 저장하세요."
 }

@@ -571,5 +571,20 @@
   "Stop": "停止",
   "Stop Editing Live": "停止实时编辑",
   "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again.": "游戏里的盒子和这个存档对不上。请在游戏里存档，在 Eff1gy 中打开那个存档，然后再开始实时编辑。",
-  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "游戏内存里有不止一组盒子，而且内容不一致，所以没有做任何改动。"
+  "The game has more than one set of boxes in memory and they don't agree, so nothing was touched.": "游戏内存里有不止一组盒子，而且内容不一致，所以没有做任何改动。",
+  "Save the mGBA Script…": "保存 mGBA 脚本…",
+  "mGBA said: {reply}": "mGBA 回复：{reply}",
+  "mGBA stopped answering, is the game paused?": "mGBA 没有响应了，游戏是不是暂停了？",
+  "The Eff1gy script isn't running in mGBA. Load eff1gy.lua from Tools > Scripting.": "mGBA 里没有运行 Eff1gy 脚本。请从 Tools > Scripting 载入 eff1gy.lua。",
+  "no game loaded in mGBA": "mGBA 里没有载入游戏",
+  "that address isn't in the game's ram": "这个地址不在游戏的 RAM 里",
+  "the write didn't stick": "写入没有生效",
+  "no game running, start it, press HOME and open Eff1gy Link from the album": "没有正在运行的游戏。请先启动游戏，按 HOME，再从相册打开 Eff1gy Link",
+  "not enough memory to look inside the game": "内存不足，无法查看游戏内部",
+  "couldn't look inside the game, is Atmosphere running?": "无法查看游戏内部，Atmosphere 在运行吗？",
+  "can't read that part of the game": "无法读取游戏的这部分",
+  "that write is too big": "要写入的内容太大",
+  "that slot didn't pass its checksum, nothing was written": "这个格子没有通过校验和，什么都没写入",
+  "couldn't write to the game": "无法写入游戏",
+  "Put at least one Pokémon in a box and save in the game first.": "请先在盒子里放至少一只宝可梦，并在游戏里存档。"
 }
