@@ -145,10 +145,13 @@ static int cardEnable(void) {
 	return R_FAILED(spi(&cmd, 1, NULL, 0, NULL, 0)) ? -1 : 0;
 }
 
+static u8 chipId[3];
+
 static int cardIsFlash(void) {
-	u8 cmd = 0x9F, id[3] = {0};
-	if (R_FAILED(spi(&cmd, 1, id, 3, NULL, 0))) return 0;
-	return id[0] != 0xff && id[0] != 0x00 && id[2] == 0x13;
+	u8 cmd = 0x9F;
+	memset(chipId, 0, sizeof(chipId));
+	if (R_FAILED(spi(&cmd, 1, chipId, 3, NULL, 0))) return 0;
+	return chipId[0] != 0xff && chipId[0] != 0x00 && chipId[2] == 0x13;
 }
 
 static int cardWrite(const u8 *data, const u8 *now) {
@@ -428,7 +431,12 @@ static Reply run(const char *cmd, const u8 *body, u32 bodyLen) {
 		if (!body || bodyLen != size || !sameSum(body, size, sum)) return nope("the upload got changed on the way, nothing was written");
 		if ((int)f->media == DS_CARD) {
 			if (size != DS_SAVE) return nope("that save is the wrong size for this game");
-			if (!cardIsFlash()) return nope("this cartridge has a save chip Eff1gy Link doesn't know, nothing was written");
+			if (!cardIsFlash()) {
+				// the chip's id goes in the message, so a chip that isn't known yet can be looked at and added
+				static char why[120];
+				snprintf(why, sizeof(why), "this cartridge has a save chip Eff1gy Link doesn't know (%02X %02X %02X), nothing was written", chipId[0], chipId[1], chipId[2]);
+				return nope(why);
+			}
 			if (cardRead(old)) return nope("can't read the cartridge");
 			backup(f, old, DS_SAVE);
 			show("Writing to the cartridge. Don't take it out.");
