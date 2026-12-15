@@ -18,7 +18,7 @@ import { buildGift, eventPlace, type Gift } from "./lib/giftdb";
 import type { Recovered } from "./lib/recover";
 import { Dialog, useEscape } from "./components/Dialogs";
 import { BatchDialog, CheckDialog, LegalizeDialog, LivingDexDialog, ShowdownDialog, UpdateDialog, type LegalFix, type Stuck } from "./components/Dialogs";
-import { livingDex, type DexOptions } from "./lib/livingdex";
+import { livingDex, placeAll, type DexOptions } from "./lib/livingdex";
 import { applyShowdown, parseShowdown, toShowdown } from "./lib/showdown";
 import { NATURES } from "./lib/data";
 import { Editor } from "./components/Editor";
@@ -698,19 +698,12 @@ export function App() {
     const s = getSettings();
     const { mons, illegal, plain } = livingDex(save, () => fresh()!, learn, opts, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer });
     const order = [box, ...save.boxes.map((_, i) => i).filter((i) => i !== box)].flatMap((b) => save.boxes[b].slots.map((_, index) => ({ box: b, index })));
-    const free = order.filter((l) => !save.get(l));
-    let placed = 0;
-    for (const m of mons) {
-      if (!free[placed]) break;
-      save.set(free[placed], m);
-      if (!save.find(m)) break;
-      placed++;
-    }
+    const { placed, first } = placeAll(save, mons, order);
     setDialog(null);
-    if (placed) {
+    if (placed && first) {
       changed();
-      setBox(free[0].box);
-      setSel(free[0]);
+      if (first.box !== PARTY) setBox(first.box);
+      setSel(first);
     }
     const notes = [t("Added {n} Pokémon", { n: placed })];
     if (illegal && !opts.keepIllegal) notes.push(t("{n} couldn't be made legal", { n: illegal }));

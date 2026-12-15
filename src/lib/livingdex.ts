@@ -2,7 +2,7 @@ import { check, type Learnsets } from "./check";
 import { placeEncounter } from "./encounters";
 import { buildGift, gifts } from "./giftdb";
 import { fixRng, legalize, type LegalizeOptions } from "./legalize";
-import type { Mon, SaveFile } from "./model";
+import type { Loc, Mon, SaveFile } from "./model";
 
 export interface DexOptions {
   forms: boolean;
@@ -74,4 +74,21 @@ export function livingDex(save: SaveFile, make: () => Mon, learn: Learnsets | nu
     }
   }
   return { mons, illegal, plain };
+}
+
+// let's go repacks every box after each one goes in, so the next empty spot is looked up fresh every time,
+// nothing that just landed gets written over, and only pokemon that really made it in get counted
+export function placeAll(save: SaveFile, mons: Mon[], order: Loc[]): { placed: number; first: Loc | null } {
+  let placed = 0;
+  let first: Loc | null = null;
+  for (const m of mons) {
+    const at = order.find((l) => !save.get(l));
+    if (!at) break;
+    save.set(at, m);
+    const got = save.find(m);
+    if (!got) break;
+    first ??= got;
+    placed++;
+  }
+  return { placed, first };
 }
