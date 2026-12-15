@@ -8,7 +8,7 @@ Pokemon save editor for Windows, Mac, Linux and your phone. Opens saves from eve
 
 > **Not for competitive play.** Eff1gy does not approve of cheating in competitive games. Do not use genned pokemon in competitive play.
 
-> **Free and ad-free for life.** If someone sold you Eff1gy, you got scammed. The only real download is this repo.
+> **Eff1gy will always be free. That's a promise.** No ads, no paywall, no premium version, not now and not ever. It's made by one person, for everybody who loves these games. If someone sold you Eff1gy, you got scammed. The only real download is this repo.
 
 ## Download
 
