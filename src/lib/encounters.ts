@@ -105,6 +105,22 @@ export function encounterIssue(save: SaveFile, m: Mon): EncounterIssue | null {
   return { text: later ? t("Met at level {level}, but it's only found there at level {range}", { level: m.metLevel, range }) : t("Met at level {level}, but {place} only has it at level {range}", { level: m.metLevel, place, range }), severe: true };
 }
 
+// ditto, unown, fossils from galar and the legendaries never come out of an egg. phione does
+const NO_EGGS: [number, number][] = [
+  [132, 132], [144, 146], [150, 151], [201, 201], [243, 245], [249, 251], [377, 386], [480, 488], [490, 494], [638, 649], [716, 721], [772, 773], [785, 809],
+  [880, 883], [888, 898], [905, 905], [984, 995], [999, 1010], [1014, 1017], [1020, 1025],
+];
+export const breeds = (species: number) => !NO_EGGS.some(([a, b]) => species >= a && species <= b);
+
+const REGIONAL = /Alola|Galar|Hisui|Paldea/;
+// the tables don't know about forms. if only the other region's one gets caught there, this one doesn't
+function wrongForm(save: SaveFile, game: number, m: Mon) {
+  const forms = save.formOptions(m).filter(([, n]) => REGIONAL.test(n)).map(([v]) => v);
+  if (!forms.length || !SPOTS[game]) return false;
+  const has = (f: number) => family(m.species).some((sp) => SPOTS[game][f ? `${sp}-${f}` : sp]);
+  return !has(m.form) && [0, ...forms].some((f) => f !== m.form && has(f));
+}
+
 // where one like this really gets caught. the form counts, an alolan vulpix and a normal one live in different places
 function spotOf(game: number, m: Mon): Spot | null {
   for (const [i, sp] of family(m.species).entries()) {
@@ -116,7 +132,13 @@ function spotOf(game: number, m: Mon): Spot | null {
 
 export const seenCaught = (save: SaveFile, m: Mon) => (ORDER[save.ownGame] ?? [save.ownGame]).some((g) => { const s = spotOf(g, m); return !!s && s[3] !== -1; });
 
-function options(table: Table, m: Mon, prefer: number | null, game = 0, strict = false) {
+// the lowest level this exact pokemon is ever caught at, 0 if nobody knows
+export function lowestLevel(save: SaveFile, m: Mon) {
+  const all = (ORDER[save.ownGame] ?? [save.ownGame]).map((g) => SPOTS[g]?.[m.form ? `${m.species}-${m.form}` : m.species]?.[1] ?? 0).filter(Boolean);
+  return all.length ? Math.min(...all) : 0;
+}
+
+function options(table: Table, m: Mon, prefer: number | null, game = 0, strict = false, save?: SaveFile) {
   const out: Spot[] = [];
   if (prefer !== null) for (const [sp, lo, hi] of slots(table, prefer, m)) if (sp && lo <= m.level) out.push([prefer, lo, hi]);
   if (out.length) return out;
@@ -124,6 +146,7 @@ function options(table: Table, m: Mon, prefer: number | null, game = 0, strict =
   if (spot) return [spot];
   // too low for the real spot, or only the other version has it
   if (strict && game >= 48 && game <= 51 && family(m.species).some((sp) => SPOTS[game][sp] || SPOTS[game ^ 1]?.[sp])) return out;
+  if (strict && save && wrongForm(save, game, m)) return out;
   for (const at of Object.keys(table)) {
     if (at === "*") continue;
     for (const [sp, lo, hi] of slots({ [at]: table[at] }, at, m)) if (sp && lo <= m.level) out.push([Number(at), lo, hi]);
@@ -131,21 +154,27 @@ function options(table: Table, m: Mon, prefer: number | null, game = 0, strict =
   // a level 1 dratini or gible in black 2 and white 2 is benga's, and that one is always shiny
   const normal = out.filter(([at, lo, hi]) => !(lo === 1 && (hi === 100 || (at === FLOCCESY && (game === 22 || game === 23)))));
   if (normal.length) return normal;
+  // swarms are listed at any level because nobody wrote theirs down, so they're no good for making one up
+  if (strict && breeds(m.species)) return [];
   if (!out.length && ROAM[game] !== undefined) for (const [sp, lo, hi] of table["*"] ?? []) if (family(m.species).includes(sp) && lo <= m.level) out.push([ROAM[game], lo, hi]);
   return out;
+}
+
+export function stoodOn(m: Mon, ground: number) {
+  for (const k of ["encounter", "encounterType"]) if (k in m.x) m.x[k] = Math.max(0, ground);
 }
 
 function tryGames(save: SaveFile, games: number[], m: Mon, keepPlace: boolean, strict = !keepPlace) {
   for (const game of games) {
     const table = DATA.games[game];
     if (!table) continue;
-    const found = options(table, m, keepPlace && game === m.originGame ? m.metLocation : null, game, strict);
+    const found = options(table, m, keepPlace && game === m.originGame ? m.metLocation : null, game, strict, save);
     if (!found.length) continue;
     const safari = SAFARI_SPOTS[GEN_OF[game]] ?? [];
     const off = ([at, a, b]: Spot) =>
       (m.metLevel < a ? a - m.metLevel : m.metLevel > b ? m.metLevel - b : 0) + (safari.includes(at) !== (m.ball === 5) ? 1000 : 0);
     const [at, lo, hi, ground, relearn, alpha] = found.reduce((best, o) => (off(o) < off(best) ? o : best));
-    if (strict && ground !== undefined && "encounter" in m.x) m.x.encounter = ground;
+    if (strict) stoodOn(m, GEN_OF[game] === 4 ? ground ?? 0 : 0);
     if (strict && alpha && "alpha" in m.x) [m.x.alpha, m.x.scale] = [1, 255];
     if (strict && relearn && save.has("relearn")) m.relearn = [...relearn];
     if (safari.length && safari.includes(at)) m.ball = 5;
@@ -160,8 +189,9 @@ function tryGames(save: SaveFile, games: number[], m: Mon, keepPlace: boolean, s
 }
 
 function transfer(games: number[], m: Mon, at: number) {
-  const game = games.find((g) => DATA.games[g] && options(DATA.games[g], m, null).length);
+  const game = games.find((g) => DATA.games[g] && options(DATA.games[g], m, null, g).length);
   if (game === undefined) return false;
+  stoodOn(m, options(DATA.games[game], m, null, game)[0][3] ?? 0);
   m.originGame = game;
   m.metLocation = at;
   m.metLevel = m.level;

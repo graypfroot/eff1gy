@@ -281,6 +281,10 @@ export class SaveLGPE extends SwitchSave {
     return this.seal((this.raw ?? this.file).slice());
   }
 
+  override get ownGame() {
+    return this.version === 43 ? 43 : 42;
+  }
+
   blank(): Mon {
     const m = newMon();
     const t = this.trainer;
@@ -292,7 +296,7 @@ export class SaveLGPE extends SwitchSave {
     m.otGender = t.gender;
     m.language = this.language || 2;
     m.nickname = this.defaultName(1, m.language);
-    m.originGame = this.version === 43 ? 43 : 42;
+    m.originGame = this.ownGame;
     m.level = 5;
     m.metLevel = 5;
     m.exp = expForLevel(D, 1, 5);

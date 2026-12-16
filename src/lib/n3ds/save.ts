@@ -382,6 +382,10 @@ export class Save3DS extends SaveFile {
     return x;
   }
 
+  override get ownGame() {
+    return this.version in this.L.titles ? this.version : +Object.keys(this.L.titles)[0];
+  }
+
   blank(): Mon {
     const m = newMon();
     const t = this.trainer;
@@ -394,7 +398,7 @@ export class Save3DS extends SaveFile {
     m.otGender = t.gender & 1;
     m.language = this.language || 2;
     m.nickname = this.defaultName(1, m.language);
-    m.originGame = this.version in this.L.titles ? this.version : +Object.keys(this.L.titles)[0];
+    m.originGame = this.ownGame;
     m.level = 5;
     m.metLevel = 5;
     m.exp = this.data.exp[this.data.species[1]!.x][5];

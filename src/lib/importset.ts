@@ -1,18 +1,12 @@
 import { t } from "./i18n";
 import { check, type Learnsets } from "./check";
-import { placeEncounter, seenCaught } from "./encounters";
+import { breeds, lowestLevel, placeEncounter, seenCaught, stoodOn } from "./encounters";
+import { cardsOf, fromCard } from "./fromcard";
 import { buildGift, gifts } from "./giftdb";
 import { fixRng, legalize, type LegalizeOptions } from "./legalize";
 import { finish, naturalMoves } from "./likegame";
 import type { Mon, SaveFile } from "./model";
 import { applyShowdown, type Imported, type ShowdownSet } from "./showdown";
-
-// ditto, unown, baby-less fossils and the legendaries never come out of an egg. phione does
-const NO_EGGS: [number, number][] = [
-  [132, 132], [144, 146], [150, 151], [201, 201], [243, 245], [249, 251], [377, 386], [480, 488], [490, 494], [638, 649], [716, 721], [772, 773], [785, 809],
-  [880, 883], [888, 898], [905, 905], [984, 995], [999, 1010], [1014, 1017], [1020, 1025],
-];
-const breeds = (species: number) => !NO_EGGS.some(([a, b]) => species >= a && species <= b);
 
 // game: [where the egg came from, where it hatched, met level]. these are what hatched pokemon look like in real saves
 const HATCHED: Record<number, [number, number, number]> = {
@@ -30,6 +24,7 @@ function hatch(save: SaveFile, m: Mon) {
   const now = new Date();
   [m.eggLocation, m.metLocation, m.metLevel] = h;
   m.ball = 4;
+  stoodOn(m, 0);
   if (save.has("eggMet")) m.eggDate = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
   return true;
 }
@@ -82,6 +77,18 @@ export function buildSet(save: SaveFile, make: () => Mon, set: ShowdownSet, lear
   if (eggs && early) build((m) => hatch(save, m));
   if (score()) build((m) => placeEncounter(save, m, false, true));
   if (score() && eggs && !early) build((m) => hatch(save, m));
+  // some only come at a higher level than that, and a level 50 mewtwo isn't worth turning it down over
+  const floor = lowestLevel(save, want);
+  if (score() >= 1e4 && floor > want.level) build((m) => { save.setLevel(m, floor); return placeEncounter(save, m, false, true); });
+  if (score() >= 1e4) {
+    for (const c of cardsOf(save, want.species)) {
+      const m = fromCard(save, make, c, set.moves.length ? want : { ...want, moves: [0, 0, 0, 0] }, learn);
+      if (!m) continue;
+      finish(save, m, learn);
+      judge(m);
+      if (score() < 1) break;
+    }
+  }
   if (score() >= 1e4) {
     for (const e of gifts(save)) {
       if (e.sp !== want.species) continue;

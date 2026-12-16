@@ -1,12 +1,14 @@
 import type { Learnsets } from "./check";
 import { rand32 } from "./bytes";
 import flags from "../data/move-flags.json";
+import friendship from "../data/friendship.json";
 import { family } from "./encounters";
 import { movesAt } from "./levels";
 import type { Mon, SaveFile } from "./model";
 import { TERA_NONE, TYPE_NAMES } from "./scblock/pkm";
 import { AV_KEYS as AV } from "./lgpe/pb7";
 
+const FRIENDSHIP = friendship as Record<string, number[]>;
 // which bit is which move
 const FLAGS = flags as { za: number[]; pla: number[] };
 
@@ -29,6 +31,12 @@ const BANKED = 4;
 const TRADED = new Set([65, 68, 76, 94, 186, 199, 208, 212, 230, 233, 367, 368, 464, 466, 467, 474, 475, 477, 526, 534, 589, 617, 683, 685]);
 const FRIEND = "Eff1gy";
 
+// how much it likes you before you've done anything. nearly all of them start the same
+export function firstFriendship(save: SaveFile, species: number) {
+  for (const [v, list] of Object.entries(FRIENDSHIP)) if (list.includes(species)) return Number(v);
+  return save.gen >= 8 ? 50 : 70;
+}
+
 export function gameKey(save: SaveFile, m: Mon): number | string {
   if (save.gen === 1) return /Yellow/.test(save.game) ? "y" : "rb";
   if (save.gen === 2) return /Crystal/.test(save.game) ? "c" : "gs";
@@ -47,7 +55,7 @@ const hatched = (m: Mon) => m.eggLocation > 0 && m.eggLocation !== 0xffff;
 function remember(m: Mon, who: "ot" | "ht", memory: number, place: number) {
   m.x[`${who}Memory`] = memory;
   m.x[`${who}Intensity`] = memory ? 1 : 0;
-  m.x[`${who}Feeling`] = memory ? FEELINGS[rand32() % FEELINGS.length] : 0;
+  m.x[`${who}Feeling`] = memory === BANKED ? rand32() % 10 : memory ? FEELINGS[rand32() % FEELINGS.length] : 0;
   m.x[`${who}TextVar`] = place;
 }
 
@@ -75,6 +83,7 @@ export function finish(save: SaveFile, m: Mon, learn: Learnsets | null) {
     if (m.x.teraOver === m.x.teraOrig) m.x.teraOver = TERA_NONE;
   }
   // z-a marks every move that's been upgraded, arceus every one that's been mastered
+  if (save.monExt === "pa9") m.moves.forEach((mv, i) => { if (!mv) m.pp[i] = 35; });
   if (save.monExt === "pa9") m.xs.plus = [...hex(FLAGS.za, known(save, m, learn), 34)].map((v) => v.toString(16).padStart(2, "0")).join("");
   if (save.monExt === "pa8") m.xs.mastered = [...hex(FLAGS.pla, known(save, m, learn), 8)].reverse().map((v) => v.toString(16).padStart(2, "0")).join("").toUpperCase();
   // every level up in let's go gives a point in one stat. giving all of them that many always covers it

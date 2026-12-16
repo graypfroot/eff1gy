@@ -174,13 +174,15 @@ export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], eg
   const issue = egg ? null : rngIssue(save, m);
   const want = save.gen >= 3 ? WURMPLE[m.species] : undefined;
   const branch = (v: number) => ((v >>> 16) % 10) < 5;
+  // up to gen 4 the pid decides the nature, and games after that store it separately, so the two can come apart
+  const drift = !egg && [3, 4].includes(originGen(m.originGame)) && save.gen >= 5 && m.pid % 25 !== save.nature(m) && soft;
   const wrongWurm = want !== undefined && branch(save.gen >= 6 ? m.ec : m.pid) !== want;
   if (wrongWurm && save.gen >= 6 && originGen(m.originGame) >= 6) {
     const high = (m.ec >>> 16) - ((m.ec >>> 16) % 10) + (want ? 0 : 5) + (rand32() % 5);
     m.ec = (((high > 0xffff ? high - 10 : high) << 16) | (m.ec & 0xffff)) >>> 0;
     return;
   }
-  if (!egg && !wrongWurm && (!issue || (!soft && (save.gen > 5 || !issue.severe)))) return;
+  if (!egg && !drift && !wrongWurm && (!issue || (!soft && (save.gen > 5 || !issue.severe)))) return;
   if (!egg && !issue && originGen(m.originGame) >= 5) return;
   const info = save.info(m);
   if (!info) return;

@@ -26,6 +26,7 @@ export interface Card {
   lang: number;
   game: number;
   title: string;
+  rib?: number[];
 }
 
 export type Field = "form" | "level" | "ball" | "trainer" | "shiny" | "nature" | "gender" | "ivs" | "ability" | "relearn" | "language" | "game";

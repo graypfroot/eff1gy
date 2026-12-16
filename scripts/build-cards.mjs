@@ -20,6 +20,9 @@ const text = (b, o, n) => {
   return s;
 };
 
+// which ribbon each bit on a gen 6 and 7 card is. these are numbers in ribbons.ts MODERN, matched against real event pokemon
+const RIBBON67 = { 0: 33, 1: 34, 2: 35, 3: 22, 7: 28, 8: 36, 9: 29, 10: 30, 11: 31, 12: 32, 13: 26, 14: 27 };
+
 // gen 6 and 7 wonder cards, the full versions just wrap the same 0x108 card at 0x208
 function card67(b) {
   if (b[0x51] !== 0) return null;
@@ -51,6 +54,7 @@ function card67(b) {
     relearn: [0, 2, 4, 6].map((k) => b.readUInt16LE(0xd8 + k)),
     lang: b[0x85],
     game: b[0x6c],
+    rib: Object.entries(RIBBON67).filter(([bit]) => (b[0x74 + (bit >> 3)] >> (bit & 7)) & 1).map(([, r]) => r),
   };
 }
 
@@ -100,6 +104,7 @@ function cardSwitch(b, set) {
     relearn: [0, 2, 4, 6].map((k) => b.readUInt16LE(p + 0x10 + k)),
     lang: 0,
     game: b.readUInt32LE(o.game),
+    rib: [...b.subarray(o.ivs - 0x20, o.ivs)].filter((r) => r !== 0xff),
   };
 }
 
@@ -132,6 +137,7 @@ function card5(b) {
     relearn: [0, 0, 0, 0],
     lang: b[0x1d],
     game: 0,
+    rib: [],
   };
 }
 
@@ -222,7 +228,7 @@ for (const f of walk(root)) {
   if (!had || (eng && !had.eng) || (eng === had.eng && name.length < had.title.length)) cards[set].set(key, { ...c, title: name, eng });
 }
 
-const DEFAULTS = { id: 0, form: 0, eggLoc: 0, egg: 0, tid: -1, sid: -1, ot: [], otg: 3, shiny: 1, pid: -1, nature: -1, gender: 3, ivs: [255, 255, 255, 255, 255, 255], ability: 4, relearn: [0, 0, 0, 0], lang: 0, game: 0 };
+const DEFAULTS = { id: 0, form: 0, eggLoc: 0, egg: 0, tid: -1, sid: -1, ot: [], otg: 3, shiny: 1, pid: -1, nature: -1, gender: 3, ivs: [255, 255, 255, 255, 255, 255], ability: 4, relearn: [0, 0, 0, 0], lang: 0, game: 0, rib: [] };
 const slim = ({ eng, ...c }) =>
   Object.fromEntries(Object.entries(c).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(DEFAULTS[k]) && !(k === "met" && v === c.lv)));
 const json = Object.fromEntries(Object.entries(cards).map(([g, m]) => [g, [...m.values()].sort((a, b) => a.sp - b.sp || a.id - b.id).map(slim)]));

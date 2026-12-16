@@ -230,6 +230,10 @@ export class SaveBDSP extends SwitchSave {
     return out;
   }
 
+  override get ownGame() {
+    return this.version;
+  }
+
   blank(): Mon {
     const m = newMon();
     const t = this.trainer;

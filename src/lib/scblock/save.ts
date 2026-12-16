@@ -408,6 +408,10 @@ export abstract class SCSave extends SaveFile {
     m.x[m.x.handler ? "htFriendship" : "otFriendship"] = m.friendship;
   }
 
+  override get ownGame() {
+    return this.cfg.names[this.version] ? this.version : this.cfg.version;
+  }
+
   blank(): Mon {
     const m = newMon();
     const t = this.trainer;
@@ -419,7 +423,7 @@ export abstract class SCSave extends SaveFile {
     m.otGender = t.gender;
     m.language = this.language || 2;
     m.nickname = this.defaultName(species, m.language);
-    m.originGame = this.cfg.names[this.version] ? this.version : this.cfg.version;
+    m.originGame = this.ownGame;
     m.level = 5;
     m.metLevel = 5;
     m.exp = this.data.exp[this.data.species[species]!.x][5];
