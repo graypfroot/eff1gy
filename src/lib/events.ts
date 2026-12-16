@@ -109,7 +109,9 @@ export function eventIssues(save: SaveFile, m: Mon): EventIssue[] {
   }
   const hatched = m.eggLocation > 0 || m.eggDate.some(Boolean);
   const inGame = CAUGHT_IN_GAME[m.species]?.includes(m.originGame);
-  if (og >= 4 && MYTHICAL.has(m.species) && !m.fateful && !inGame && !NO_EVENT_NEEDED.has(m.originGame) && !hatched) {
+  // the dream world handed out an arceus, and bank gives a celebi
+  const handed = m.metLocation === 30011 || (og === 5 && m.metLocation === 75);
+  if (og >= 4 && MYTHICAL.has(m.species) && !m.fateful && !inGame && !handed && !NO_EVENT_NEEDED.has(m.originGame) && !hatched) {
     out.push({ text: t("{name} only comes from events, but this one isn't marked as an event Pokémon", { name }), severe: true, fix: "fateful" });
   }
   const hit = hasCards(m) ? matchCard(save, m) : null;

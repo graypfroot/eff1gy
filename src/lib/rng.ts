@@ -72,6 +72,36 @@ export function bestMethod1(accept: (pid: number) => boolean, seed: number, scor
   return best ?? rollMethod1(accept, s);
 }
 
+const REV_MUL = 0xeeb9eb65;
+const REV_ADD = 0x0a3561a1;
+const back = (s: number) => (Math.imul(s, REV_MUL) + REV_ADD) >>> 0;
+
+// cute charm picks the gender first, so the pid is nothing but the nature plus a little offset
+export const cuteCharm = (pid: number) => pid >>> 8 === 0;
+
+// poke radar chains build a shiny pid out of 15 rolls, one bit at a time, and the ivs come right after
+export function chainedShiny(pid: number, ivs: number[], id: number) {
+  const a = ivHalf(ivs, 0);
+  const b = ivHalf(ivs, 3);
+  for (const top of [0, 0x80000000]) {
+    for (let x = 0; x < 0x10000; x++) {
+      const first = (top | (a << 16) | x) >>> 0;
+      if (((next(first) >>> 16) & 0x7fff) !== b) continue;
+      const rolls = new Array<number>(15);
+      let s = first;
+      for (let i = 14; i >= 0; i--) {
+        s = back(s);
+        rolls[i] = s >>> 16;
+      }
+      let low = rolls[0] & 7;
+      for (let k = 0; k < 13; k++) low |= (rolls[2 + k] & 1) << (3 + k);
+      const high = ((low ^ id) & 0xfff8) | (rolls[1] & 7);
+      if (((high << 16) | low) >>> 0 === pid) return true;
+    }
+  }
+  return false;
+}
+
 const GIFT_SPOTS5: [number, number][] = [
   [4, 5], [117, 5], [32, 10], [7, 25], [62, 15], [45, 50], [39, 70], [72, 25], [8, 10], [10, 25], [19, 30], [147, 60], [68, 5], [122, 1], [77, 25], [94, 30],
 ];

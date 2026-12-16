@@ -36,7 +36,9 @@ const SAFARI_SPOTS: Record<number, number[]> = { 3: [57, 136], 4: [52, 202] };
 
 export function fromOutbreak(m: Mon) {
   const fam = family(m.species);
-  return DATA.outbreaks.some(([game, at, sp, level]) => game === m.originGame && at === m.metLocation && level === m.metLevel && fam.includes(sp));
+  // mixing records passes these around between ruby, sapphire and emerald
+  const hoenn = m.originGame <= 3;
+  return DATA.outbreaks.some(([game, at, sp, level]) => (hoenn ? game <= 3 : game === m.originGame) && at === m.metLocation && level === m.metLevel && fam.includes(sp));
 }
 
 export function family(species: number) {
@@ -67,6 +69,12 @@ function slots(table: Table, at: number | string, m: Mon) {
   return [...(table[at] ?? []), ...(table["*"] ?? [])].filter(([sp]) => sp === 0 || fam.includes(sp));
 }
 
+// true when this exact pokemon is wild where it was met, so it never had to evolve to get here
+export function caughtEvolved(m: Mon) {
+  const list = DATA.games[m.originGame]?.[m.metLocation] ?? [];
+  return list.some(([sp, lo, hi]) => sp === m.species && m.metLevel >= lo && m.metLevel <= hi);
+}
+
 export interface EncounterIssue {
   text: string;
   severe: boolean;
@@ -85,7 +93,7 @@ export function encounterIssue(save: SaveFile, m: Mon): EncounterIssue | null {
     return { text: t("Met at level {level}, but {place} only has it at level {range}", { level: m.metLevel, place, range: lo === hi ? lo : `${lo}-${hi}` }), severe: true };
   }
   const table = checked(save, m);
-  if (!table) return null;
+  if (!table || fromOutbreak(m)) return null;
   const fits = slots(table, m.metLocation, m);
   const later = GEN_OF[m.originGame] !== save.gen || [48, 49].includes(m.originGame) !== (save.monExt === "pb8");
   const place = save.lists.locations.find(([v]) => v === m.metLocation)?.[1] ?? `location ${m.metLocation}`;

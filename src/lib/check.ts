@@ -3,9 +3,9 @@ import { loadLevels, type Levels } from "./levels";
 import { expForLevel, maxPP } from "./data";
 import type { Gender, Mon, SaveFile } from "./model";
 import { ribbonIssues } from "./ribbons";
-import { gen5PidChecked, gen5PidOk, pidIvMethod } from "./rng";
+import { chainedShiny, cuteCharm, gen5PidChecked, gen5PidOk, pidIvMethod } from "./rng";
 import { eventIssues } from "./events";
-import { encounterIssue, family, fromOutbreak } from "./encounters";
+import { breeds, caughtEvolved, encounterIssue, family, fromOutbreak } from "./encounters";
 import { ballIssues } from "./balls";
 import { transferIssues } from "./transfers";
 import { shinyIssue } from "./shiny";
@@ -114,7 +114,7 @@ export const hyperLevel = (save: SaveFile) => (/Scarlet|Violet/.test(save.game) 
 export const hyperKeys = (m: Mon) => Object.keys(m.x).filter((k) => k.startsWith("hyper") && m.x[k] && k.slice(5) in IV_OF);
 
 // dragons den dratini gets extremespeed if you ace the elder quiz. that one had me confused for a sec
-const GIFT_MOVES: [number[], number, number[]][] = [[[7, 8], 147, [245]]];
+const GIFT_MOVES: [number[], number, number[]][] = [[[7, 8], 147, [245]], [[7, 8], 25, [19, 57, 344]]];
 
 export function giftMove(m: Mon, move: number) {
   return GIFT_MOVES.some(([games, root, moves]) => games.includes(m.originGame) && moves.includes(move) && family(m.species).includes(root));
@@ -138,7 +138,7 @@ export function gen5PidIssue(save: SaveFile, m: Mon): Issue | null {
 
 export function movesAnyLevel(save: SaveFile, m: Mon) {
   const hatched = (save.gen === 3 && m.metLevel === 0) || m.eggLocation > 0 || m.eggDate.some(Boolean);
-  return hatched || (originGen(m.originGame) === 3 && save.gen > 3);
+  return hatched || (originGen(m.originGame) === 3 && save.gen > 3) || save.gen === 7 || m.originGame === 15 || (save.gen === 4 && m.metLocation === 233);
 }
 
 // megas, primals and friends turn back once the battle ends, so they never sit in a box like that
@@ -161,7 +161,10 @@ export function rngIssue(save: SaveFile, m: Mon): Issue | null {
   if (og === 4 && save.gen === 4 && m.metLocation >= 2000) return null;
   const hatched = (save.gen === 3 && m.metLevel === 0) || m.eggLocation > 0 || m.eggDate.some(Boolean);
   if (hatched || pidIvMethod(m.pid, m.ivs)) return null;
-  const soft = (og === 3 && save.gen > 3) || (og === 4 && (save.gen > 4 || save.isShiny(m)));
+  // once it's left gen 3 there's no telling if it hatched there
+  if (og === 3 && save.gen > 3 && breeds(m.species)) return null;
+  if (og === 4 && (cuteCharm(m.pid) || (save.isShiny(m) && chainedShiny(m.pid, m.ivs, m.tid ^ m.sid)))) return null;
+  const soft = save.gen > og;
   return { text: t("PID and IVs don't fit the pattern the game creates Pokémon with"), severe: !soft };
 }
 
@@ -282,13 +285,15 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   else {
     const floor = expForLevel(d, m.species, m.level);
     const next = m.level < 100 ? expForLevel(d, m.species, m.level + 1) : Infinity;
-    if (m.exp < floor || m.exp >= next) bad(t("Experience does not match the level"));
+    // gold and silver only look at the level again when it gains some, so it can sit right at the next one
+    if (m.exp < floor || (save.gen <= 2 ? m.exp > next : m.exp >= next)) bad(t("Experience does not match the level"));
   }
 
   const gens = sourceGens(save, m);
   const og = originGen(m.originGame);
   const hatched = (save.gen === 3 && m.metLevel === 0) || m.eggLocation > 0 || m.eggDate.some(Boolean);
-  const anyLevel = hatched || (og === 3 && save.gen > 3);
+  // the move reminder in gen 7 teaches what's above its level too, and shadow pokemon and ones from a stroll come with extra moves
+  const anyLevel = hatched || (og === 3 && save.gen > 3) || save.gen === 7 || m.originGame === 15 || (og === 4 && save.gen === 4 && m.metLocation === 233);
   const noEggMoves = eggMovesBanned(save, m);
   const known = m.moves.filter(Boolean);
   if (!known.length) bad(t("Has no moves"));
@@ -297,10 +302,13 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   m.moves.forEach((move, i) => {
     if (!move) return;
     const data = d.moves[move];
-    if (!data) return bad(t("Move #{move} is not in this game", { move }));
+    // home lets a pokemon keep moves the new game doesn't have, it just can't use them
+    if (!data) return (save.gen >= 8 && og !== save.gen ? odd : bad)(t("Move #{move} is not in this game", { move }));
     if (m.ppUps[i] > 3) bad(t("{move} has more than 3 PP Ups", { move: data.n }));
     else if (m.pp[i] > maxPP(d, move, m.ppUps[i])) odd(t("{move} has more PP than its maximum", { move: data.n }));
-    if (learn && !m.isEgg && move !== SKETCH && (!learn.only || learn.only.includes(m.originGame))) {
+    // an event can come with moves it has no other way of knowing
+    if (m.fateful && m.relearn.includes(move)) return;
+    if (learn && !m.isEgg && move !== SKETCH && !giftMove(m, move) && (!learn.only || learn.only.includes(m.originGame))) {
       const lv = learn.need(m.species, move, gens) || (learn.from?.[m.originGame]?.can(m.species, move) ? 1 : 0);
       if (!lv) bad(t("{name} cannot learn {move}", { name, move: data.n }));
       else if (lv > m.level && !anyLevel) bad(t("{name} only learns {move} at level {level}", { name, move: data.n, level: lv }));
@@ -315,7 +323,9 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   if (save.evLimit && total > save.evLimit) bad(t("EV total {total} is over {limit}", { total, limit: save.evLimit }));
 
   const abilities = save.abilityOptions(m);
-  if (abilities.length && !abilities.some(([v]) => v === save.abilityValue(m))) bad(t("Ability does not belong to this species"));
+  // gengar kept levitate when it moved up to gen 7
+  const kept = m.species === 94 && m.ability === 26 && save.gen >= 7 && og < 7;
+  if (abilities.length && !kept && !abilities.some(([v]) => v === save.abilityValue(m))) bad(t("Ability does not belong to this species"));
 
   if (save.gen >= 2) {
     const want = info.g === 255 ? "-" : info.g === 254 ? "F" : info.g === 0 ? "M" : null;
@@ -324,7 +334,7 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
 
   if (!m.otName) bad(t("Trainer name is empty"));
   if (!m.nickname && !m.isEgg) odd(t("Nickname is empty"));
-  if (save.has("met") && !m.isEgg && m.metLevel > m.level) bad(t("Met at a higher level than it is now"));
+  if (save.has("met") && !m.isEgg && m.metLevel > m.level && !(save.gen === 2 && m.metLevel === m.level + 1 && m.exp >= expForLevel(d, m.species, m.metLevel))) bad(t("Met at a higher level than it is now"));
   if (save.has("item") && m.item && !d.items.has(m.item)) odd(t("Held item #{item} is not a known item", { item: m.item }));
   if (save.has("ball") && save.lists.balls.length && !save.lists.balls.some(([v]) => v === m.ball)) odd(t("Ball is not a known ball"));
 
@@ -336,8 +346,9 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   if (save.gen >= 3) {
     const v = save.gen >= 6 ? m.ec : m.pid;
     const silcoon = ((v >>> 16) % 10) < 5;
-    if (SILCOON.has(m.species) && !silcoon) odd(t("Unless it was caught like this, its Wurmple would have become Cascoon"));
-    if (CASCOON.has(m.species) && silcoon) odd(t("Unless it was caught like this, its Wurmple would have become Silcoon"));
+    const wild = caughtEvolved(m);
+    if (SILCOON.has(m.species) && !silcoon && !wild) odd(t("Unless it was caught like this, its Wurmple would have become Cascoon"));
+    if (CASCOON.has(m.species) && silcoon && !wild) odd(t("Unless it was caught like this, its Wurmple would have become Silcoon"));
   }
 
   if (save.has("origin") && !m.isEgg && save.lists.games.length && !save.lists.games.some(([v]) => v === m.originGame)) {
@@ -350,7 +361,8 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
     if (save.gender(m) !== want) bad(t("Gender doesn't match its PID"));
   }
 
-  if ((save.gen === 4 || save.gen === 5) && og >= 4 && !m.x.hiddenAbility) {
+  // events and in-game trades pick the ability themselves
+  if ((save.gen === 4 || save.gen === 5) && og >= 4 && !m.x.hiddenAbility && !m.fateful && m.metLocation !== 30002) {
     const ai = info.ai ?? [];
     if (ai.length > 1 && ai[0] !== ai[1]) {
       const shift = save.gen === 5 && m.originGame >= 20 ? 16 : 0;

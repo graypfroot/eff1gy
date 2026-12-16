@@ -153,7 +153,8 @@ export function ribbonIssues(save: SaveFile, m: Mon): RibbonIssue[] {
   for (const ribbon of m.ribbons) {
     const rule = RULES[ribbon];
     if (!rule) continue;
-    if (rule.event && !m.fateful) {
+    // the starters and legendaries bank handed out have a classic ribbon without being marked as events
+    if (rule.event && !m.fateful && m.metLocation !== 30011) {
       out.push({ ribbon, text: t("{ribbon} Ribbon only came with event Pokémon", { ribbon }), severe: og >= 4 && save.gen <= 5 });
     } else if (rule.mark && !MARK_GAMES.has(m.originGame)) {
       out.push({ ribbon, text: t("{ribbon} only goes to Pokémon caught in Sword, Shield, Scarlet or Violet", { ribbon }), severe: true });

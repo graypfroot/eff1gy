@@ -32,7 +32,8 @@ export function pokerusIssue(save: SaveFile, m: Mon) {
   if (d > maxDays(s)) {
     return { text: t(maxDays(s) > 1 ? "Pokérus strain {strain} only lasts {max} days, not {days}" : "Pokérus strain {strain} only lasts {max} day, not {days}", { strain: s, max: maxDays(s), days: d }), severe: true };
   }
-  if (goldSilver(save, m) ? s > 8 : s === 0 || s === 8) {
+  // strain 0 with a day left does turn up from gen 5 on
+  if (goldSilver(save, m) ? s > 8 : (s === 0 && !(save.gen >= 5 && d === 1)) || s === 8) {
     return { text: t(goldSilver(save, m) ? "Pokérus strain {strain} never shows up in Gold, Silver or Crystal" : "Pokérus strain {strain} never shows up in the games", { strain: s }), severe: true };
   }
   return null;
