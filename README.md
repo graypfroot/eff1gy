@@ -102,6 +102,44 @@ gh attestation verify Eff1gy-Setup.exe --repo graypfroot/eff1gy
 - plugins: drop in a .js file and it gets its own menu commands. they run locked down, no internet, no files, only the open save. see the wiki
 - the app speaks english, norsk, dansk, íslenska, svenska, suomi, español, 简体中文, 日本語, 한국어 and português (file > settings). pokemon, move and item names stay in english for now
 
+## Screenshots
+
+<img src="screenshots/scarlet-violet.webp" width="100%" alt="scarlet violet">
+
+<img src="screenshots/start.webp" width="49%" alt="start"> <img src="screenshots/stats.webp" width="49%" alt="stats">
+
+<img src="screenshots/moves.webp" width="49%" alt="moves"> <img src="screenshots/origin.webp" width="49%" alt="origin">
+
+<img src="screenshots/trainer.webp" width="49%" alt="trainer"> <img src="screenshots/bag.webp" width="49%" alt="bag">
+
+<img src="screenshots/events.webp" width="49%" alt="events"> <img src="screenshots/blocks.webp" width="49%" alt="blocks">
+
+<img src="screenshots/find.webp" width="49%" alt="find"> <img src="screenshots/right-click.webp" width="49%" alt="right click">
+
+<img src="screenshots/tools.webp" width="49%" alt="tools"> <img src="screenshots/batch-edit.webp" width="49%" alt="batch edit">
+
+<img src="screenshots/legality.webp" width="49%" alt="legality"> <img src="screenshots/make-legal.webp" width="49%" alt="make legal">
+
+<img src="screenshots/living-dex.webp" width="49%" alt="living dex"> <img src="screenshots/mystery-gifts.webp" width="49%" alt="mystery gifts">
+
+<img src="screenshots/showdown.webp" width="49%" alt="showdown"> <img src="screenshots/rescue.webp" width="49%" alt="rescue">
+
+<img src="screenshots/plugins.webp" width="49%" alt="plugins"> <img src="screenshots/settings.webp" width="49%" alt="settings">
+
+<img src="screenshots/consoles.webp" width="49%" alt="consoles"> <img src="screenshots/red-blue.webp" width="49%" alt="red blue">
+
+<img src="screenshots/crystal.webp" width="49%" alt="crystal"> <img src="screenshots/platinum.webp" width="49%" alt="platinum">
+
+<img src="screenshots/lets-go.webp" width="49%" alt="lets go"> <img src="screenshots/sword-shield.webp" width="49%" alt="sword shield">
+
+<img src="screenshots/legends-arceus.webp" width="49%" alt="legends arceus"> <img src="screenshots/legends-z-a.webp" width="49%" alt="legends z a">
+
+<img src="screenshots/light.webp" width="49%" alt="light"> <img src="screenshots/japanese.webp" width="49%" alt="japanese">
+
+<img src="screenshots/supported-games.webp" width="49%" alt="supported games"> <img src="screenshots/about.webp" width="49%" alt="about">
+
+<img src="screenshots/phone-start.webp" width="24%" alt="phone start"> <img src="screenshots/phone-boxes.webp" width="24%" alt="phone boxes"> <img src="screenshots/phone-edit.webp" width="24%" alt="phone edit"> <img src="screenshots/phone-bag.webp" width="24%" alt="phone bag">
+
 ## The other apps
 
 Two more apps are built on Eff1gy's save code, so they read every game the same way it does.
