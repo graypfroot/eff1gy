@@ -6,7 +6,7 @@ import type { Mon, SaveFile } from "./model";
 import { fixRibbons } from "./ribbons";
 import { bestMethod1, rollMethod1 } from "./rng";
 import { fixEvents } from "./events";
-import { fixEncounter } from "./encounters";
+import { family, fixEncounter } from "./encounters";
 import { fixBalls } from "./balls";
 import { fixTransfers } from "./transfers";
 import { fixShiny } from "./shiny";
@@ -117,7 +117,7 @@ function legalizeOnce(save: SaveFile, m: Mon, learn: Learnsets | null, opts: Leg
 
   if (!m.otName) m.otName = save.trainer.name;
   if ((!m.nickname || /�/.test(m.nickname)) && !m.isEgg) {
-    m.nickname = save.defaultName(m.species);
+    m.nickname = save.defaultName(m.species, m.language);
     m.isNicknamed = false;
   }
   if (save.nickLen >= 10 || m.language === 1) {
@@ -158,11 +158,20 @@ function legalizeOnce(save: SaveFile, m: Mon, learn: Learnsets | null, opts: Leg
   return true;
 }
 
+// one egg can turn out as either of these two, and one bit decides it
+const TWINS: Record<number, number> = { 29: 0, 30: 0, 31: 0, 32: 1, 33: 1, 34: 1, 313: 1, 314: 0 };
+
+function fixedByEvolving(save: SaveFile, m: Mon) {
+  const own = save.info(m)?.g ?? 255;
+  const root = save.data.species[family(m.species).at(-1)!]?.g ?? own;
+  return (own === 0 || own === 254) && root > 0 && root < 254 ? root : null;
+}
+
 const WURMPLE: Record<number, boolean> = { 266: true, 267: true, 268: false, 269: false };
 
 // keep is the ivs someone asked for. the game ties ivs to the pid, so those can only get as close as it allows
-export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[]) {
-  const issue = rngIssue(save, m);
+export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], egg = false) {
+  const issue = egg ? null : rngIssue(save, m);
   const want = save.gen >= 3 ? WURMPLE[m.species] : undefined;
   const branch = (v: number) => ((v >>> 16) % 10) < 5;
   const wrongWurm = want !== undefined && branch(save.gen >= 6 ? m.ec : m.pid) !== want;
@@ -171,16 +180,18 @@ export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[]) {
     m.ec = (((high > 0xffff ? high - 10 : high) << 16) | (m.ec & 0xffff)) >>> 0;
     return;
   }
-  if (!wrongWurm && (!issue || (!soft && (save.gen > 5 || !issue.severe)))) return;
-  if (!issue && originGen(m.originGame) >= 5) return;
+  if (!egg && !wrongWurm && (!issue || (!soft && (save.gen > 5 || !issue.severe)))) return;
+  if (!egg && !issue && originGen(m.originGame) >= 5) return;
   const info = save.info(m);
   if (!info) return;
   const shinyOf = (pid: number) => ((m.tid ^ m.sid ^ (pid >>> 16) ^ (pid & 0xffff)) & 0xffff) < 8;
-  const genderOf = (pid: number) => ((pid & 0xff) >= info.g ? "M" : "F");
+  // wormadam is always a girl, but the burmy it was could have been either, and that's still in its pid
+  const ratio = fixedByEvolving(save, m) ?? info.g;
+  const genderOf = (pid: number) => ((pid & 0xff) >= ratio ? "M" : "F");
   const nature = save.nature(m);
   const gender = save.gender(m);
   const shiny = shinyOf(m.pid);
-  const randomGender = info.g > 0 && info.g < 254;
+  const randomGender = ratio > 0 && ratio < 254;
   const two = save.gen === 3 ? (info.a?.length ?? 1) > 1 : (info.ai?.length ?? 1) > 1 && info.ai![0] !== info.ai![1];
   const slot = save.gen === 3 ? m.abilityNum & 1 : Math.max(0, info.ai?.indexOf(m.ability) ?? 0);
   const wurm = want ?? branch(m.pid);
@@ -188,6 +199,18 @@ export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[]) {
     pid % 25 === nature && shinyOf(pid) === shiny && (!randomGender || genderOf(pid) === gender) &&
     (!two || (pid & 1) === slot) && (m.species < 265 || m.species > 269 || (((pid >>> 16) % 10) < 5) === wurm);
   const weight = m.evs.map((v) => (v >= 100 ? 3 : 1));
+  if (egg) {
+    // a hatched one's ivs come from its parents, so any pid that fits will do
+    const id = m.tid ^ m.sid;
+    for (let i = 0; i < 20_000_000; i++) {
+      const lo = rand32() & 0xffff;
+      const pid = (((shiny ? (id ^ lo ^ (rand32() & 7)) & 0xffff : rand32() & 0xffff) << 16) | lo) >>> 0;
+      if (!accept(pid) || (TWINS[m.species] !== undefined && ((pid >>> 15) & 1) !== TWINS[m.species])) continue;
+      m.pid = pid;
+      break;
+    }
+    return;
+  }
   const hit = keep ? bestMethod1(accept, rand32(), (ivs) => ivs.reduce((n, v, i) => n + Math.abs(v - keep[i]) * weight[i], 0)) : rollMethod1(accept, rand32());
   if (!hit) return;
   m.pid = hit.pid;

@@ -55,7 +55,7 @@ export function snapshot(from: SaveFile, src: Mon): Portable | null {
     formLabel: src.form ? from.formOptions(src).find(([v]) => v === src.form)?.[1] : undefined,
     nickname: src.nickname,
     // games that store a nickname flag get the final say, older ones only count an exact match as no nickname
-    defaultName: !src.nickname || (from.has("nicknamed") ? !src.isNicknamed : src.nickname === from.defaultName(src.species)),
+    defaultName: !src.nickname || (from.has("nicknamed") ? !src.isNicknamed : src.nickname === from.defaultName(src.species, src.language)),
     level: src.level,
     exp: src.exp,
     moves: src.moves.map((id, i) => ({ id, name: from.data.moves[id]?.n, ppUps: src.ppUps[i] })),
@@ -139,6 +139,7 @@ export function restore(to: SaveFile, p: Portable): { mon: Mon | null; reason?: 
   m.fateful = p.fateful;
   if (to.has("pokerus") && p.pokerus !== null) m.pokerus = p.pokerus;
   if (to.lists.languages.some(([v]) => v === p.language)) m.language = p.language;
+  if (p.defaultName) m.nickname = to.defaultName(p.species, m.language);
   if (to.lists.games.some(([v]) => v === p.originGame)) m.originGame = p.originGame;
   // bank and home keep where a pokemon was met between 3ds and switch games, the older transfers rewrite it
   if (p.met && p.met.gen >= 6 && to.gen >= 6 && m.originGame === p.originGame) {

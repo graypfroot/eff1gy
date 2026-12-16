@@ -1,3 +1,4 @@
+import { localName } from "../names";
 import { u16le, u32le, w16le } from "../bytes";
 import type { SpeciesInfo } from "../data";
 import { SaveFile, type Gender, type Mon, type Option } from "../model";
@@ -184,8 +185,8 @@ export abstract class SwitchSave extends SaveFile {
     return out;
   }
 
-  override defaultName(species: number) {
-    return this.cleanText(this.data.species[species]?.n ?? "", this.nickLen);
+  override defaultName(species: number, language = 2) {
+    return this.cleanText(localName(language, species) ?? this.data.species[species]?.n ?? "", this.nickLen);
   }
 
   override setSpecies(m: Mon, species: number) {

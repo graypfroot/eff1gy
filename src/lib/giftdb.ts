@@ -102,11 +102,11 @@ export function buildGift(save: SaveFile, e: Gift, make: () => Mon, learn: Learn
   m.fateful = true;
   if (save.has("origin")) m.originGame = ownGame(save);
   m.isNicknamed = false;
-  m.nickname = save.defaultName(m.species);
+  m.nickname = save.defaultName(m.species, m.language);
   if (save.has("met")) {
     m.metLocation = place;
     m.metLevel = e.lv || m.level;
-    m.eggLocation = 0;
+    m.eggLocation = save.monExt === "pb8" ? 0xffff : 0;
   }
   if (save.has("ball") && e.ball) m.ball = save.lists.balls.find(([, n]) => key(n) === key(e.ball!))?.[0] ?? m.ball;
   if (e.jp && save.lists.languages.some(([v]) => v === 1)) m.language = 1;

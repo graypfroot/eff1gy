@@ -4,11 +4,13 @@ import rawSpots from "../data/spots.json";
 import type { Mon, SaveFile } from "./model";
 
 type Slot = [number, number, number];
+// a spot can also know what gen 4 says it stood on (or -1 if nobody's seen one there, the game's data just says so), the moves a gift came with, and if it's an alpha
+type Spot = [at: number, lo: number, hi: number, ground?: number, relearn?: number[], alpha?: number];
 type Table = Record<string, Slot[]>;
 const DATA = raw as unknown as { prevo: Record<string, number>; outbreaks: number[][]; games: Record<string, Table>; dens?: Record<string, number[]>; anywhere?: Record<string, number[]> };
 
-// arceus and scarlet/violet get checked loosely because of outbreaks, so their tables can't say what a normal catch looks like. this can
-const SPOTS = rawSpots as unknown as Record<string, Record<string, Slot>>;
+// one catch per species and game that real pokemon have had. the tables say what's possible, this says what's normal
+const SPOTS = rawSpots as unknown as Record<string, Record<string, Spot>>;
 // the ones that roam the whole map can be met on any route, so they get one
 const ROAM: Record<number, number> = { 1: 25, 2: 25, 3: 25, 4: 101, 5: 101, 7: 177, 8: 177, 10: 20, 11: 20, 12: 20, 20: 18, 21: 18 };
 const FLOCCESY = 122;
@@ -103,16 +105,25 @@ export function encounterIssue(save: SaveFile, m: Mon): EncounterIssue | null {
   return { text: later ? t("Met at level {level}, but it's only found there at level {range}", { level: m.metLevel, range }) : t("Met at level {level}, but {place} only has it at level {range}", { level: m.metLevel, place, range }), severe: true };
 }
 
+// where one like this really gets caught. the form counts, an alolan vulpix and a normal one live in different places
+function spotOf(game: number, m: Mon): Spot | null {
+  for (const [i, sp] of family(m.species).entries()) {
+    const spot = m.form ? SPOTS[game]?.[`${sp}-${m.form}`] ?? (i ? SPOTS[game]?.[sp] : undefined) : SPOTS[game]?.[sp];
+    if (spot && spot[1] <= m.level) return spot;
+  }
+  return null;
+}
+
+export const seenCaught = (save: SaveFile, m: Mon) => (ORDER[save.ownGame] ?? [save.ownGame]).some((g) => { const s = spotOf(g, m); return !!s && s[3] !== -1; });
+
 function options(table: Table, m: Mon, prefer: number | null, game = 0, strict = false) {
-  const out: Slot[] = [];
+  const out: Spot[] = [];
   if (prefer !== null) for (const [sp, lo, hi] of slots(table, prefer, m)) if (sp && lo <= m.level) out.push([prefer, lo, hi]);
   if (out.length) return out;
-  for (const sp of family(m.species)) {
-    const spot = SPOTS[game]?.[sp];
-    if (spot && spot[1] <= m.level) return [spot];
-  }
+  const spot = spotOf(game, m);
+  if (spot) return [spot];
   // too low for the real spot, or only the other version has it
-  if (strict && (game === 50 || game === 51) && family(m.species).some((sp) => SPOTS[50][sp] || SPOTS[51][sp])) return out;
+  if (strict && game >= 48 && game <= 51 && family(m.species).some((sp) => SPOTS[game][sp] || SPOTS[game ^ 1]?.[sp])) return out;
   for (const at of Object.keys(table)) {
     if (at === "*") continue;
     for (const [sp, lo, hi] of slots({ [at]: table[at] }, at, m)) if (sp && lo <= m.level) out.push([Number(at), lo, hi]);
@@ -124,16 +135,19 @@ function options(table: Table, m: Mon, prefer: number | null, game = 0, strict =
   return out;
 }
 
-function tryGames(games: number[], m: Mon, keepPlace: boolean, strict = !keepPlace) {
+function tryGames(save: SaveFile, games: number[], m: Mon, keepPlace: boolean, strict = !keepPlace) {
   for (const game of games) {
     const table = DATA.games[game];
     if (!table) continue;
     const found = options(table, m, keepPlace && game === m.originGame ? m.metLocation : null, game, strict);
     if (!found.length) continue;
     const safari = SAFARI_SPOTS[GEN_OF[game]] ?? [];
-    const off = ([at, a, b]: Slot) =>
+    const off = ([at, a, b]: Spot) =>
       (m.metLevel < a ? a - m.metLevel : m.metLevel > b ? m.metLevel - b : 0) + (safari.includes(at) !== (m.ball === 5) ? 1000 : 0);
-    const [at, lo, hi] = found.reduce((best, o) => (off(o) < off(best) ? o : best));
+    const [at, lo, hi, ground, relearn, alpha] = found.reduce((best, o) => (off(o) < off(best) ? o : best));
+    if (strict && ground !== undefined && "encounter" in m.x) m.x.encounter = ground;
+    if (strict && alpha && "alpha" in m.x) [m.x.alpha, m.x.scale] = [1, 255];
+    if (strict && relearn && save.has("relearn")) m.relearn = [...relearn];
     if (safari.length && safari.includes(at)) m.ball = 5;
     else if (safari.length && m.ball === 5) m.ball = 4;
     m.originGame = game;
@@ -157,21 +171,27 @@ function transfer(games: number[], m: Mon, at: number) {
 
 // anew forgets where the pokemon says it's from, for ones that are being made from scratch
 export function placeEncounter(save: SaveFile, m: Mon, ownGameOnly = false, anew = false): boolean {
+  const ok = place(save, m, ownGameOnly, anew);
+  if (save.monExt === "pb8" && !m.eggLocation) m.eggLocation = 0xffff;
+  return ok;
+}
+
+function place(save: SaveFile, m: Mon, ownGameOnly: boolean, anew: boolean): boolean {
   const gen = save.gen;
   const og = GEN_OF[m.originGame];
   const keep = !anew;
   if (ownGameOnly && !(checked(save, m) && encounterIssue(save, m))) return true;
-  if (save.monExt === "pb7") return !!ORDER[m.originGame]?.includes(42) && tryGames(ORDER[m.originGame], m, keep);
+  if (save.monExt === "pb7") return !!ORDER[m.originGame]?.includes(42) && tryGames(save, ORDER[m.originGame], m, keep);
   if (og === 8 || og === 9 || ((og === 6 || og === 7) && gen > og)) {
     if (gen < og) return false;
-    if (ownGameOnly && tryGames([m.originGame], m, keep)) return true;
-    return tryGames(ORDER[m.originGame], m, keep);
+    if (ownGameOnly && tryGames(save, [m.originGame], m, keep)) return true;
+    return tryGames(save, ORDER[m.originGame], m, keep);
   }
   if (gen < 3 || gen > 7) return false;
-  if (ownGameOnly && og === gen && tryGames([m.originGame], m, keep)) return true;
+  if (ownGameOnly && og === gen && tryGames(save, [m.originGame], m, keep)) return true;
   const own = og === gen ? m.originGame : FIRST[gen];
-  if (tryGames(ORDER[own], m, keep)) return true;
-  for (let g = gen - 1; g >= 5; g--) if (tryGames(ORDER[FIRST[g]], m, false)) return true;
+  if (tryGames(save, ORDER[own], m, keep)) return true;
+  for (let g = gen - 1; g >= 5; g--) if (tryGames(save, ORDER[FIRST[g]], m, false)) return true;
   if (gen === 4) return transfer(ORDER[3], m, PAL_PARK);
   return gen >= 5 && (transfer(ORDER[12], m, POKE_TRANSFER) || transfer(ORDER[3], m, POKE_TRANSFER));
 }
@@ -188,7 +208,7 @@ export function fixEncounter(save: SaveFile, m: Mon) {
       m.x.metTime = 0;
       return;
     }
-    const off = ([, a, b]: Slot) => (m.metLevel < a ? a - m.metLevel : m.metLevel > b ? m.metLevel - b : 0);
+    const off = ([, a, b]: Spot) => (m.metLevel < a ? a - m.metLevel : m.metLevel > b ? m.metLevel - b : 0);
     const [at, lo, hi] = found.reduce((best, o) => (off(o) < off(best) ? o : best));
     m.metLocation = at;
     m.metLevel = Math.max(lo, Math.min(hi, m.metLevel, m.level));

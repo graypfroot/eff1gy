@@ -57,7 +57,7 @@ const STORED = new Set(["Xerneas-Neutral"]);
 // pokeapi has these three on slow. dipplin is erratic like applin and hydrapple, the teacups are medium fast, real saves agree
 const GROWTH = { 1011: 5, 1012: 2, 1013: 2 };
 
-export async function build({ file, dex, itemGen, maxSpecies, maxMove, maxItem, hasSpecies, hasForm = () => true, hasMove, locationGen, keepLocation = () => true, extraLocations = {}, extraItems = {} }) {
+export async function build({ file, dex, itemGen, maxSpecies, maxMove, maxItem, hasSpecies, hasForm = () => true, hasMove, locationGen, keepLocation = () => true, extraLocations = {}, extraItems = {}, pp = {}, body = null }) {
   const [speciesCsv, expCsv, itemIdx, itemNames, locIdx, locNames] = await Promise.all(
     ["pokemon_species", "experience", "item_game_indices", "item_names", "location_game_indices", "location_names"].map(csv));
 
@@ -110,6 +110,8 @@ export async function build({ file, dex, itemGen, maxSpecies, maxMove, maxItem, 
         formCount += data.filter(Boolean).length - 1;
       }
     }
+    if (body) (entry.f ?? [entry]).forEach((x, j) => { if (x) [x.h, x.w] = body[`${n}-${j}`] ?? body[`${n}-0`]; });
+    if (body && entry.f) [entry.h, entry.w] = body[`${n}-0`];
     species.push(entry);
   }
 
@@ -122,7 +124,7 @@ export async function build({ file, dex, itemGen, maxSpecies, maxMove, maxItem, 
   const moves = [null];
   for (let n = 1; n <= maxMove; n++) {
     const m = moveByNum.get(n);
-    moves.push(m && hasMove(m) ? { n: m.name, t: m.type, pp: m.pp } : null);
+    moves.push(m && hasMove(m) ? { n: m.name, t: m.type, pp: pp[n] ?? m.pp } : null);
   }
 
   const itemName = new Map(itemNames.filter((r) => r.local_language_id === EN).map((r) => [r.item_id, r.name]));

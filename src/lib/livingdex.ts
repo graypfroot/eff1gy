@@ -2,6 +2,7 @@ import { check, type Learnsets } from "./check";
 import { placeEncounter } from "./encounters";
 import { buildGift, gifts } from "./giftdb";
 import { fixRng, legalize, type LegalizeOptions } from "./legalize";
+import { finish, naturalMoves } from "./likegame";
 import type { Loc, Mon, SaveFile } from "./model";
 
 export interface DexOptions {
@@ -31,8 +32,10 @@ export function livingDex(save: SaveFile, make: () => Mon, learn: Learnsets | nu
     if (save.has("origin")) m.originGame = save.ownGame;
     placeEncounter(save, m, false, true);
     if (opts.shiny) save.setShiny(m, true);
+    naturalMoves(save, m, learn);
     legalize(save, m, learn, fix);
     fixRng(save, m, true);
+    finish(save, m, learn);
     m.dirty = true;
     return { m, ok: !m.bad && check(save, m, learn).length === 0 };
   };

@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { loadLevels, type Levels } from "./levels";
 import { expForLevel, maxPP } from "./data";
 import type { Gender, Mon, SaveFile } from "./model";
 import { ribbonIssues } from "./ribbons";
@@ -24,6 +25,7 @@ export interface Learnsets {
   need(species: number, move: number, gens: number[]): number;
   list(species: number, gens: number[], level: number): number[];
   eggOnly(species: number, move: number, gens: number[]): boolean;
+  levels?: Levels | null;
   only?: number[];
   from?: Record<number, Learnsets | null>;
 }
@@ -165,7 +167,14 @@ export function rngIssue(save: SaveFile, m: Mon): Issue | null {
 
 const loaded = new Map<number, Promise<Learnsets | null>>();
 
+const whole = new Map<string, Promise<Learnsets | null>>();
 export function loadLearnsets(save: SaveFile): Promise<Learnsets | null> {
+  let hit = whole.get(save.monExt);
+  if (!hit) whole.set(save.monExt, (hit = Promise.all([loadMoves(save), loadLevels()]).then(([l, levels]) => l && { ...l, levels })));
+  return hit;
+}
+
+function loadMoves(save: SaveFile): Promise<Learnsets | null> {
   if (SIDE[save.monExt]) return sideLearnsets(save.monExt);
   if (!MAINLINE.has(save.monExt)) return Promise.resolve(null);
   const gen = save.gen;

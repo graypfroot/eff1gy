@@ -25,4 +25,7 @@ await build({
   hasMove: real,
   locationGen: 0,
   extraLocations: places,
+  // arceus has its own pp for a lot of moves, and how big each one is decides two more numbers in the save
+  pp: JSON.parse(readFileSync(new URL("./data/pla-pp.json", import.meta.url), "utf8")),
+  body: JSON.parse(readFileSync(new URL("./data/pla-body.json", import.meta.url), "utf8")),
 });

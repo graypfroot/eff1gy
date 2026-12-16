@@ -210,7 +210,7 @@ export function applyShowdown(save: SaveFile, base: Mon, set: ShowdownSet): Impo
   const field = (k: string) => fields.find((f) => f.key === k);
   if (set.tera && field("teraOrig")) {
     const v = byName(field("teraOrig")!.options ?? [], set.tera);
-    if (v !== undefined) m.x.teraOrig = v;
+    if (v !== undefined) m.x.teraOver = v;
   }
   if ((set.gmax || found.gmax) && field("gmax")) m.x.gmax = 1;
   if (set.dynamax !== undefined && field("dynamax")) m.x.dynamax = Math.max(0, Math.min(10, set.dynamax));

@@ -1,8 +1,9 @@
 import { t } from "./i18n";
 import { check, type Learnsets } from "./check";
-import { placeEncounter } from "./encounters";
+import { placeEncounter, seenCaught } from "./encounters";
 import { buildGift, gifts } from "./giftdb";
 import { fixRng, legalize, type LegalizeOptions } from "./legalize";
+import { finish, naturalMoves } from "./likegame";
 import type { Mon, SaveFile } from "./model";
 import { applyShowdown, type Imported, type ShowdownSet } from "./showdown";
 
@@ -65,17 +66,19 @@ export function buildSet(save: SaveFile, make: () => Mon, set: ShowdownSet, lear
     const m = r.mon;
     if (save.has("origin")) m.originGame = save.ownGame;
     if (!start(m)) return;
+    if (!set.moves.length) naturalMoves(save, m, learn);
     fixRng(save, m, true, want.ivs);
     legalize(save, m, learn, fix);
-    fixRng(save, m, true, want.ivs);
+    fixRng(save, m, true, want.ivs, (save.gen === 3 || save.gen === 4) && (m.eggLocation > 0 || (save.gen === 3 && m.metLevel === 0)));
+    finish(save, m, learn);
     m.dirty = true;
     judge(m);
   };
   const score = () => (best as { score: number } | null)?.score ?? Infinity;
 
-  // before gen 5 a caught pokemon's ivs come with its pid, an egg's don't. so eggs go first there
+  // before gen 5 a caught pokemon's ivs come with its pid, and in sword/shield with everything else about it. an egg's don't, so eggs go first there
   const eggs = !!HATCHED[save.ownGame] && breeds(want.species);
-  const early = save.gen === 3 || save.gen === 4;
+  const early = save.gen === 3 || save.gen === 4 || ["pk8", "pb8"].includes(save.monExt) || (save.gen > 7 && !seenCaught(save, want));
   if (eggs && early) build((m) => hatch(save, m));
   if (score()) build((m) => placeEncounter(save, m, false, true));
   if (score() && eggs && !early) build((m) => hatch(save, m));

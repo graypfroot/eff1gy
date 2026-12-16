@@ -1,3 +1,4 @@
+import { localName } from "../names";
 import { clamp, rand32, u16le, w16le } from "../bytes";
 import { placeEncounter } from "../encounters";
 import { type GenData, type SpeciesInfo } from "../data";
@@ -343,8 +344,8 @@ export abstract class SCSave extends SaveFile {
     m.dirty = true;
   }
 
-  override defaultName(species: number) {
-    return cleanText16(this.data.species[species]?.n ?? "", this.nickLen);
+  override defaultName(species: number, language = 2) {
+    return cleanText16(localName(language, species) ?? this.data.species[species]?.n ?? "", this.nickLen);
   }
 
   override nature(m: Mon) {
@@ -412,12 +413,12 @@ export abstract class SCSave extends SaveFile {
     const t = this.trainer;
     const species = this.cfg.starter ?? this.data.species.findIndex((s) => s !== null);
     m.species = species;
-    m.nickname = this.defaultName(species);
     m.otName = t.name;
     m.tid = t.tid;
     m.sid = t.sid;
     m.otGender = t.gender;
     m.language = this.language || 2;
+    m.nickname = this.defaultName(species, m.language);
     m.originGame = this.cfg.names[this.version] ? this.version : this.cfg.version;
     m.level = 5;
     m.metLevel = 5;
@@ -449,6 +450,7 @@ export abstract class SCSave extends SaveFile {
     if (this.canSetGender(m)) m.genderId = (rand32() & 0xff) < (info?.g ?? 127) ? 1 : 0;
     this.setMove(m, 0, 33);
     placeEncounter(this, m, true);
+    if (m.x.obedience !== undefined) m.x.obedience = m.metLevel;
     return m;
   }
 

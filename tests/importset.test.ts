@@ -51,7 +51,7 @@ describe("showdown sets that get made legal", () => {
 
   it("picks places and levels that make sense in scarlet and violet", async () => {
     const [tusk, valiant, mienfoo] = await bring("sv", "Great Tusk\n\nIron Valiant\n\nMienfoo\nLevel: 5");
-    expect([tusk.m.originGame, tusk.m.metLocation, tusk.m.metLevel]).toEqual([50, 124, 52]);
+    expect([tusk.m.originGame, tusk.m.metLocation, tusk.m.metLevel]).toEqual([50, 24, 45]);
     expect([valiant.m.originGame, valiant.m.metLocation]).toEqual([51, 128]);
     expect([mienfoo.m.eggLocation, mienfoo.m.metLevel]).toEqual([30023, 1]);
     expect([tusk.left, valiant.left, mienfoo.left]).toEqual([[], [], []]);

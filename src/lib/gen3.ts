@@ -622,12 +622,12 @@ export class SaveGen3 extends SaveFile {
     const t = this.trainer;
     const mine = this.mine;
     m.species = 1;
-    m.nickname = this.defaultName(1);
     m.otName = t.name;
     m.tid = t.tid;
     m.sid = t.sid;
     m.otGender = t.gender;
     m.language = mine?.language ?? this.party.find((p) => !p.bad)?.language ?? 2;
+    m.nickname = this.defaultName(1, m.language);
     m.originGame = this.ownGame;
     m.level = 5;
     m.metLevel = 5;

@@ -233,6 +233,7 @@ function encodeCore(m: Mon, L: PkLayout, D: GenData): Uint8Array {
   const had = m.raw !== null;
   if (m.raw) d.set(decryptPk(m.raw, L).subarray(0, L.stored));
   else d[L.affixed] = 0xff;
+  const was = [u16le(d, 8), d[0x24], d[L.height], d[L.weight]];
   if (L.ext !== "pa8") writeModern(d, 0x34, 0x40, 111, 0x3c, m.ribbons);
 
   w32le(d, 0, m.ec);
@@ -291,6 +292,14 @@ function encodeCore(m: Mon, L: PkLayout, D: GenData): Uint8Array {
   d[L.weight] = m.x.weight ?? 0;
   if (L.scale >= 0) d[L.scale] = m.x.scale ?? 0;
   L.write(d, m);
+  const body = speciesInfo(D, m.species, m.form);
+  if (L.ext === "pa8" && body?.h && body.w && (!had || [u16le(d, 8), d[0x24], d[L.height], d[L.weight]].some((v, i) => v !== was[i]))) {
+    // how big it is, in centimeters and tenths of a kilo
+    const tall = f(f(f(d[L.height] / 255) * f(0.40000004)) + f(0.8)), heavy = f(f(f(d[L.weight] / 255) * f(0.40000004)) + f(0.8));
+    const view = new DataView(d.buffer);
+    view.setFloat32(0xac, f(tall * body.h), true);
+    view.setFloat32(0xb0, f(f(tall * heavy) * body.w), true);
+  }
 
   const max = L.stats(m, speciesInfo(D, m.species, m.form))[0];
   w16le(d, L.hpCur, m.hp < 0 ? max : Math.min(m.hp, max));
@@ -506,6 +515,8 @@ export const PA8: PkLayout = {
     m.x.alpha = m.x.noble = m.x.alphaMove = 0;
     for (const k of GV_KEYS) m.x[k] = 0;
     m.xs.purchased = m.xs.mastered = "0000000000000000";
+    m.x.scale = m.x.height;
+    m.ball = 28;
   },
   stats: statsLA,
 };
@@ -569,9 +580,12 @@ export const PA9: PkLayout = {
   write(d, m) {
     if ((d[0x23] !== 0) !== !!m.x.alpha) d[0x23] = m.x.alpha ? 1 : 0;
     d[0x11f] = m.x.obedience ?? 0;
+    for (let i = 0; i * 2 < (m.xs.plus ?? "").length; i++) d[0xd6 + i] |= parseInt(m.xs.plus.slice(i * 2, i * 2 + 2), 16);
   },
   init(m) {
     m.x.alpha = m.x.obedience = 0;
+    // z-a only ever uses scale
+    m.x.height = m.x.weight = 0;
   },
   stats: statsMain,
 };

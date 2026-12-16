@@ -1,5 +1,6 @@
 import { bcd, clamp, padded, rand32, same, u16be, u24be, w16be, w24be, wbcd } from "./bytes";
 import { DATA, type GenData } from "./data";
+import { family } from "./encounters";
 import { newMon, SaveFile, type Box, type Feature, type Gender, type Loc, type Mon, type Pocket } from "./model";
 import { decodeText, encodeText, GB, GB_JP, sanitize, type Charset } from "./text";
 import type { GameEvents, RawBlock } from "./model";
@@ -336,7 +337,8 @@ const pack1: Pack = (m, party) => {
   if (!m.raw || m.raw[0] !== internal) {
     out[5] = TYPE_ID[info.t[0]] ?? 0;
     out[6] = TYPE_ID[info.t[1] ?? info.t[0]] ?? 0;
-    out[7] = info.c;
+    // it keeps the catch rate of what it was when it got caught
+    out[7] = D1.species[family(m.species).at(-1)!]?.c ?? info.c;
   }
   const s = statsGB(D1, m);
   out[0] = internal;

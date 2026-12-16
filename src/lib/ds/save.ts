@@ -1,3 +1,4 @@
+import { localName } from "../names";
 import { rand32, u16le, w16le } from "../bytes";
 import { rollMethod1 } from "../rng";
 import { placeEncounter } from "../encounters";
@@ -181,12 +182,12 @@ export abstract class SaveDS extends SaveFile {
     const mine = this.mine;
     const info = this.data.species[1]!;
     m.species = 1;
-    m.nickname = this.defaultName(1);
     m.otName = t.name;
     m.tid = t.tid;
     m.sid = t.sid;
     m.otGender = t.gender;
     m.language = mine?.language ?? this.language;
+    m.nickname = this.defaultName(1, m.language);
     m.originGame = this.ownGame;
     m.level = 5;
     m.metLevel = 5;
@@ -211,17 +212,20 @@ export abstract class SaveDS extends SaveFile {
   isShiny = shinyDs;
   cleanText = (s: string, max: number) => this.fmt.text.clean(s, max);
 
-  override defaultName(species: number) {
+  override defaultName(species: number, language = 2) {
+    const own = localName(language, species) ?? "";
+    const local = this.cleanText(this.gen === 4 ? own.toUpperCase() : own, this.nickLen);
+    if (local) return local;
     const name = (this.data.species[species]?.n ?? "").replace(/^Nidoran-F$/, "Nidoran♀").replace(/^Nidoran-M$/, "Nidoran♂");
     return this.cleanText(this.gen === 4 ? name.toUpperCase() : name, this.nickLen);
   }
 
   override setSpecies(m: Mon, species: number) {
     if (!this.data.species[species]) return;
-    const wasDefault = !this.data.species[m.species] || m.nickname === this.defaultName(m.species);
+    const wasDefault = !this.data.species[m.species] || m.nickname === this.defaultName(m.species, m.language);
     m.species = species;
     m.form = 0;
-    if (wasDefault && !m.isEgg) m.nickname = this.defaultName(species);
+    if (wasDefault && !m.isEgg) m.nickname = this.defaultName(species, m.language);
     const info = infoOf(this.fmt, m)!;
     if (this.gen === 5 && m.x.hiddenAbility && info.h) m.ability = info.h;
     else {

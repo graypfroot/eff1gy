@@ -1,3 +1,4 @@
+import { localName } from "../names";
 import { clamp, rand32, u16le, u32le, w16le, w32le } from "../bytes";
 import type { GenData } from "../data";
 import { crc16ccitt } from "../hash";
@@ -387,12 +388,12 @@ export class Save3DS extends SaveFile {
     const st = this.at[this.L.status];
     const [country, region, console] = this.L.geo;
     m.species = 1;
-    m.nickname = this.defaultName(1);
     m.otName = t.name;
     m.tid = t.tid;
     m.sid = t.sid;
     m.otGender = t.gender & 1;
     m.language = this.language || 2;
+    m.nickname = this.defaultName(1, m.language);
     m.originGame = this.version in this.L.titles ? this.version : +Object.keys(this.L.titles)[0];
     m.level = 5;
     m.metLevel = 5;
@@ -425,8 +426,8 @@ export class Save3DS extends SaveFile {
   isShiny = isShiny67;
   cleanText = (s: string, max: number) => sanitizeText(s, max);
 
-  override defaultName(species: number) {
-    return this.cleanText(this.data.species[species]?.n ?? "", this.nickLen);
+  override defaultName(species: number, language = 2) {
+    return this.cleanText(localName(language, species) ?? this.data.species[species]?.n ?? "", this.nickLen);
   }
 
   setShiny(m: Mon, shiny: boolean) {

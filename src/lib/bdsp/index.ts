@@ -235,12 +235,12 @@ export class SaveBDSP extends SwitchSave {
     const t = this.trainer;
     const mine = this.party.find((p) => !p.bad && p.tid === t.tid && p.sid === t.sid);
     m.species = 387;
-    m.nickname = this.defaultName(m.species);
     m.otName = t.name;
     m.tid = t.tid;
     m.sid = t.sid;
     m.otGender = t.gender;
     m.language = this.language || 2;
+    m.nickname = this.defaultName(m.species, m.language);
     m.originGame = this.version;
     m.level = 5;
     m.metLevel = 5;

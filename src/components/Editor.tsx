@@ -158,7 +158,7 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, chec
             <label>{t("Nickname")}</label>
             <div className="row">
               <Text value={m.nickname} max={save.nickLen} clean={save.cleanText}
-                onChange={(s) => edit(() => { m.nickname = s; m.isNicknamed = s !== save.defaultName(m.species) && s !== info.n; })} />
+                onChange={(s) => edit(() => { m.nickname = s; m.isNicknamed = s !== save.defaultName(m.species, m.language) && s !== info.n; })} />
             </div>
             <label>{t("Level")}</label>
             <div className="row">

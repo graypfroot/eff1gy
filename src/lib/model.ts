@@ -1,5 +1,6 @@
 import type { GenData, SpeciesInfo } from "./data";
 import { expForLevel, levelForExp, maxPP } from "./data";
+import { localName } from "./names";
 
 export type Option = [value: number, label: string];
 
@@ -358,20 +359,21 @@ export abstract class SaveFile {
   setSpecies(m: Mon, species: number) {
     const next = this.data.species[species];
     if (!next) return;
-    const wasDefault = !this.data.species[m.species] || m.nickname === this.defaultName(m.species);
+    const wasDefault = !this.data.species[m.species] || m.nickname === this.defaultName(m.species, m.language);
     m.species = species;
     m.form = 0;
     const forms = this.formOptions(m);
     if (forms.length && !forms.some(([v]) => v === 0)) m.form = forms[0][0];
-    if (wasDefault && !m.isEgg) m.nickname = this.defaultName(species);
+    if (wasDefault && !m.isEgg) m.nickname = this.defaultName(species, m.language);
     const abilities = this.abilityOptions(m);
     if (abilities.length && !abilities.some(([v]) => v === this.abilityValue(m))) this.setAbility(m, abilities[0][0]);
     m.exp = expForLevel(this.data, species, m.level);
     m.dirty = true;
   }
 
-  defaultName(species: number) {
-    return this.cleanText((this.data.species[species]?.n ?? "").toUpperCase(), this.nickLen);
+  defaultName(species: number, language = 2) {
+    const own = this.gen > 2 ? this.cleanText((localName(language, species) ?? "").toUpperCase(), this.nickLen) : "";
+    return own || this.cleanText((this.data.species[species]?.n ?? "").toUpperCase(), this.nickLen);
   }
 
   setLevel(m: Mon, level: number) {

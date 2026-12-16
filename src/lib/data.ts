@@ -11,6 +11,8 @@ export interface SpeciesInfo {
   c: number;
   a?: string[];
   ai?: number[];
+  h?: number;
+  w?: number;
   f?: SpeciesInfo[];
 }
 

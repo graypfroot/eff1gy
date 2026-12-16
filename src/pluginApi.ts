@@ -65,7 +65,7 @@ function apply(save: SaveFile, m: Mon, patch: unknown) {
   if (ball !== undefined && save.lists.balls.some(([v]) => v === ball)) m.ball = ball;
   if (typeof p.nickname === "string") {
     m.nickname = save.cleanText(p.nickname, save.nickLen);
-    m.isNicknamed = m.nickname !== save.defaultName(m.species);
+    m.isNicknamed = m.nickname !== save.defaultName(m.species, m.language);
   }
   const fr = int(p.friendship, 0, 255);
   if (fr !== undefined) m.friendship = fr;
