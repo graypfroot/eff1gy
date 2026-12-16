@@ -88,7 +88,8 @@ gh attestation verify Eff1gy-Setup.exe --repo graypfroot/eff1gy
 ## What it does
 
 - edit party and boxes (species, moves, stats, IVs/EVs, shiny, nature, ability, held item, met info...)
-- trainer info and bag
+- trainer info and bag. add all fills a whole pouch at once, as many of each as you want
+- unlock clothing (tools menu) in x/y, sun/moon if you play as the boy, scarlet/violet and legends z-a
 - drag pokemon around, ctrl+drag (option+drag on mac) to copy, copy/paste between different games
 - undo/redo
 - batch edit a box or everything at once
