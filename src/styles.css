@@ -217,6 +217,7 @@ img { -webkit-user-drag: none; }
 .combo-opt.sel { color: var(--accent); }
 .combo-empty { padding: 10px; color: var(--text-3); text-align: center; }
 .opt-icon { width: 22px; height: 22px; flex: none; display: grid; place-items: center; }
+.opt-icon:has(img:not(.item-img)) { width: 30px; }
 .opt-icon img { max-width: 30px; max-height: 26px; image-rendering: pixelated; }
 .dot-type { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 
