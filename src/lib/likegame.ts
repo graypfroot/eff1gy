@@ -10,7 +10,7 @@ import { AV_KEYS as AV } from "./lgpe/pb7";
 
 const FRIENDSHIP = friendship as Record<string, number[]>;
 // which bit is which move
-const FLAGS = flags as { za: number[]; pla: number[] };
+const FLAGS = flags as { za: number[]; za2: number[]; pla: number[] };
 
 // a pokemon the game made has more filled in than what you see: what it remembers, who had it, what it hatched with.
 // this does that for the ones made from scratch. all of it comes from looking at lots of real ones
@@ -84,7 +84,10 @@ export function finish(save: SaveFile, m: Mon, learn: Learnsets | null) {
   }
   // z-a marks every move that's been upgraded, arceus every one that's been mastered
   if (save.monExt === "pa9") m.moves.forEach((mv, i) => { if (!mv) m.pp[i] = 35; });
-  if (save.monExt === "pa9") m.xs.plus = [...hex(FLAGS.za, known(save, m, learn), 34)].map((v) => v.toString(16).padStart(2, "0")).join("");
+  if (save.monExt === "pa9") {
+    const has = known(save, m, learn);
+    m.xs.plus = [...hex(FLAGS.za, has, 34), ...hex(FLAGS.za2, has, 10)].map((v) => v.toString(16).padStart(2, "0")).join("");
+  }
   if (save.monExt === "pa8") m.xs.mastered = [...hex(FLAGS.pla, known(save, m, learn), 8)].reverse().map((v) => v.toString(16).padStart(2, "0")).join("").toUpperCase();
   // every level up in let's go gives a point in one stat. giving all of them that many always covers it
   if (save.monExt === "pb7") for (const k of AV) m.x[k] = Math.max(m.x[k] ?? 0, Math.min(200, m.level - m.metLevel));

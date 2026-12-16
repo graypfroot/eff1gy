@@ -4,8 +4,8 @@ import rawSpots from "../data/spots.json";
 import type { Mon, SaveFile } from "./model";
 
 type Slot = [number, number, number];
-// a spot can also know what gen 4 says it stood on (or -1 if nobody's seen one there, the game's data just says so), the moves a gift came with, and if it's an alpha
-type Spot = [at: number, lo: number, hi: number, ground?: number, relearn?: number[], alpha?: number];
+// a spot can also know what gen 4 says it stood on (or -1 if nobody's seen one there, the game's data just says so), the moves a gift came with, and if it always has the same middle size like one off catches do
+type Spot = [at: number, lo: number, hi: number, ground?: number, relearn?: number[], middle?: number];
 type Table = Record<string, Slot[]>;
 const DATA = raw as unknown as { prevo: Record<string, number>; outbreaks: number[][]; games: Record<string, Table>; dens?: Record<string, number[]>; anywhere?: Record<string, number[]> };
 
@@ -173,10 +173,10 @@ function tryGames(save: SaveFile, games: number[], m: Mon, keepPlace: boolean, s
     const safari = SAFARI_SPOTS[GEN_OF[game]] ?? [];
     const off = ([at, a, b]: Spot) =>
       (m.metLevel < a ? a - m.metLevel : m.metLevel > b ? m.metLevel - b : 0) + (safari.includes(at) !== (m.ball === 5) ? 1000 : 0);
-    const [at, lo, hi, ground, relearn, alpha] = found.reduce((best, o) => (off(o) < off(best) ? o : best));
+    const [at, lo, hi, ground, relearn, middle] = found.reduce((best, o) => (off(o) < off(best) ? o : best));
     if (strict) stoodOn(m, GEN_OF[game] === 4 ? ground ?? 0 : 0);
-    if (strict && alpha && "alpha" in m.x) [m.x.alpha, m.x.scale] = [1, 255];
-    if (strict && relearn && save.has("relearn")) m.relearn = [...relearn];
+    if (strict && middle && "scale" in m.x) m.x.scale = 128;
+    if (strict && relearn?.length && save.has("relearn")) m.relearn = [...relearn];
     if (safari.length && safari.includes(at)) m.ball = 5;
     else if (safari.length && m.ball === 5) m.ball = 4;
     m.originGame = game;

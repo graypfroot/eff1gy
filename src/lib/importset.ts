@@ -45,8 +45,18 @@ function lost(save: SaveFile, want: Mon, m: Mon, set: ShowdownSet) {
 
 // a set says nothing about where the pokemon came from, so this tries the ways it could really have been got (caught, hatched, an event)
 // and keeps the legal one that's closest to the set
-export function buildSet(save: SaveFile, make: () => Mon, set: ShowdownSet, learn: Learnsets | null, fix: LegalizeOptions = {}): Imported | { error: string } {
-  const plain = applyShowdown(save, make(), set);
+export function buildSet(save: SaveFile, make: () => Mon, set: ShowdownSet, learn: Learnsets | null, fix: LegalizeOptions = {}, form?: number): Imported | { error: string } {
+  const dress = () => {
+    const r = applyShowdown(save, make(), set);
+    if (!("error" in r) && form !== undefined && form !== r.mon.form) {
+      r.mon.form = form;
+      const own = save.abilityOptions(r.mon);
+      if (own.length && !own.some(([v]) => v === save.abilityValue(r.mon))) save.setAbility(r.mon, own[0][0]);
+      save.fixup(r.mon);
+    }
+    return r;
+  };
+  const plain = dress();
   if ("error" in plain) return plain;
   const want = plain.mon;
   let best: { mon: Mon; score: number } | null = null;
@@ -56,7 +66,7 @@ export function buildSet(save: SaveFile, make: () => Mon, set: ShowdownSet, lear
     if (!best || score < best.score) best = { mon: m, score };
   };
   const build = (start: (m: Mon) => boolean) => {
-    const r = applyShowdown(save, make(), set);
+    const r = dress();
     if ("error" in r) return;
     const m = r.mon;
     if (save.has("origin")) m.originGame = save.ownGame;

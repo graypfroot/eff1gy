@@ -580,7 +580,8 @@ export const PA9: PkLayout = {
   write(d, m) {
     if ((d[0x23] !== 0) !== !!m.x.alpha) d[0x23] = m.x.alpha ? 1 : 0;
     d[0x11f] = m.x.obedience ?? 0;
-    for (let i = 0; i * 2 < (m.xs.plus ?? "").length; i++) d[0xd6 + i] |= parseInt(m.xs.plus.slice(i * 2, i * 2 + 2), 16);
+    // the moves from the dlc go in a second row, further up
+    for (let i = 0; i * 2 < (m.xs.plus ?? "").length; i++) d[i < 34 ? 0xd6 + i : 0x94 + i - 34] |= parseInt(m.xs.plus.slice(i * 2, i * 2 + 2), 16);
   },
   init(m) {
     m.x.alpha = m.x.obedience = 0;

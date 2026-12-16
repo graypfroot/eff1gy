@@ -1,8 +1,8 @@
 import { check, type Learnsets } from "./check";
-import { placeEncounter } from "./encounters";
+import { rand32 } from "./bytes";
 import { buildGift, gifts } from "./giftdb";
-import { fixRng, legalize, type LegalizeOptions } from "./legalize";
-import { finish, naturalMoves } from "./likegame";
+import { buildSet } from "./importset";
+import type { LegalizeOptions } from "./legalize";
 import type { Loc, Mon, SaveFile } from "./model";
 
 export interface DexOptions {
@@ -23,21 +23,11 @@ export function livingDex(save: SaveFile, make: () => Mon, learn: Learnsets | nu
   const done = (r: { m: Mon; ok: boolean } | null) => !!r && r.ok && shinyOk(r.m);
 
   const build = (species: number, form: number, level: number) => {
-    const m = make();
-    save.setSpecies(m, species);
-    m.form = form;
-    if (m.species !== species || !save.info(m)) return null;
-    save.setLevel(m, level);
-    if (save.has("met") && m.metLevel > m.level) m.metLevel = m.level;
-    if (save.has("origin")) m.originGame = save.ownGame;
-    placeEncounter(save, m, false, true);
-    if (opts.shiny) save.setShiny(m, true);
-    naturalMoves(save, m, learn);
-    legalize(save, m, learn, fix);
-    fixRng(save, m, true);
-    finish(save, m, learn);
-    m.dirty = true;
-    return { m, ok: !m.bad && check(save, m, learn).length === 0 };
+    const roll = rand32();
+    const ivs = Object.fromEntries(["HP", "Atk", "Def", "Spe", "SpA", "SpD"].map((k, i) => [k, (roll >>> (i * 5)) & 31]));
+    const r = buildSet(save, make, { species: save.data.species[species]!.n, level, shiny: opts.shiny, moves: [], evs: {}, ivs }, learn, fix, form);
+    if ("error" in r || r.mon.species !== species) return null;
+    return { m: r.mon, ok: !r.mon.bad && check(save, r.mon, learn).length === 0 };
   };
 
   const events = gifts(save);
