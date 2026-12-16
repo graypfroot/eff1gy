@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { openSave, PARTY, type Mon, type SaveFile } from "../src/lib";
 import { applyBatch } from "../src/lib/batch";
 import { check, loadLearnsets, rngIssue } from "../src/lib/check";
-import { legalize } from "../src/lib/legalize";
+import { leftovers } from "../src/lib/leftovers";
+import { fixRng, legalize } from "../src/lib/legalize";
 import { applyShowdown, parseShowdown, toShowdown } from "../src/lib/showdown";
 import { encounterIssue, placeEncounter } from "../src/lib/encounters";
 import { adopt } from "../src/lib/transfer";
@@ -328,12 +329,86 @@ describe("ribbons on 3DS and Switch games", () => {
   });
 });
 
+describe("things only tools leave behind", () => {
+  const cases: [string, string, number, (m: Mon) => void][] = [
+    ["a met level without a place", "c", 25, (m) => { m.metLevel = 5; m.metLocation = 0; }],
+    ["no time of day", "c", 25, (m) => { m.metLevel = 5; m.metLocation = 10; m.x.metTime = 0; }],
+    ["memory ribbon bits", "oras", 25, (m) => { m.x.memoryBits = 1; }],
+    ["a feeling that can't go with the memory", "oras", 25, (m) => { m.x.otMemory = 1; m.x.otFeeling = 10; }],
+    ["battle ready in its own game", "swsh", 25, (m) => { m.x.battleVersion = 44; }],
+    ["the wrong sparkle from the max lair", "swsh", 144, (m) => { m.metLocation = 244; m.pid = (((m.tid ^ m.sid ^ 0x1234) << 16) | 0x1234) >>> 0; }],
+  ];
+  it.each(cases)("spots and fixes %s", async (_, kind, species, spoil) => {
+    const s = await open(kind);
+    const learn = await loadLearnsets(s);
+    const m = make(s, species, []);
+    expect(leftovers(s, m, learn)).toEqual([]);
+    spoil(m);
+    const found = leftovers(s, m, learn);
+    expect(found).toHaveLength(1);
+    expect(texts(s, m, learn)).toContain(found[0].text);
+    found[0].fix();
+    expect(leftovers(s, m, learn)).toEqual([]);
+  });
+
+  it("wants egg moves to have come with the egg", async () => {
+    const s = await open("oras");
+    const learn = await loadLearnsets(s);
+    const m = make(s, 133, [33, 273]);
+    m.eggLocation = 60002;
+    m.metLevel = 1;
+    m.relearn = [0, 0, 0, 0];
+    expect(leftovers(s, m, learn)).toHaveLength(1);
+    leftovers(s, m, learn)[0].fix();
+    expect(m.relearn).toContain(273);
+    expect(leftovers(s, m, learn)).toEqual([]);
+  });
+
+  it("keeps those bytes when it saves", async () => {
+    for (const [kind, key] of [["oras", "memoryBits"], ["swsh", "battleVersion"]]) {
+      const s = await open(kind);
+      const m = make(s, 25, []);
+      m.x[key] = kind === "oras" ? 2 : 44;
+      expect(s.importMon(s.exportMon(m)!)!.x[key]).toBe(m.x[key]);
+      m.x[key] = 0;
+      expect(s.importMon(s.exportMon(m)!)!.x[key] ?? 0).toBe(0);
+    }
+  });
+});
+
 describe("gen 3/4 rng", () => {
   it("tells game-made PIDs and IVs from made-up ones", async () => {
     const { pidIvMethod, rollMethod1 } = await import("../src/lib/rng");
     const real = rollMethod1(() => true, 0x1234)!;
     expect(pidIvMethod(real.pid, real.ivs)).toBe(1);
     expect(pidIvMethod(0x12345678, [31, 31, 31, 31, 31, 31])).toBe(0);
+  });
+
+  it("knows how Colosseum and XD roll, and fixes the ones that aren't", async () => {
+    const { cubePattern, rollCube } = await import("../src/lib/rng");
+    const real = rollCube(() => true, 0x1234)!;
+    expect(cubePattern(real.pid, real.ivs)).toBe(true);
+    expect(cubePattern(0x12345678, [31, 31, 31, 31, 31, 31])).toBe(false);
+
+    for (const kind of ["e", "hgss", "oras"]) {
+      const s = await open(kind);
+      const m = make(s, 197, [33], 40);
+      m.originGame = 15;
+      m.fateful = true;
+      m.pid = m.ec = 0x12345678;
+      m.ivs = [31, 31, 31, 31, 31, 31];
+      const said = () => check(s, m).filter((i) => i.text.includes("pattern")).length;
+      expect(said(), kind).toBe(1);
+      const nature = s.nature(m);
+      const gender = s.gender(m);
+      fixRng(s, m);
+      expect(said(), kind).toBe(0);
+      expect([s.nature(m), s.gender(m)], kind).toEqual([nature, gender]);
+
+      m.species = 212;
+      m.ivs = [0, 0, 0, 0, 0, 0];
+      expect(said(), kind).toBe(0);
+    }
   });
 
   it("flags a made-up wild Pokémon and Make Legal rerolls it the game's way", async () => {

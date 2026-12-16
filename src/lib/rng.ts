@@ -102,6 +102,54 @@ export function chainedShiny(pid: number, ivs: number[], id: number) {
   return false;
 }
 
+const cube = (s: number) => (Math.imul(s, 0x343fd) + 0x269ec3) >>> 0;
+const join = (a: number, b: number) => ((a & 0xffff0000) | (b >>> 16)) >>> 0;
+
+// colosseum and xd roll on their own numbers: two for the ivs, one for the ability, then the pid.
+// a pid they don't like gets thrown out and only that part is rolled again
+export function cubePattern(pid: number, ivs: number[]) {
+  const a = ivHalf(ivs, 0);
+  const b = ivHalf(ivs, 3);
+  for (const top of [0, 0x80000000]) {
+    for (let x = 0; x < 0x10000; x++) {
+      let s = cube((top | (a << 16) | x) >>> 0);
+      if (((s >>> 16) & 0x7fff) !== b) continue;
+      s = cube(s);
+      for (let tries = 0; tries < 50; tries++) {
+        const hi = cube(s);
+        s = cube(hi);
+        if (join(hi, s) === pid) return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function rollCube(accept: (pid: number) => boolean, seed: number, score: (ivs: number[]) => number = () => 0, looks = 12_000_000) {
+  let s = seed >>> 0;
+  let best: { pid: number; ivs: number[] } | null = null;
+  let low = Infinity;
+  for (let i = 0; i < looks || !best; i++) {
+    if (i > 40_000_000 || low <= 0) break;
+    const s1 = cube(s);
+    const s2 = cube(s1);
+    const s4 = cube(cube(s2));
+    const pid = join(s4, cube(s4));
+    if (accept(pid)) {
+      const a = s1 >>> 16;
+      const b = s2 >>> 16;
+      const ivs = [a & 31, (a >> 5) & 31, (a >> 10) & 31, b & 31, (b >> 5) & 31, (b >> 10) & 31];
+      const n = score(ivs);
+      if (n < low) {
+        low = n;
+        best = { pid, ivs };
+      }
+    }
+    s = s1;
+  }
+  return best;
+}
+
 const GIFT_SPOTS5: [number, number][] = [
   [4, 5], [117, 5], [32, 10], [7, 25], [62, 15], [45, 50], [39, 70], [72, 25], [8, 10], [10, 25], [19, 30], [147, 60], [68, 5], [122, 1], [77, 25], [94, 30],
 ];

@@ -4,7 +4,7 @@ import {
 import { expForLevel, maxPP } from "./data";
 import type { Mon, SaveFile } from "./model";
 import { fixRibbons } from "./ribbons";
-import { bestMethod1, rollMethod1 } from "./rng";
+import { bestMethod1, rollCube, rollMethod1 } from "./rng";
 import { fixEvents } from "./events";
 import { family, fixEncounter } from "./encounters";
 import { fixBalls } from "./balls";
@@ -184,7 +184,7 @@ export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], eg
     m.ec = (((high > 0xffff ? high - 10 : high) << 16) | (m.ec & 0xffff)) >>> 0;
     return;
   }
-  if (!egg && !drift && !wrongWurm && (!issue || (!soft && (save.gen > 5 || !issue.severe)))) return;
+  if (!egg && !drift && !wrongWurm && (!issue || (!soft && ((save.gen > 5 && m.originGame !== 15) || !issue.severe)))) return;
   if (!egg && !issue && originGen(m.originGame) >= 5) return;
   const info = save.info(m);
   if (!info) return;
@@ -215,7 +215,8 @@ export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], eg
     }
     return;
   }
-  const hit = keep ? bestMethod1(accept, rand32(), (ivs) => ivs.reduce((n, v, i) => n + Math.abs(v - keep[i]) * weight[i], 0)) : rollMethod1(accept, rand32());
+  const score = keep && ((ivs: number[]) => ivs.reduce((n, v, i) => n + Math.abs(v - keep[i]) * weight[i], 0));
+  const hit = m.originGame === 15 ? rollCube(accept, rand32(), score) : score ? bestMethod1(accept, rand32(), score) : rollMethod1(accept, rand32());
   if (!hit) return;
   m.pid = hit.pid;
   m.ivs = hit.ivs;

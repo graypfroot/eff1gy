@@ -4,7 +4,7 @@ import { loadLevels, type Levels } from "./levels";
 import { expForLevel, maxPP } from "./data";
 import type { Gender, Mon, SaveFile } from "./model";
 import { ribbonIssues } from "./ribbons";
-import { chainedShiny, cuteCharm, gen5PidChecked, gen5PidOk, pidIvMethod } from "./rng";
+import { chainedShiny, cubePattern, cuteCharm, gen5PidChecked, gen5PidOk, pidIvMethod } from "./rng";
 import { eventIssues } from "./events";
 import { breeds, caughtEvolved, encounterIssue, family, fromOutbreak } from "./encounters";
 import { ballIssues } from "./balls";
@@ -152,8 +152,19 @@ const RNG_SKIP = new Set([151, 201, 251, 385, 386, 144, 145, 146, 243, 244, 245,
 // kenya the spearow and kirk's shuckie in hgss come with the same pid every time
 const FIXED_PIDS: [number, number][] = [[0x6b5e, 1001], [0x214d7, 4336]];
 
+// poke spot catches in xd get their numbers some other way
+const POKE_SPOT = new Set([27, 28, 41, 42, 169, 187, 188, 189, 194, 195, 207, 472, 231, 232, 283, 284, 304, 305, 306, 328, 329, 330]);
+
+// the japanese e-card ones in colosseum come with 0 in everything
+const E_CARD = new Set([175, 176, 468, 179, 180, 181, 212]);
+
 export function rngIssue(save: SaveFile, m: Mon): Issue | null {
   const og = originGen(m.originGame);
+  if (m.originGame === 15 && !m.isEgg && !POKE_SPOT.has(m.species)) {
+    if (E_CARD.has(m.species) && !m.ivs.some(Boolean)) return null;
+    const pid = save.gen >= 6 ? m.ec : m.pid;
+    return cubePattern(pid, m.ivs) ? null : { text: t("PID and IVs don't fit the pattern the game creates Pokémon with"), severe: true };
+  }
   if ((og !== 3 && og !== 4) || m.isEgg || m.fateful || m.originGame === 15 || RNG_SKIP.has(m.species)) return null;
   if ((m.originGame === 7 || m.originGame === 8) && m.metLocation === 233) return null;
   if (og === 4 && m.species === 172) return null;

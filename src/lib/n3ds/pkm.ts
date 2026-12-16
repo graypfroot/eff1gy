@@ -165,7 +165,7 @@ export function encodePlain(c: Codec, m: Mon): Uint8Array {
   const fresh = !m.raw;
   if (m.raw) p.set(decrypt67(m.raw).subarray(0, BOX_SIZE));
   writeModern(p, 0x30, 0, c.gen === 6 ? 46 : 50, 0x38, m.ribbons);
-  if (m.x.memoryBits === 0) p[0x34] &= ~0x60;
+  if (m.x.memoryBits !== undefined) p[0x34] = (p[0x34] & ~0x60) | ((m.x.memoryBits & 3) << 5);
 
   w32le(p, 0x00, m.ec);
   w16le(p, 0x04, 0);
