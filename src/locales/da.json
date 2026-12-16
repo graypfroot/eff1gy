@@ -614,5 +614,12 @@
   "Disconnect": "Afbryd",
   "No saves on the {console}.": "Ingen gemte spil på {console}.",
   "over the internet": "over internettet",
-  "Press A on your {console} to let this browser in.": "Tryk A på din {console} for at lukke browseren ind."
+  "Press A on your {console} to let this browser in.": "Tryk A på din {console} for at lukke browseren ind.",
+  "Has a met level but nowhere it was met": "Har et mødeniveau, men intet sted den blev mødt",
+  "Doesn't say what time of day it was met, and Crystal always does": "Siger ikke hvornår på dagen den blev mødt, og det gør Crystal altid",
+  "Its Contest or Battle Memory Ribbon is stored in a way the games never do": "Contest Memory- eller Battle Memory-båndet er gemt på en måde spillene aldrig gør",
+  "Its memory of its trainer has a feeling that never goes with it": "Mindet om træneren har en følelse der aldrig hører til det",
+  "{name} only gets {move} from breeding, but it didn't hatch with it": "{name} får kun {move} fra avl, men den klækkede ikke med det",
+  "Is marked as made ready for battle, but only Pokémon from older games need that": "Er markeret som gjort klar til kamp, men kun Pokémon fra ældre spil behøver det",
+  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "Shinyer fra Max Lair har altid samme slags glimt, og denne har en anden"
 }

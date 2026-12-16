@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { leftovers, wrongTwin } from "./leftovers";
 import { loadLevels, type Levels } from "./levels";
 import { expForLevel, maxPP } from "./data";
 import type { Gender, Mon, SaveFile } from "./model";
@@ -362,6 +363,8 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   }
 
   // events and in-game trades pick the ability themselves
+  if ((save.gen === 3 || save.gen === 4 || save.gen === 5) && og >= 3 && og <= 5 && !m.fateful && wrongTwin(save, m)) bad(t("Gender doesn't match its PID"));
+
   if ((save.gen === 4 || save.gen === 5) && og >= 4 && !m.x.hiddenAbility && !m.fateful && m.metLocation !== 30002) {
     const ai = info.ai ?? [];
     if (ai.length > 1 && ai[0] !== ai[1]) {
@@ -387,6 +390,7 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   for (const t of teraIssues(save, m)) issues.push(t);
   for (const t of trainerIssues(save, m)) issues.push(t);
   for (const t of memoryIssues(save, m)) issues.push(t);
+  for (const l of leftovers(save, m, learn)) bad(l.text);
   const rus = pokerusIssue(save, m);
   if (rus) issues.push(rus);
 

@@ -614,5 +614,12 @@
   "Disconnect": "Katkaise yhteys",
   "No saves on the {console}.": "Konsolissa {console} ei ole tallennuksia.",
   "over the internet": "internetin kautta",
-  "Press A on your {console} to let this browser in.": "Paina A konsolissa {console}, niin tämä selain pääsee sisään."
+  "Press A on your {console} to let this browser in.": "Paina A konsolissa {console}, niin tämä selain pääsee sisään.",
+  "Has a met level but nowhere it was met": "Sillä on kohtaamistaso mutta ei kohtaamispaikkaa",
+  "Doesn't say what time of day it was met, and Crystal always does": "Ei kerro, mihin vuorokaudenaikaan se kohdattiin, vaikka Crystal kertoo sen aina",
+  "Its Contest or Battle Memory Ribbon is stored in a way the games never do": "Contest Memory- tai Battle Memory -nauha on tallennettu tavalla, jota pelit eivät koskaan käytä",
+  "Its memory of its trainer has a feeling that never goes with it": "Muistossa kouluttajasta on tunne, joka ei koskaan kuulu siihen",
+  "{name} only gets {move} from breeding, but it didn't hatch with it": "{name} saa liikkeen {move} vain kasvattamalla, mutta se ei kuoriutunut sen kanssa",
+  "Is marked as made ready for battle, but only Pokémon from older games need that": "Merkitty taisteluvalmiiksi, mutta vain vanhempien pelien Pokémon tarvitsevat sitä",
+  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "Max Lairin shinyillä on aina samanlainen kimallus, ja tällä on erilainen"
 }

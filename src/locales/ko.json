@@ -614,5 +614,12 @@
   "Disconnect": "연결 끊기",
   "No saves on the {console}.": "{console}에 세이브가 없습니다.",
   "over the internet": "인터넷으로",
-  "Press A on your {console} to let this browser in.": "{console}에서 A를 눌러 이 브라우저의 연결을 허용하세요."
+  "Press A on your {console} to let this browser in.": "{console}에서 A를 눌러 이 브라우저의 연결을 허용하세요.",
+  "Has a met level but nowhere it was met": "만난 레벨은 있는데 만난 장소가 없어요",
+  "Doesn't say what time of day it was met, and Crystal always does": "만난 시간대가 없어요. 크리스탈은 항상 기록해요",
+  "Its Contest or Battle Memory Ribbon is stored in a way the games never do": "콘테스트 메모리 또는 배틀 메모리 리본이 게임에서는 쓰지 않는 방식으로 저장되어 있어요",
+  "Its memory of its trainer has a feeling that never goes with it": "트레이너에 대한 기억에 절대 나올 수 없는 감정이 들어 있어요",
+  "{name} only gets {move} from breeding, but it didn't hatch with it": "{name}은(는) 교배로만 {move}을(를) 배우는데, 태어날 때 배우지 않았어요",
+  "Is marked as made ready for battle, but only Pokémon from older games need that": "배틀 준비 완료로 표시되어 있지만, 그건 이전 게임의 포켓몬에게만 필요해요",
+  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "다이맥스굴의 색이 다른 포켓몬은 항상 같은 종류로 반짝이는데, 이건 달라요"
 }

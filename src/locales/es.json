@@ -614,5 +614,12 @@
   "Disconnect": "Desconectar",
   "No saves on the {console}.": "No hay partidas en la {console}.",
   "over the internet": "por internet",
-  "Press A on your {console} to let this browser in.": "Pulsa A en tu {console} para dejar entrar a este navegador."
+  "Press A on your {console} to let this browser in.": "Pulsa A en tu {console} para dejar entrar a este navegador.",
+  "Has a met level but nowhere it was met": "Tiene nivel de encuentro, pero no lugar de encuentro",
+  "Doesn't say what time of day it was met, and Crystal always does": "No dice a qué hora del día se encontró, y Cristal siempre lo indica",
+  "Its Contest or Battle Memory Ribbon is stored in a way the games never do": "Su Cinta Recuerdo de Concurso o de Combate está guardada de una forma que los juegos nunca usan",
+  "Its memory of its trainer has a feeling that never goes with it": "Su recuerdo de su Entrenador tiene un sentimiento que nunca lo acompaña",
+  "{name} only gets {move} from breeding, but it didn't hatch with it": "{name} solo aprende {move} por crianza, pero no nació con él",
+  "Is marked as made ready for battle, but only Pokémon from older games need that": "Está marcado como preparado para combatir, pero solo lo necesitan los Pokémon de juegos anteriores",
+  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "Los shiny de la Dinaguarida siempre tienen el mismo tipo de brillo, y el de este es distinto"
 }

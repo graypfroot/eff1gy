@@ -614,5 +614,12 @@
   "Disconnect": "Aftengja",
   "No saves on the {console}.": "Engar vistanir á {console}.",
   "over the internet": "yfir netið",
-  "Press A on your {console} to let this browser in.": "Ýttu á A á {console} til að hleypa þessum vafra inn."
+  "Press A on your {console} to let this browser in.": "Ýttu á A á {console} til að hleypa þessum vafra inn.",
+  "Has a met level but nowhere it was met": "Er með stig frá því hann fannst en engan stað",
+  "Doesn't say what time of day it was met, and Crystal always does": "Segir ekki hvenær sólarhringsins hann fannst, en Crystal gerir það alltaf",
+  "Its Contest or Battle Memory Ribbon is stored in a way the games never do": "Contest Memory- eða Battle Memory-borðinn er vistaður á hátt sem leikirnir gera aldrei",
+  "Its memory of its trainer has a feeling that never goes with it": "Minningin um þjálfarann er með tilfinningu sem fylgir henni aldrei",
+  "{name} only gets {move} from breeding, but it didn't hatch with it": "{name} fær {move} aðeins úr ræktun en klaktist ekki út með það",
+  "Is marked as made ready for battle, but only Pokémon from older games need that": "Er merktur sem tilbúinn í bardaga en aðeins Pokémon úr eldri leikjum þurfa það",
+  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "Shiny úr Max Lair eru alltaf með sams konar glit en þessi er með annað"
 }

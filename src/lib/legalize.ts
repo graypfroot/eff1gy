@@ -13,6 +13,7 @@ import { fixShiny } from "./shiny";
 import { fixHidden } from "./hidden";
 import { fixTera } from "./tera";
 import { fixTrainer } from "./trainer";
+import { leftovers } from "./leftovers";
 import { fixMemories } from "./memories";
 import { fixPokerus } from "./pokerus";
 import { rand32 } from "./bytes";
@@ -151,6 +152,7 @@ function legalizeOnce(save: SaveFile, m: Mon, learn: Learnsets | null, opts: Leg
   fixEncounter(save, m);
   if (opts.ball !== false) fixBalls(save, m);
   fixPokerus(save, m);
+  for (const l of leftovers(save, m, learn)) l.fix();
 
   save.fixup(m);
   if (sig(m) === before) return false;

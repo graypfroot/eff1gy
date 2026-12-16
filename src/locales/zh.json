@@ -614,5 +614,12 @@
   "Disconnect": "断开连接",
   "No saves on the {console}.": "{console} 上没有存档。",
   "over the internet": "通过互联网",
-  "Press A on your {console} to let this browser in.": "在你的 {console} 上按 A，允许这个浏览器连接。"
+  "Press A on your {console} to let this browser in.": "在你的 {console} 上按 A，允许这个浏览器连接。",
+  "Has a met level but nowhere it was met": "有相遇等级，但没有相遇地点",
+  "Doesn't say what time of day it was met, and Crystal always does": "没有记录相遇的时段，而水晶版总会记录",
+  "Its Contest or Battle Memory Ribbon is stored in a way the games never do": "它的华丽大赛或对战回忆奖章的保存方式在游戏中从不出现",
+  "Its memory of its trainer has a feeling that never goes with it": "对训练家的回忆带有绝不会与其搭配的情感",
+  "{name} only gets {move} from breeding, but it didn't hatch with it": "{name}只能通过培育学会{move}，但它孵化时并不会",
+  "Is marked as made ready for battle, but only Pokémon from older games need that": "被标记为已做好对战准备，但只有来自旧作的宝可梦才需要",
+  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "极巨巢穴的异色宝可梦闪光类型总是相同，而它的不一样"
 }

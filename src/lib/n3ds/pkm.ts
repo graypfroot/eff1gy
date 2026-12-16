@@ -135,6 +135,8 @@ export function decodeMon(c: Codec, bytes: Uint8Array, party: boolean): Mon | nu
   for (const [key, ofs] of BYTE_FIELDS) m.x[key] = p[ofs];
   m.x.htTextVar = p[0xa8] | (p[0xa9] << 8);
   m.x.otTextVar = p[0xce] | (p[0xcf] << 8);
+  // the two memory ribbons are only ever a count, their own bits stay empty
+  if (p[0x34] & 0x60) m.x.memoryBits = (p[0x34] >> 5) & 3;
 
   if (c.gen === 6) {
     m.markings = p[0x2a];
@@ -163,6 +165,7 @@ export function encodePlain(c: Codec, m: Mon): Uint8Array {
   const fresh = !m.raw;
   if (m.raw) p.set(decrypt67(m.raw).subarray(0, BOX_SIZE));
   writeModern(p, 0x30, 0, c.gen === 6 ? 46 : 50, 0x38, m.ribbons);
+  if (m.x.memoryBits === 0) p[0x34] &= ~0x60;
 
   w32le(p, 0x00, m.ec);
   w16le(p, 0x04, 0);

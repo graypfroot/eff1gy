@@ -104,6 +104,10 @@ export function encounterIssue(save: SaveFile, m: Mon): EncounterIssue | null {
   // sv event outbreaks drop species outside their usual region, so one that lives somewhere else in the game only gets a soft warning
   const elsewhere = !!DATA.anywhere?.[m.originGame]?.some((sp) => family(m.species).includes(sp));
   if (!fits.length) return { text: later ? t("{name} can't be found where it was met in {game}", { name, game }) : t("{name} can't be found at {place} in {game}", { name, place, game }), severe: !den && !elsewhere };
+  // scarlet and violet's levels are left open because of outbreaks, but nothing in paldea is ever level 1
+  if ((m.originGame === 50 || m.originGame === 51) && m.metLevel === 1 && m.metLocation < 130) {
+    return { text: t("Met at level {level}, but it's only found there at level {range}", { level: 1, range: "2-100" }), severe: true };
+  }
   // sos chains wander a few levels off the listed range, lanakila and blush mountain both do it. dexnav in oras goes way over, so oras only gets a floor. let's go spawns one over the top of every range
   const [under, over] = m.originGame >= 30 && m.originGame <= 33 ? [3, 5] : m.originGame === 26 || m.originGame === 27 ? [0, 100] : m.originGame === 42 || m.originGame === 43 ? [0, 1] : [0, 0];
   if (fits.some(([, lo, hi]) => m.metLevel >= lo - under && m.metLevel <= hi + over)) return null;

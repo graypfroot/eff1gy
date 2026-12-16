@@ -456,6 +456,7 @@ export const PK8: PkLayout = {
   ],
   read(d, m) {
     m.x.dynamax = d[0x90];
+    if (d[0xdf]) m.x.battleVersion = d[0xdf];
     m.x.gmax = bit(d, 0x16, 4);
     for (const [key, ofs] of MEMORY8) m.x[key] = d[ofs];
     m.x.htTextVar = d[0xcc] | (d[0xcd] << 8);
@@ -463,6 +464,7 @@ export const PK8: PkLayout = {
   },
   write(d, m) {
     d[0x90] = m.x.dynamax ?? 0;
+    if (m.x.battleVersion !== undefined) d[0xdf] = m.x.battleVersion;
     setBit(d, 0x16, 4, m.x.gmax);
     for (const [key, ofs] of MEMORY8) d[ofs] = m.x[key] ?? d[ofs];
     for (const [key, ofs] of [["htTextVar", 0xcc], ["otTextVar", 0x116]] as [string, number][]) {

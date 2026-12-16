@@ -614,5 +614,12 @@
   "Disconnect": "切断",
   "No saves on the {console}.": "{console} にセーブデータがありません。",
   "over the internet": "インターネット経由",
-  "Press A on your {console} to let this browser in.": "{console} で A を押して、このブラウザの接続を許可してください。"
+  "Press A on your {console} to let this browser in.": "{console} で A を押して、このブラウザの接続を許可してください。",
+  "Has a met level but nowhere it was met": "出会ったレベルはあるのに、出会った場所がありません",
+  "Doesn't say what time of day it was met, and Crystal always does": "出会った時間帯の記録がありません。クリスタルは必ず記録します",
+  "Its Contest or Battle Memory Ribbon is stored in a way the games never do": "コンテストメモリーかバトルメモリーリボンが、ゲームではありえない形で保存されています",
+  "Its memory of its trainer has a feeling that never goes with it": "おやとの思い出に、その思い出では出ない気持ちが入っています",
+  "{name} only gets {move} from breeding, but it didn't hatch with it": "{name}は{move}をタマゴでしか覚えませんが、生まれたときに覚えていません",
+  "Is marked as made ready for battle, but only Pokémon from older games need that": "バトル用に調整済みになっていますが、それが必要なのは昔のゲームのポケモンだけです",
+  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "マックスダイ巣穴の色違いは必ず同じ種類の光り方をしますが、これは違います"
 }
