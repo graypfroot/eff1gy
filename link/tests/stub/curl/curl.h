@@ -4,6 +4,7 @@ typedef void CURL;
 typedef long long curl_off_t;
 typedef int CURLcode;
 #define CURLE_OK 0
+#define CURLE_SSL_CACERT_BADFILE 77
 #define LIBCURL_VERSION_NUM 0x080400
 struct curl_slist { char *data; struct curl_slist *next; };
 struct curl_blob { void *data; size_t len; unsigned int flags; };
@@ -20,3 +21,5 @@ CURLcode curl_easy_getinfo(CURL *, int, ...);
 void curl_easy_cleanup(CURL *);
 struct curl_slist *curl_slist_append(struct curl_slist *, const char *);
 void curl_slist_free_all(struct curl_slist *);
+CURLcode curl_global_init(long);
+void curl_global_cleanup(void);

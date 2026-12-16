@@ -14,6 +14,7 @@ export interface Remote {
   pass: string;
   seq: number;
   base: string;
+  kind: string;
 }
 
 export function cleanCode(input: string): string | null {
@@ -76,9 +77,9 @@ class Gone extends Error {}
 export async function connect(code: string, base = RELAY): Promise<Remote> {
   const clean = cleanCode(code);
   if (!clean) throw new Error("That isn't a link code. It's the 8 letters and numbers under the QR code on the console");
-  const r: Remote = { code: clean, ...(await derive(clean)), seq: 0, base };
+  const r: Remote = { code: clean, ...(await derive(clean)), seq: 0, base, kind: "" };
   try {
-    await status(r);
+    r.kind = (await status(r)).kind;
   } catch (e) {
     throw e instanceof Gone ? new Error("No console is using that code. Check it against the one on the console") : e;
   }
@@ -118,10 +119,38 @@ const addr = (a: string) => String(a).replace(/[^0-9a-fA-F]/g, "").slice(0, 16) 
 const sum = async (data: Uint8Array) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", data as Uint8Array<ArrayBuffer>)));
 const json = <T>(b: Uint8Array) => JSON.parse(dec.decode(b)) as T;
 
+// switch saves can be bigger than the relay passes along at once, so they go in pieces. the console only writes once it
+// has all of them and the checksum over the whole save fits, and the same goes for reading one here
+const PIECE = 1536 * 1024;
+const MAX_SAVE = 32 * 1024 * 1024;
+
+async function getPieces(r: Remote, id: string, media: number) {
+  const [size, want] = dec.decode(await ask(r, `OPEN ${id} ${media}`)).split(" ");
+  const total = Number(size);
+  if (!Number.isInteger(total) || total <= 0 || total > MAX_SAVE) throw new Error("The console sent a save Eff1gy can't make sense of");
+  const out = new Uint8Array(total);
+  for (let at = 0; at < total; at += PIECE) {
+    const len = Math.min(PIECE, total - at);
+    const part = await ask(r, `PIECE ${at} ${len}`);
+    if (part.length !== len) throw new Error("Part of the save went missing, try again");
+    out.set(part, at);
+  }
+  if ((await sum(out)) !== want) throw new Error("The save got changed on the way, try again");
+  return out;
+}
+
+async function putPieces(r: Remote, id: string, media: number, data: Uint8Array) {
+  await ask(r, `STAGE ${data.length}`);
+  for (let at = 0; at < data.length; at += PIECE) await ask(r, `FILL ${at}`, data.subarray(at, at + PIECE));
+  await ask(r, `PUTS ${id} ${media} ${data.length} ${await sum(data)}`);
+  return true;
+}
+
 export const remote = {
   list: async (r: Remote) => json<{ id: string; media: number; size: number; name: string; user?: string; file?: string }[]>(await ask(r, "LIST")),
-  get: (r: Remote, id: string, media: number) => ask(r, `GET ${id} ${media}`),
+  get: (r: Remote, id: string, media: number) => (r.kind === "Switch" ? getPieces(r, id, media) : ask(r, `GET ${id} ${media}`)),
   put: async (r: Remote, id: string, media: number, data: Uint8Array) => {
+    if (r.kind === "Switch") return putPieces(r, id, media, data);
     await ask(r, `PUT ${id} ${media} ${data.length} ${await sum(data)}`, data);
     return true;
   },

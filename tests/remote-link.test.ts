@@ -10,14 +10,14 @@ const room = mac("eff1gy link room").toString("hex").slice(0, 32);
 const key = mac("eff1gy link key");
 const phone = mac("eff1gy link phone").toString("hex");
 
-function fakeRelay(console: (plain: Buffer) => Buffer) {
+function fakeRelay(console: (plain: Buffer) => Buffer, kind = "3DS") {
   const answers = new Map<string, Buffer>();
   let ids = 0;
   let lastSeq = 0n;
   return vi.fn(async (url: string, init: RequestInit = {}) => {
     const path = url.replace(/^https?:\/\/[^/]+/, "");
     if ((init.headers as Record<string, string>).authorization !== `Bearer ${phone}`) return new Response("{}", { status: 404 });
-    if (path === `/v1/link/${room}`) return Response.json({ online: true, kind: "3DS" });
+    if (path === `/v1/link/${room}`) return Response.json({ online: true, kind });
     if (path === `/v1/link/${room}/ask`) {
       const box = Buffer.from(init.body as Uint8Array);
       const d = createDecipheriv("aes-256-gcm", key, box.subarray(0, 12));
@@ -91,5 +91,64 @@ describe("remote link", () => {
     vi.stubGlobal("fetch", fakeRelay((plain) => Buffer.from(`${plain.subarray(0, plain.indexOf(32))} ERR can't read that save\n`)));
     const r = await connect(CODE, "https://relay.test");
     await expect(remote.get(r, "0004000000055D00", 1)).rejects.toThrow("Can't read that save");
+  });
+
+  // a switch takes a save in pieces and only writes when the whole thing adds up
+  function fakeSwitch(save: Buffer, harm: (cmd: string, part: Buffer<ArrayBuffer>) => Buffer<ArrayBuffer> = (_c, p) => p) {
+    const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+    const w = { save, sizes: [] as number[] };
+    let staged: Buffer | null = null;
+    let have = 0;
+    const relay = fakeRelay((plain) => {
+      w.sizes.push(plain.length);
+      const nl = plain.indexOf(10);
+      const [seq, cmd, ...a] = plain.subarray(0, nl).toString().split(" ");
+      const body = plain.subarray(nl + 1);
+      const ok = (b = Buffer.alloc(0)) => Buffer.concat([Buffer.from(`${seq} OK ${b.length}\n`), b]);
+      const no = Buffer.from(`${seq} ERR part of the save went missing, nothing was written\n`);
+      if (cmd === "OPEN") return ok(Buffer.from(`${w.save.length} ${sha(w.save)}`));
+      if (cmd === "PIECE") return ok(harm(cmd, Buffer.from(w.save.subarray(Number(a[0]), Number(a[0]) + Number(a[1])))));
+      if (cmd === "STAGE") {
+        staged = Buffer.alloc(Number(a[0]));
+        have = 0;
+        return ok();
+      }
+      if (cmd === "FILL" && staged && Number(a[0]) <= have) {
+        harm(cmd, Buffer.from(body)).copy(staged, Number(a[0]));
+        have = Number(a[0]) + body.length;
+        return ok();
+      }
+      if (cmd === "PUTS" && staged && have === Number(a[2]) && sha(staged) === a[3]) {
+        w.save = staged;
+        return ok();
+      }
+      return no;
+    }, "Switch");
+    vi.stubGlobal("fetch", relay);
+    return w;
+  }
+
+  it("moves a big switch save in pieces the relay will pass along", async () => {
+    const save = randomBytes(4435308);
+    const w = fakeSwitch(save);
+    const r = await connect(CODE, "https://relay.test");
+    const got = Buffer.from(await remote.get(r, "id", 4));
+    expect(got.equals(save)).toBe(true);
+    got[4000000] ^= 1;
+    await remote.put(r, "id", 4, new Uint8Array(got));
+    expect(w.save.equals(got)).toBe(true);
+    expect(Math.max(...w.sizes)).toBeLessThan(2 * 1024 * 1024);
+  });
+
+  it("won't open or write a switch save that changed on the way", async () => {
+    const save = randomBytes(2_000_000);
+    const w = fakeSwitch(save, (_cmd, part) => {
+      part[0] ^= 1;
+      return part;
+    });
+    const r = await connect(CODE, "https://relay.test");
+    await expect(remote.get(r, "id", 4)).rejects.toThrow(/changed on the way/);
+    await expect(remote.put(r, "id", 4, new Uint8Array(save))).rejects.toThrow(/nothing was written/);
+    expect(w.save.equals(save)).toBe(true);
   });
 });

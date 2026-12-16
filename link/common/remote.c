@@ -79,7 +79,14 @@ typedef struct {
 	size_t cap, len;
 	int over;
 	char id[24];
+	int why;
 } Got;
+
+#if LIBCURL_VERSION_NUM < 0x074d00
+// the switch's curl uses the system's own ssl. if that won't take our certificate file, its built in list has the
+// same root, so it gets one more go with that. the certificate is checked either way
+static int builtIn;
+#endif
 
 static size_t onBody(char *p, size_t s, size_t n, void *u) {
 	Got *g = u;
@@ -124,16 +131,16 @@ static long request(CURL *c, Remote *stopper, const char *method, const char *pa
 #else
 	// older curl only reads certificates from a file, so they go next to link's other files
 	static int written;
-	if (!written) {
+	if (!written && !builtIn) {
 		mkdir("sdmc:/eff1gy", 0777);
 		FILE *f = fopen(ROOTS_FILE, "w");
 		if (f) {
 			fputs(LINK_ROOTS, f);
 			fclose(f);
 			written = 1;
-		}
+		} else builtIn = 1;
 	}
-	curl_easy_setopt(c, CURLOPT_CAINFO, ROOTS_FILE);
+	if (!builtIn) curl_easy_setopt(c, CURLOPT_CAINFO, ROOTS_FILE);
 #endif
 	curl_easy_setopt(c, CURLOPT_USERAGENT, "Eff1gy-Link");
 	curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
@@ -165,6 +172,14 @@ static long request(CURL *c, Remote *stopper, const char *method, const char *pa
 	CURLcode res = curl_easy_perform(c);
 	if (res == CURLE_OK) curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &status);
 	curl_slist_free_all(head);
+	got->why = res;
+#if LIBCURL_VERSION_NUM < 0x074d00
+	if (res == CURLE_SSL_CACERT_BADFILE && !builtIn) {
+		builtIn = 1;
+		got->len = 0;
+		return request(c, stopper, method, path, token, body, bodyLen, timeout, got);
+	}
+#endif
 	return status;
 }
 
@@ -187,11 +202,12 @@ void remoteRun(Remote *r) {
 		if (!opened) {
 			char body[320];
 			int n = snprintf(body, sizeof(body), "{\"room\":\"%s\",\"console\":\"%s\",\"phone\":\"%s\",\"kind\":\"%s\"}", r->room, r->consoleHash, r->phoneHash, r->kind);
-			Got got = {small, sizeof(small), 0, 0, ""};
+			Got got = {small, sizeof(small), 0, 0, "", 0};
 			long status = request(c, r, "POST", "/v1/link", NULL, body, n, 20, &got);
 			if (status != 200) {
 				r->up = 0;
-				snprintf(r->note, sizeof(r->note), status ? "The relay said no (%ld). Trying again..." : "Can't reach the relay. Check Wi-Fi and the clock.", status);
+				if (status) snprintf(r->note, sizeof(r->note), "The relay said no (%ld). Trying again...", status);
+				else snprintf(r->note, sizeof(r->note), "Can't reach the relay (%d). Check Wi-Fi and the clock.", got.why);
 				nap(4000);
 				continue;
 			}
@@ -200,7 +216,7 @@ void remoteRun(Remote *r) {
 			snprintf(r->note, sizeof(r->note), "Waiting for Eff1gy");
 		}
 
-		Got got = {r->wire, WIRE_MAX, 0, 0, ""};
+		Got got = {r->wire, WIRE_MAX, 0, 0, "", 0};
 		snprintf(path, sizeof(path), "/v1/link/%s/next", r->room);
 		long status = request(c, r, "GET", path, r->consoleToken, NULL, 0, 40, &got);
 		if (status == 204) {
@@ -231,7 +247,7 @@ void remoteRun(Remote *r) {
 		mbedtls_gcm_crypt_and_tag(&gcm, MBEDTLS_GCM_ENCRYPT, r->msgLen, r->wire, 12, (const uint8_t *)answer, strlen(answer), r->msg, r->wire + 12, 16, r->wire + 12 + r->msgLen);
 		snprintf(path, sizeof(path), "/v1/link/%s/answer/%s", r->room, r->msgId);
 		for (int tries = 0; tries < 3 && !stateIs(r, REMOTE_STOP); tries++) {
-			Got back = {small, sizeof(small), 0, 0, ""};
+			Got back = {small, sizeof(small), 0, 0, "", 0};
 			long s = request(c, r, "POST", path, r->consoleToken, r->wire, r->msgLen + 28, 300, &back);
 			if (s == 200 || s == 404 || s == 410) break;
 			nap(2000);
@@ -240,7 +256,7 @@ void remoteRun(Remote *r) {
 	}
 
 	if (c && opened) {
-		Got got = {small, sizeof(small), 0, 0, ""};
+		Got got = {small, sizeof(small), 0, 0, "", 0};
 		snprintf(path, sizeof(path), "/v1/link/%s", r->room);
 		request(c, NULL, "DELETE", path, r->consoleToken, NULL, 0, 5, &got);
 	}
