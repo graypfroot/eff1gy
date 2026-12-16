@@ -167,10 +167,18 @@ export abstract class SaveDS extends SaveFile {
     });
   }
 
+  private get mine() {
+    return this.party.find((p) => !p.bad && p.tid === this.trainer.tid && p.sid === this.trainer.sid);
+  }
+
+  override get ownGame() {
+    return this.mine?.originGame ?? this.origin;
+  }
+
   blank(): Mon {
     const m = newMon();
     const t = this.trainer;
-    const mine = this.party.find((p) => !p.bad && p.tid === t.tid && p.sid === t.sid);
+    const mine = this.mine;
     const info = this.data.species[1]!;
     m.species = 1;
     m.nickname = this.defaultName(1);
@@ -179,7 +187,7 @@ export abstract class SaveDS extends SaveFile {
     m.sid = t.sid;
     m.otGender = t.gender;
     m.language = mine?.language ?? this.language;
-    m.originGame = mine?.originGame ?? this.origin;
+    m.originGame = this.ownGame;
     m.level = 5;
     m.metLevel = 5;
     m.exp = this.data.exp[info.x][5];

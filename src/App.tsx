@@ -19,6 +19,7 @@ import type { Recovered } from "./lib/recover";
 import { Dialog, useEscape } from "./components/Dialogs";
 import { BatchDialog, CheckDialog, LegalizeDialog, LivingDexDialog, ShowdownDialog, UpdateDialog, type LegalFix, type Stuck } from "./components/Dialogs";
 import { livingDex, placeAll, type DexOptions } from "./lib/livingdex";
+import { buildSet } from "./lib/importset";
 import { applyShowdown, parseShowdown, toShowdown } from "./lib/showdown";
 import { NATURES } from "./lib/data";
 import { Editor } from "./components/Editor";
@@ -668,13 +669,14 @@ export function App() {
         notes.push(t("No room left in the boxes"));
         break;
       }
-      const r = applyShowdown(save, fresh()!, set);
+      const r = legal
+        ? buildSet(save, () => fresh()!, set, learn, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer })
+        : applyShowdown(save, fresh()!, set);
       if ("error" in r) {
         notes.push(r.error);
         continue;
       }
       notes.push(...r.warnings);
-      if (legal) legalize(save, r.mon, learn, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer });
       save.set(loc, r.mon);
       // let's go shares one limit between the boxes and the party, so an empty looking slot can still say no
       if (!save.find(r.mon)) {

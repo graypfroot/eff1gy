@@ -47,6 +47,31 @@ export function rollMethod1(accept: (pid: number) => boolean, seed: number): { p
   return null;
 }
 
+// same thing, but looks at a lot of them and takes the one with the lowest score
+export function bestMethod1(accept: (pid: number) => boolean, seed: number, score: (ivs: number[]) => number, looks = 12_000_000) {
+  let s = seed >>> 0;
+  let best: { pid: number; ivs: number[] } | null = null;
+  let low = Infinity;
+  for (let i = 0; i < looks && low > 0; i++) {
+    const s1 = next(s);
+    const s2 = next(s1);
+    const pid = ((s2 & 0xffff0000) | (s1 >>> 16)) >>> 0;
+    if (accept(pid)) {
+      const s3 = next(s2);
+      const a = s3 >>> 16;
+      const b = next(s3) >>> 16;
+      const ivs = [a & 31, (a >> 5) & 31, (a >> 10) & 31, b & 31, (b >> 5) & 31, (b >> 10) & 31];
+      const n = score(ivs);
+      if (n < low) {
+        low = n;
+        best = { pid, ivs };
+      }
+    }
+    s = s1;
+  }
+  return best ?? rollMethod1(accept, s);
+}
+
 const GIFT_SPOTS5: [number, number][] = [
   [4, 5], [117, 5], [32, 10], [7, 25], [62, 15], [45, 50], [39, 70], [72, 25], [8, 10], [10, 25], [19, 30], [147, 60], [68, 5], [122, 1], [77, 25], [94, 30],
 ];

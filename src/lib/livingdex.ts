@@ -28,7 +28,8 @@ export function livingDex(save: SaveFile, make: () => Mon, learn: Learnsets | nu
     if (m.species !== species || !save.info(m)) return null;
     save.setLevel(m, level);
     if (save.has("met") && m.metLevel > m.level) m.metLevel = m.level;
-    placeEncounter(save, m);
+    if (save.has("origin")) m.originGame = save.ownGame;
+    placeEncounter(save, m, false, true);
     if (opts.shiny) save.setShiny(m, true);
     legalize(save, m, learn, fix);
     fixRng(save, m, true);

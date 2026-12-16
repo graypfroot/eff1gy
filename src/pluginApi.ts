@@ -2,7 +2,8 @@ import { NATURES } from "./lib/data";
 import { check, type Learnsets } from "./lib/check";
 import { legalize } from "./lib/legalize";
 import { PARTY, type Loc, type Mon, type SaveFile } from "./lib";
-import { applyShowdown, key, parseShowdown, toShowdown } from "./lib/showdown";
+import { buildSet } from "./lib/importset";
+import { key, parseShowdown, toShowdown } from "./lib/showdown";
 import type { PluginApi } from "./plugins";
 import { getSettings } from "./settings";
 
@@ -160,11 +161,9 @@ export function makePluginApi(ctx: () => PluginContext): PluginApi {
       let count = 0;
       for (const set of parseShowdown(String(text))) {
         const at = free(c);
-        const base = c.fresh();
-        if (!at || !base) break;
-        const r = applyShowdown(c.save, base, set);
+        if (!at || !c.fresh()) break;
+        const r = buildSet(c.save, () => c.fresh()!, set, c.learn, fix());
         if ("error" in r) continue;
-        legalize(c.save, r.mon, c.learn, fix());
         c.save.set(at, r.mon);
         count++;
       }

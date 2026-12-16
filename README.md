@@ -95,6 +95,7 @@ gh attestation verify Eff1gy-Setup.exe --repo graypfroot/eff1gy
 - batch edit a box or everything at once
 - legality check and make legal (moves, stats, encounters, balls, shiny locks, events, pid/iv rng, ribbons, pokerus and more)
 - import/export single pokemon files (.pk1 to .pk9, .pb7, .pb8, .pa8, .pa9)
+- paste showdown sets and they come in legal, caught or hatched somewhere that makes sense, as close to the set as the game allows
 - keeps a backup every time it overwrites a save
 - eff1gy link, a small homebrew app for 3ds and switch, sends your save to eff1gy over wifi and takes your edits back (3ds: x/y to ultra moon plus diamond/pearl/platinum carts, switch: every pokemon game). it also works over the internet: press Y, scan the qr code with your phone, edit right there. needs custom firmware on the console
 - desktop app finds your emulator saves (mGBA, melonDS, DeSmuME, RetroArch, Azahar/Citra, Ryujinx, yuzu forks) and reloads when the game saves

@@ -196,6 +196,11 @@ export abstract class SaveFile {
 
   abstract export(): Uint8Array;
   abstract blank(): Mon;
+
+  // a blank starts out as bulbasaur, which older saves can only get from another game. this is the game the save is really from
+  get ownGame(): number {
+    return this.blank().originGame;
+  }
   abstract stats: (m: Mon) => number[];
   abstract gender: (m: Mon) => Gender;
   abstract isShiny: (m: Mon) => boolean;

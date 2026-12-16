@@ -30,7 +30,7 @@ export function giftGen(save: SaveFile) {
 }
 
 function ownGame(save: SaveFile) {
-  const mine = save.blank().originGame;
+  const mine = save.ownGame;
   if (eventGen(mine) === save.gen) return mine;
   return save.lists.games.find(([v]) => eventGen(v) === save.gen)?.[0] ?? mine;
 }

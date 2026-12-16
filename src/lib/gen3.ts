@@ -609,10 +609,18 @@ export class SaveGen3 extends SaveFile {
     };
   }
 
+  private get mine() {
+    return this.party.find((p) => !p.bad && p.tid === this.trainer.tid && p.sid === this.trainer.sid);
+  }
+
+  override get ownGame() {
+    return this.mine?.originGame ?? this.L.origin;
+  }
+
   blank(): Mon {
     const m = newMon();
     const t = this.trainer;
-    const mine = this.party.find((p) => !p.bad && p.tid === t.tid && p.sid === t.sid);
+    const mine = this.mine;
     m.species = 1;
     m.nickname = this.defaultName(1);
     m.otName = t.name;
@@ -620,7 +628,7 @@ export class SaveGen3 extends SaveFile {
     m.sid = t.sid;
     m.otGender = t.gender;
     m.language = mine?.language ?? this.party.find((p) => !p.bad)?.language ?? 2;
-    m.originGame = mine?.originGame ?? this.L.origin;
+    m.originGame = this.ownGame;
     m.level = 5;
     m.metLevel = 5;
     m.exp = D.exp[D.species[1]!.x][5];

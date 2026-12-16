@@ -4,7 +4,7 @@ import {
 import { expForLevel, maxPP } from "./data";
 import type { Mon, SaveFile } from "./model";
 import { fixRibbons } from "./ribbons";
-import { rollMethod1 } from "./rng";
+import { bestMethod1, rollMethod1 } from "./rng";
 import { fixEvents } from "./events";
 import { fixEncounter } from "./encounters";
 import { fixBalls } from "./balls";
@@ -127,7 +127,7 @@ function legalizeOnce(save: SaveFile, m: Mon, learn: Learnsets | null, opts: Leg
 
   if (save.has("met") && !m.isEgg && m.metLevel > m.level) m.metLevel = m.level;
   if (save.has("origin") && !m.isEgg && m.originGame && save.lists.games.length && !save.lists.games.some(([v]) => v === m.originGame)) {
-    m.originGame = save.blank().originGame;
+    m.originGame = save.ownGame;
   }
   if (save.has("metDate") && !m.isEgg && !realDate(m.metDate)) m.metDate = today();
   if (save.has("eggMet") && m.eggDate.some(Boolean) && !realDate(m.eggDate)) m.eggDate = realDate(m.metDate) ? [...m.metDate] : today();
@@ -160,7 +160,8 @@ function legalizeOnce(save: SaveFile, m: Mon, learn: Learnsets | null, opts: Leg
 
 const WURMPLE: Record<number, boolean> = { 266: true, 267: true, 268: false, 269: false };
 
-export function fixRng(save: SaveFile, m: Mon, soft = false) {
+// keep is the ivs someone asked for. the game ties ivs to the pid, so those can only get as close as it allows
+export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[]) {
   const issue = rngIssue(save, m);
   const want = save.gen >= 3 ? WURMPLE[m.species] : undefined;
   const branch = (v: number) => ((v >>> 16) % 10) < 5;
@@ -186,7 +187,8 @@ export function fixRng(save: SaveFile, m: Mon, soft = false) {
   const accept = (pid: number) =>
     pid % 25 === nature && shinyOf(pid) === shiny && (!randomGender || genderOf(pid) === gender) &&
     (!two || (pid & 1) === slot) && (m.species < 265 || m.species > 269 || (((pid >>> 16) % 10) < 5) === wurm);
-  const hit = rollMethod1(accept, rand32());
+  const weight = m.evs.map((v) => (v >= 100 ? 3 : 1));
+  const hit = keep ? bestMethod1(accept, rand32(), (ivs) => ivs.reduce((n, v, i) => n + Math.abs(v - keep[i]) * weight[i], 0)) : rollMethod1(accept, rand32());
   if (!hit) return;
   m.pid = hit.pid;
   m.ivs = hit.ivs;
