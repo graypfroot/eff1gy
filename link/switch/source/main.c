@@ -18,6 +18,7 @@
 #include "qr.h"
 #include "remote.h"
 #include "system.h"
+#include "wave.h"
 
 #define TCP_PORT 48230
 #define UDP_PORT 48231
@@ -590,6 +591,27 @@ static int firstShown;
 static Framebuffer screen;
 static int screenOn;
 
+// the wave moves on its own thread, so it keeps going while a save is on its way and can't hold one up either
+static Thread painter;
+static int painting, paintStop;
+static Mutex frontLock;
+static u8 front[SCREEN_W * SCREEN_H * 4];
+
+static void paint(void) {
+	u32 stride = 0;
+	u8 *out = framebufferBegin(&screen, &stride);
+	if (!out) return;
+	mutexLock(&frontLock);
+	waveFrame(armTicksToNs(armGetSystemTick()) / 1e9, front, out, stride);
+	mutexUnlock(&frontLock);
+	framebufferEnd(&screen);
+}
+
+static void paintLoop(void *arg) {
+	(void)arg;
+	while (!__atomic_load_n(&paintStop, __ATOMIC_SEQ_CST)) paint();
+}
+
 // every game here is a pokemon game, so the shelf leaves that part of the name off
 static const char *shortName(const char *name) {
 	if (strncmp(name, "Pok", 3)) return name;
@@ -648,7 +670,7 @@ static void drawShelf(void) {
 
 static void drawPanel(u32 ip) {
 	const int x = SIDE, y = 374, w = SCREEN_W - 2 * SIDE, h = 264, in = x + 44;
-	canvasBox(x, y, w, h, 16, C_PANEL, 255);
+	canvasBox(x, y, w, h, 16, C_PANEL, 135);
 	canvasFrame(x, y, w, h, 16, 0xFFFFFF, 18);
 	if (!ip) {
 		canvasText(FONT_NOTE, in, y + 140, C_TEXT, "Connect this Switch to Wi-Fi, then open Eff1gy Link again.");
@@ -690,7 +712,7 @@ static void drawAsk(void) {
 }
 
 static void draw(u32 ip) {
-	canvasFill(C_BACK);
+	canvasClear();
 	canvasLogo(SIDE, 20);
 	canvasText(FONT_TITLE, SIDE + 64, 53, C_TEXT, "Eff1gy Link");
 	canvasBox(0, 88, SCREEN_W, 1, 0, 0xFFFFFF, 18);
@@ -715,11 +737,10 @@ static void draw(u32 ip) {
 	canvasTextFit(FONT_TEXT, SIDE, 695, right - SIDE, C_DIM, status);
 	if (asking) drawAsk();
 	if (!screenOn) return;
-	u32 stride = 0;
-	u8 *out = framebufferBegin(&screen, &stride);
-	if (out)
-		for (int y = 0; y < SCREEN_H; y++) memcpy(out + y * stride, canvas + y * SCREEN_W * 4, SCREEN_W * 4);
-	framebufferEnd(&screen);
+	mutexLock(&frontLock);
+	memcpy(front, canvas, sizeof(front));
+	mutexUnlock(&frontLock);
+	if (!painting) paint();
 }
 
 static void show(const char *msg) {
@@ -733,7 +754,16 @@ static int nonblocking(int sock) {
 
 int main(int argc, char **argv) {
 	screenOn = R_SUCCEEDED(framebufferCreate(&screen, nwindowGetDefault(), SCREEN_W, SCREEN_H, PIXEL_FORMAT_RGBA_8888, 2));
-	if (screenOn) framebufferMakeLinear(&screen);
+	if (screenOn) {
+		framebufferMakeLinear(&screen);
+		// 30 times a second is plenty for something this slow
+		nwindowSetSwapInterval(nwindowGetDefault(), 2);
+		// its own core if link gets one, otherwise it waits its turn
+		if (R_SUCCEEDED(threadCreate(&painter, paintLoop, NULL, NULL, 0x8000, 0x3B, 1)) || R_SUCCEEDED(threadCreate(&painter, paintLoop, NULL, NULL, 0x8000, 0x3B, -2))) {
+			painting = R_SUCCEEDED(threadStart(&painter));
+			if (!painting) threadClose(&painter);
+		}
+	}
 	padConfigureInput(1, HidNpadStyleSet_NpadStandard);
 	PadState pad;
 	padInitializeDefault(&pad);
@@ -830,6 +860,11 @@ int main(int argc, char **argv) {
 	nsExit();
 	for (int i = 0; i < appCount; i++) free(apps[i].icon);
 	systemExit();
+	if (painting) {
+		__atomic_store_n(&paintStop, 1, __ATOMIC_SEQ_CST);
+		threadWaitForExit(&painter);
+		threadClose(&painter);
+	}
 	if (screenOn) framebufferClose(&screen);
 	return 0;
 }

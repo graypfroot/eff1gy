@@ -9,10 +9,10 @@
 
 enum { FONT_TITLE, FONT_TEXT, FONT_BOLD, FONT_SMALL, FONT_NOTE, FONT_CODE };
 
-// rgba, one byte each
+// rgba, one byte each, with the alpha already multiplied in. it starts out see-through so the wave shows behind it
 extern uint8_t canvas[SCREEN_W * SCREEN_H * 4];
 
-void canvasFill(uint32_t rgb);
+void canvasClear(void);
 // alpha is 0 to 255, radius 0 for square corners
 void canvasBox(int x, int y, int w, int h, int radius, uint32_t rgb, int alpha);
 void canvasFrame(int x, int y, int w, int h, int radius, uint32_t rgb, int alpha);

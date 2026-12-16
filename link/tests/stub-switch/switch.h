@@ -66,6 +66,12 @@ static inline Result fsdevCommitDevice(const char *n) { (void)n; return stubRead
 static inline void svcSleepThread(long long ns) { usleep(ns / 1000); }
 static inline void randomGet(void *b, size_t n) { memset(b, 7, n); }
 static inline Result threadCreate(Thread *t, ThreadFunc f, void *a, void *s, size_t n, int p, int c) { (void)t, (void)f, (void)a, (void)s, (void)n, (void)p, (void)c; return 0; }
+typedef int Mutex;
+static inline void mutexLock(Mutex *m) { (void)m; }
+static inline void mutexUnlock(Mutex *m) { (void)m; }
+static inline u64 armGetSystemTick(void) { return 0; }
+static inline u64 armTicksToNs(u64 t) { return t; }
+static inline Result nwindowSetSwapInterval(void *w, u32 n) { (void)w, (void)n; return 0; }
 static inline Result threadStart(Thread *t) { (void)t; return 0; }
 static inline Result threadWaitForExit(Thread *t) { (void)t; return 0; }
 static inline Result threadClose(Thread *t) { (void)t; return 0; }

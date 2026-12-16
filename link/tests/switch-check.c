@@ -2,6 +2,7 @@
 // runs the switch app's real request handling on a pc, with the system calls stubbed out.
 //   switch-check          goes through moving a save in pieces, and everything that should be refused
 //   switch-check screens DIR   draws every screen link can show, as pictures
+//   switch-check screens DIR 300   writes that many frames of one screen to stdout instead, raw rgba
 //   switch-check serve    answers length prefixed requests on stdin, so a test can put the real relay in front of it
 int stubSaves = 1, stubReadOnly, stubHome = -1;
 #define main switch_main
@@ -40,15 +41,17 @@ void systemExit(void) {}
 
 static void picture(const char *dir, const char *name) {
 	char path[300];
+	static u8 full[SCREEN_W * SCREEN_H * 4];
 	draw(shownIp);
+	waveFrame(40, canvas, full, SCREEN_W * 4);
 	snprintf(path, sizeof(path), "%s/%s.rgba", dir, name);
 	FILE *f = fopen(path, "wb");
 	if (!f) return;
-	fwrite(canvas, 1, sizeof(canvas), f);
+	fwrite(full, 1, sizeof(full), f);
 	fclose(f);
 }
 
-static void screens(const char *dir) {
+static void screens(const char *dir, int moving) {
 	static const StubSave some[] = {
 		{0x01008F6008C5E000, "Pok\xC3\xA9mon Violet", "caia"}, {0x01001F5010DFA000, "Pok\xC3\xA9mon\xE2\x84\xA2 Legends: Arceus", "caia"},
 		{0x0100000011D90000, "Pok\xC3\xA9mon Brilliant Diamond", "caia"}, {0x0100000011D90000, "Pok\xC3\xA9mon Brilliant Diamond", "lmao"},
@@ -68,6 +71,15 @@ static void screens(const char *dir) {
 	asking = 1;
 	picture(dir, "4-ask");
 	asking = 0;
+	if (moving) {
+		static u8 full[SCREEN_W * SCREEN_H * 4];
+		draw(shownIp);
+		for (int i = 0; i < moving; i++) {
+			waveFrame(i / 30.0, canvas, full, SCREEN_W * 4);
+			fwrite(full, 1, sizeof(full), stdout);
+		}
+		return;
+	}
 	remote.up = 0, remoteTrouble(&remote, 60, 1546300800);
 	snprintf(status, sizeof(status), "Said no to a phone or browser");
 	picture(dir, "5-clock");
@@ -139,7 +151,7 @@ int main(int argc, char **argv) {
 	scan();
 	FILE *real = stdout;
 	if (argc > 2 && !strcmp(argv[1], "screens")) {
-		screens(argv[2]);
+		screens(argv[2], argc > 3 ? atoi(argv[3]) : 0);
 		return 0;
 	}
 	remoteToggle();

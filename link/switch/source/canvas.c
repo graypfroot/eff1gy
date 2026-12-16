@@ -26,17 +26,14 @@ static uint32_t u32At(uint32_t at) {
 static void blend(int x, int y, uint32_t rgb, int alpha) {
 	if (x < 0 || y < 0 || x >= SCREEN_W || y >= SCREEN_H || alpha <= 0) return;
 	uint8_t *p = canvas + (y * SCREEN_W + x) * 4;
-	for (int i = 0; i < 3; i++) {
-		int c = (rgb >> (16 - i * 8)) & 255;
-		p[i] = (uint8_t)(p[i] + ((c - p[i]) * alpha + (c > p[i] ? 127 : -127)) / 255);
+	for (int i = 0; i < 4; i++) {
+		int c = i == 3 ? 255 : (rgb >> (16 - i * 8)) & 255;
+		p[i] = (uint8_t)((c * alpha + 127) / 255 + (p[i] * (255 - alpha) + 127) / 255);
 	}
-	p[3] = 255;
 }
 
-void canvasFill(uint32_t rgb) {
-	for (int i = 0; i < SCREEN_W * SCREEN_H; i++) {
-		canvas[i * 4] = rgb >> 16, canvas[i * 4 + 1] = rgb >> 8, canvas[i * 4 + 2] = rgb, canvas[i * 4 + 3] = 255;
-	}
+void canvasClear(void) {
+	memset(canvas, 0, sizeof(canvas));
 }
 
 // how much of a pixel sits inside a rounded box, 0 to 1. only the corners need the math
