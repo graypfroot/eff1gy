@@ -1,6 +1,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include <time.h>
 
 // eff1gy link over the internet. a worker thread keeps asking the relay for work and hands each request to the main
 // loop, which answers it the same way it answers the pc on the wifi. only the main loop ever touches a save
@@ -35,6 +36,10 @@ int remoteSetup(Remote *r, const char *kind, void (*random)(void *, size_t));
 void remoteFree(Remote *r);
 // the worker thread. returns after state is set to REMOTE_STOP, then state is REMOTE_DONE
 void remoteRun(Remote *r);
+
+// puts why the relay can't be reached in note, why is curl's error. a console that sat offline often has the wrong date,
+// and then no secure connection works, so that gets said outright
+void remoteTrouble(Remote *r, int why, time_t now);
 
 // for the main loop: the request waiting in msg, split up. returns 0 if it's a fresh request it should answer
 int remoteRequest(Remote *r, uint64_t *seq, char *cmd, size_t cmdMax, const uint8_t **body, uint32_t *bodyLen);

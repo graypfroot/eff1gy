@@ -187,6 +187,17 @@ static void aad(Remote *r, const char *dir, char *out, size_t max) {
 	snprintf(out, max, "eff1gy link %s %s", r->room, dir);
 }
 
+void remoteTrouble(Remote *r, int why, time_t now) {
+	struct tm *t = gmtime(&now);
+	char date[32] = "?";
+	if (t) snprintf(date, sizeof(date), "%04d-%02d-%02d", t->tm_year + 1900, t->tm_mon + 1, t->tm_mday);
+	// nothing before this build existed can be today
+	if (now < 1796083200) snprintf(r->note, sizeof(r->note), "This %s thinks it's %s. Set the right date in its settings.", r->kind, date);
+	else if (why == 35 || why == 51 || why == 60) snprintf(r->note, sizeof(r->note), "No secure connection (%d). Is it really %s? If not, fix the date.", why, date);
+	else if (why == 6) snprintf(r->note, sizeof(r->note), "Can't find the relay (6). Is this %s on the internet?", r->kind);
+	else snprintf(r->note, sizeof(r->note), "Can't reach the relay (%d). Trying again...", why);
+}
+
 void remoteRun(Remote *r) {
 	CURL *c = curl_easy_init();
 	mbedtls_gcm_context gcm;
@@ -207,7 +218,7 @@ void remoteRun(Remote *r) {
 			if (status != 200) {
 				r->up = 0;
 				if (status) snprintf(r->note, sizeof(r->note), "The relay said no (%ld). Trying again...", status);
-				else snprintf(r->note, sizeof(r->note), "Can't reach the relay (%d). Check Wi-Fi and the clock.", got.why);
+				else remoteTrouble(r, got.why, time(NULL));
 				nap(4000);
 				continue;
 			}

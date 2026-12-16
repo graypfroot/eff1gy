@@ -46,6 +46,14 @@ int main(void) {
 	if (!strstr((char *)r.msg, "ERR that request was already used") || r.state != REMOTE_ANSWERED) bad += puts("the replay wasn't answered");
 	remoteAnswer(&r, 7, "can't read that save", NULL, 0);
 	if (r.msgLen != strlen("7 ERR can't read that save\n")) bad += puts("error answer is off");
+	remoteTrouble(&r, 60, 1546300800);
+	bad += same("old clock", r.note, "This 3DS thinks it's 2019-01-01. Set the right date in its settings.");
+	remoteTrouble(&r, 60, 1893456000);
+	bad += same("clock ahead", r.note, "No secure connection (60). Is it really 2030-01-01? If not, fix the date.");
+	remoteTrouble(&r, 6, 1797454800);
+	bad += same("no dns", r.note, "Can't find the relay (6). Is this 3DS on the internet?");
+	remoteTrouble(&r, 28, 1797454800);
+	bad += same("timeout", r.note, "Can't reach the relay (28). Trying again...");
 	if (!bad) puts("ok: derivation matches node, requests split and answers frame right, replays are refused");
 	return bad != 0;
 }
