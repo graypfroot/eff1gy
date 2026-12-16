@@ -4,16 +4,17 @@ import {
 import { expForLevel, maxPP } from "./data";
 import type { Mon, SaveFile } from "./model";
 import { fixRibbons } from "./ribbons";
-import { bestMethod1, rollCube, rollMethod1 } from "./rng";
+import { bestMethod1, gen5PidOk, rollCube, rollMethod1 } from "./rng";
+import { fixSeed, seedIssue } from "./seeds";
 import { fixEvents } from "./events";
-import { family, fixEncounter } from "./encounters";
+import { caughtEvolved, family, fixEncounter } from "./encounters";
 import { fixBalls } from "./balls";
 import { fixTransfers } from "./transfers";
 import { fixShiny } from "./shiny";
 import { fixHidden } from "./hidden";
 import { fixTera } from "./tera";
 import { fixTrainer } from "./trainer";
-import { leftovers } from "./leftovers";
+import { leftovers, wrongTwin } from "./leftovers";
 import { fixMemories } from "./memories";
 import { fixPokerus } from "./pokerus";
 import { rand32 } from "./bytes";
@@ -151,6 +152,8 @@ function legalizeOnce(save: SaveFile, m: Mon, learn: Learnsets | null, opts: Leg
   fixEvents(save, m);
   fixEncounter(save, m);
   if (opts.ball !== false) fixBalls(save, m);
+  // a new place can mean a different kind of seed
+  if (seedIssue(save, m)) fixSeed(save, m);
   fixPokerus(save, m);
   for (const l of leftovers(save, m, learn)) l.fix();
 
@@ -173,19 +176,31 @@ const WURMPLE: Record<number, boolean> = { 266: true, 267: true, 268: false, 269
 
 // keep is the ivs someone asked for. the game ties ivs to the pid, so those can only get as close as it allows
 export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], egg = false) {
+  // virtual console, go and switch games all work like gen 6 and up here
+  const og = originGen(m.originGame) || (m.originGame >= 34 ? 8 : 0);
+  if (save.monExt === "pk8" && !egg && (soft || seedIssue(save, m))) fixSeed(save, m, keep);
   const issue = egg ? null : rngIssue(save, m);
   const want = save.gen >= 3 ? WURMPLE[m.species] : undefined;
   const branch = (v: number) => ((v >>> 16) % 10) < 5;
   // up to gen 4 the pid decides the nature, and games after that store it separately, so the two can come apart
-  const drift = !egg && [3, 4].includes(originGen(m.originGame)) && save.gen >= 5 && m.pid % 25 !== save.nature(m) && soft;
-  const wrongWurm = want !== undefined && branch(save.gen >= 6 ? m.ec : m.pid) !== want;
-  if (wrongWurm && save.gen >= 6 && originGen(m.originGame) >= 6) {
+  const drift = !egg && [3, 4].includes(og) && save.gen >= 5 && m.pid % 25 !== save.nature(m) && soft;
+  const twin = save.gen >= 3 && save.gen <= 5 && !m.fateful && wrongTwin(save, m);
+  // these two are never the same number in anything newer than gen 5
+  if (soft && save.gen >= 6 && og >= 6 && m.ec === m.pid) m.ec = rand32();
+  const wrongWurm = want !== undefined && (soft || !caughtEvolved(m)) && branch(save.gen >= 6 ? m.ec : m.pid) !== want;
+  if (wrongWurm && save.gen >= 6 && og >= 6) {
     const high = (m.ec >>> 16) - ((m.ec >>> 16) % 10) + (want ? 0 : 5) + (rand32() % 5);
     m.ec = (((high > 0xffff ? high - 10 : high) << 16) | (m.ec & 0xffff)) >>> 0;
     return;
   }
-  if (!egg && !drift && !wrongWurm && (!issue || (!soft && ((save.gen > 5 && m.originGame !== 15) || !issue.severe)))) return;
-  if (!egg && !issue && originGen(m.originGame) >= 5) return;
+  if (og === 5 && save.gen <= 7) {
+    if (wrongWurm || twin || (soft && !hatched(save, m) && !gen5PidOk({ ...m, pid: save.gen === 5 ? m.pid : m.ec }))) rerollGen5(save, m, want);
+    return;
+  }
+  // a hatched one's ivs come from its parents, so any pid that fits will do
+  const free = egg || ((wrongWurm || twin) && hatched(save, m));
+  if (!egg && !drift && !wrongWurm && !twin && (!issue || (!soft && ((save.gen > 5 && m.originGame !== 15) || !issue.severe)))) return;
+  if (!egg && !issue && og >= 5) return;
   const info = save.info(m);
   if (!info) return;
   const shinyOf = (pid: number) => ((m.tid ^ m.sid ^ (pid >>> 16) ^ (pid & 0xffff)) & 0xffff) < 8;
@@ -203,8 +218,7 @@ export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], eg
     pid % 25 === nature && shinyOf(pid) === shiny && (!randomGender || genderOf(pid) === gender) &&
     (!two || (pid & 1) === slot) && (m.species < 265 || m.species > 269 || (((pid >>> 16) % 10) < 5) === wurm);
   const weight = m.evs.map((v) => (v >= 100 ? 3 : 1));
-  if (egg) {
-    // a hatched one's ivs come from its parents, so any pid that fits will do
+  if (free) {
     const id = m.tid ^ m.sid;
     for (let i = 0; i < 20_000_000; i++) {
       const lo = rand32() & 0xffff;
@@ -224,6 +238,30 @@ export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], eg
   if (save.gen >= 4 && randomGender) m.genderId = gender === "M" ? 0 : 1;
 }
 
+const hatched = (save: SaveFile, m: Mon) => (save.gen === 3 && m.metLevel === 0) || (m.eggLocation > 0 && m.eggLocation !== 0xffff) || m.eggDate.some(Boolean);
+
+// ivs have nothing to do with the pid in gen 5, so this only has to keep what you can see of it
+function rerollGen5(save: SaveFile, m: Mon, silcoon?: boolean) {
+  const old = save.gen >= 6 ? m.ec : m.pid;
+  const ratio = fixedByEvolving(save, m) ?? save.info(m)?.g ?? 255;
+  const picks = ratio > 0 && ratio < 254;
+  const male = save.gender(m) === "M";
+  const id = m.tid ^ m.sid;
+  const shiny = ((id ^ (old >>> 16) ^ old) & 0xffff) < 8;
+  const wild = !hatched(save, m);
+  for (let i = 0; i < 5_000_000; i++) {
+    const low = rand32() & 0xffff;
+    const pid = (((shiny ? (id ^ low ^ (rand32() & 7)) & 0xffff : rand32() & 0xffff) << 16) | low) >>> 0;
+    if (!shiny && ((id ^ (pid >>> 16) ^ pid) & 0xffff) < 16) continue;
+    if (((pid ^ old) >>> 16) & 1 || (picks && (pid & 0xff) >= ratio !== male)) continue;
+    if (silcoon !== undefined && ((pid >>> 16) % 10 < 5) !== silcoon) continue;
+    if (wild && !gen5PidOk({ ...m, pid })) continue;
+    m.pid = pid;
+    if (save.gen >= 6) m.ec = pid;
+    return;
+  }
+}
+
 function fixGen5Pid(save: SaveFile, m: Mon) {
   if (!gen5PidIssue(save, m)) return;
   const g = save.info(m)?.g ?? 255;
@@ -233,4 +271,5 @@ function fixGen5Pid(save: SaveFile, m: Mon) {
   const high = (m.pid ^ 0x80000000) >>> 0;
   if (genderOf(low) === genderOf(m.pid)) m.pid = low;
   else if (shinyOf(high) === shinyOf(m.pid) && (m.species < 265 || m.species > 269)) m.pid = high;
+  else rerollGen5(save, m, WURMPLE[m.species]);
 }

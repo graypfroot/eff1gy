@@ -70,6 +70,13 @@ const hex = (moves: number[], has: Set<number>, size: number) => {
 
 export function finish(save: SaveFile, m: Mon, learn: Learnsets | null) {
   const gen = save.gen;
+  // with only one ability to pick from, the bit that picks it stays empty. trapinch had two though, and that sticks around
+  if (gen === 3 && new Set(save.info(m)?.a ?? []).size < 2) m.abilityNum = m.species === 329 || m.species === 330 ? m.pid & 1 : 0;
+  // fossils from galar always get three perfect ones
+  if (save.monExt === "pk8" && m.species >= 880 && m.species <= 883) {
+    const best = [0, 1, 2, 3, 4, 5].sort((a, b) => m.ivs[b] - m.ivs[a]).slice(0, 3);
+    m.ivs = m.ivs.map((v, i) => (best.includes(i) ? 31 : v));
+  }
   if (gen < 6) return;
   const og = genOf(m.originGame);
 

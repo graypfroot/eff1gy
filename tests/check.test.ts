@@ -411,6 +411,63 @@ describe("gen 3/4 rng", () => {
     }
   });
 
+  it("finds the seed behind a Sword/Shield catch, and rolls a new one when there isn't any", async () => {
+    const { fixSeed, raidSeed, seedIssue, wildSeed } = await import("../src/lib/seeds");
+    const s = await open("swsh");
+    const spoil = (m: Mon) => { m.ec = 0x12345678; m.pid = 0x9abcdef0; m.ivs = [31, 1, 31, 4, 31, 31]; };
+    // a wild skwovet on route 1, a raid in a den, one from the max lair, and a shiny on route 1
+    for (const [species, at, level, ball, shiny] of [[819, 12, 5, 3, 0], [130, 152, 58, 2, 0], [130, 162, 58, 2, 0], [346, 244, 65, 8, 0], [819, 12, 5, 3, 1]]) {
+      const m = make(s, species, [], level);
+      Object.assign(m, { originGame: 45, metLocation: at, metLevel: level, ball, eggLocation: 0 });
+      spoil(m);
+      if (shiny) m.pid = (((m.tid ^ m.sid ^ 0x1234) << 16) | 0x1234) >>> 0;
+      const label = `${species} at ${at}`;
+      const was = [s.nature(m), s.gender(m), s.isShiny(m), m.abilityNum];
+      expect(seedIssue(s, m), label).toBe(true);
+      fixSeed(s, m, undefined, 60_000);
+      expect(seedIssue(s, m), label).toBe(false);
+      expect(wildSeed(m) || raidSeed(m), label).toBe(true);
+      expect([s.nature(m), s.gender(m), s.isShiny(m), m.abilityNum], label).toEqual(was);
+    }
+    // a gift in a plain ball gets left alone
+    const gift = make(s, 37, [], 5);
+    Object.assign(gift, { originGame: 45, metLocation: 164, metLevel: 5, ball: 4, eggLocation: 0 });
+    spoil(gift);
+    expect(seedIssue(s, gift)).toBe(false);
+  });
+
+  it("sorts out Wurmple's kids on Switch without touching their IVs", async () => {
+    for (const kind of ["bdsp", "pla"]) {
+      const s = await open(kind);
+      const m = make(s, 267, []);
+      Object.assign(m, { metLocation: 1, metLevel: 3, ivs: [1, 2, 3, 4, 5, 6], pid: 0x13572468, ec: 0x00070001 });
+      expect((m.ec >>> 16) % 10 < 5).toBe(false);
+      fixRng(s, m);
+      expect((m.ec >>> 16) % 10 < 5, kind).toBe(true);
+      expect([m.ivs, m.pid], kind).toEqual([[1, 2, 3, 4, 5, 6], 0x13572468]);
+      expect(m.ec).not.toBe(m.pid);
+    }
+  });
+
+  it("rolls a Gen 5 PID that still fits what you can see", async () => {
+    const { gen5PidOk } = await import("../src/lib/rng");
+    const { wrongTwin } = await import("../src/lib/leftovers");
+    const s = await open("b2w2");
+    const learn = await loadLearnsets(s);
+    for (const species of [475, 266, 268]) for (let i = 0; i < 6; i++) {
+      const m = make(s, species, []);
+      m.eggLocation = 0;
+      m.pid = (0x10203040 * (i + 3)) >>> 0;
+      legalize(s, m, learn);
+      const seen = [s.gender(m), s.isShiny(m)];
+      fixRng(s, m, true);
+      expect(wrongTwin(s, m), `${species}`).toBe(false);
+      if (species !== 475) expect(((m.pid >>> 16) % 10) < 5).toBe(species === 266);
+      if (!m.eggLocation && m.originGame >= 20) expect(gen5PidOk(m)).toBe(true);
+      expect([s.gender(m), s.isShiny(m)]).toEqual(seen);
+    }
+  });
+
   it("flags a made-up wild Pokémon and Make Legal rerolls it the game's way", async () => {
     const { pidIvMethod } = await import("../src/lib/rng");
     for (const kind of ["e", "hgss"]) {

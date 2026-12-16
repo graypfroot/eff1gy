@@ -4,6 +4,7 @@ import { loadLevels, type Levels } from "./levels";
 import { expForLevel, maxPP } from "./data";
 import type { Gender, Mon, SaveFile } from "./model";
 import { ribbonIssues } from "./ribbons";
+import { seedIssue } from "./seeds";
 import { chainedShiny, cubePattern, cuteCharm, gen5PidChecked, gen5PidOk, pidIvMethod } from "./rng";
 import { eventIssues } from "./events";
 import { breeds, caughtEvolved, encounterIssue, family, fromOutbreak } from "./encounters";
@@ -388,7 +389,7 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
   if (save.has("eggMet") && m.eggDate.some(Boolean) && !realDate(m.eggDate)) bad(t("Egg date isn't a real date"));
 
   for (const r of ribbonIssues(save, m)) issues.push({ text: r.text, severe: r.severe });
-  const rng = rngIssue(save, m) ?? gen5PidIssue(save, m);
+  const rng = rngIssue(save, m) ?? gen5PidIssue(save, m) ?? (seedIssue(save, m) ? { text: t("PID and IVs don't fit the pattern the game creates Pokémon with"), severe: true } : null);
   if (rng) issues.push(rng);
   for (const e of eventIssues(save, m)) issues.push({ text: e.text, severe: e.severe });
   const enc = encounterIssue(save, m);

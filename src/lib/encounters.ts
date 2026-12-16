@@ -75,6 +75,14 @@ export function caughtEvolved(m: Mon) {
   return list.some(([sp, lo, hi]) => sp === m.species && m.metLevel >= lo && m.metLevel <= hi);
 }
 
+export const densIn = (game: number) => DATA.dens?.[game] ?? [];
+
+// walking around where it was met, the rows that go from 15 to 70 are what the dens there can have
+export function wildThere(m: Mon) {
+  const fam = family(m.species);
+  return (DATA.games[m.originGame]?.[m.metLocation] ?? []).some(([sp, lo, hi]) => fam.includes(sp) && !(lo === 15 && hi === 70) && m.metLevel >= lo && m.metLevel <= hi);
+}
+
 export interface EncounterIssue {
   text: string;
   severe: boolean;
