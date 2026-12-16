@@ -25,6 +25,7 @@
 #define CHUNK (512 * 1024)
 #define SWITCH_SAVE 4
 #define LIVE_MAX (1024 * 1024)
+#define HOME_APP 0x010015F008C54000ULL
 
 typedef struct {
 	u64 app;
@@ -81,7 +82,8 @@ static void scan(void) {
 		f.app = info.application_id;
 		f.uid = info.uid;
 		appName(f.app, f.name, sizeof(f.name));
-		if (!strstr(f.name, "Pok")) continue;
+		// pokemon home keeps its own data in a save too. that's not a game, so link doesn't go near it
+		if (!strstr(f.name, "Pok") || f.app == HOME_APP || strstr(f.name, "HOME")) continue;
 		if (R_FAILED(fsdevMountSaveData("save", f.app, f.uid))) continue;
 		for (size_t i = 0; i < sizeof(FILES) / sizeof(FILES[0]) && !f.file[0]; i++) {
 			char path[32];
@@ -543,6 +545,21 @@ static void answerFind(int udp) {
 	sendto(udp, out, k, 0, (struct sockaddr *)&from, len);
 }
 
+// the switch's text screen only knows plain letters, so pokemon loses its accent and anything else turns into a ?
+static void plain(char *s) {
+	char *out = s;
+	for (unsigned char *p = (unsigned char *)s; *p;) {
+		if (*p < 0x80) {
+			*out++ = *p++;
+			continue;
+		}
+		*out++ = p[0] == 0xC3 && (p[1] == 0xA9 || p[1] == 0x89) ? 'e' : '?';
+		p++;
+		while ((*p & 0xC0) == 0x80) p++;
+	}
+	*out = 0;
+}
+
 // with the qr code up the text only gets the left side, so it breaks lines at spaces instead of running into it
 static void say(const char *fmt, ...) {
 	char text[256];
@@ -550,6 +567,7 @@ static void say(const char *fmt, ...) {
 	va_start(args, fmt);
 	vsnprintf(text, sizeof(text), fmt, args);
 	va_end(args);
+	plain(text);
 	int wide = remoteOn ? 37 : 79;
 	const char *p = text;
 	while ((int)strlen(p) > wide) {

@@ -1,8 +1,9 @@
+#define _GNU_SOURCE
 // runs the switch app's real request handling on a pc, with the system calls stubbed out.
 //   switch-check          goes through moving a save in pieces, and everything that should be refused
 //   switch-check screen   prints what the console shows
 //   switch-check serve    answers length prefixed requests on stdin, so a test can put the real relay in front of it
-int stubSaves = 1, stubReadOnly;
+int stubSaves = 1, stubReadOnly, stubHome = -1;
 #define main switch_main
 #include "../switch/source/main.c"
 #undef main
@@ -174,6 +175,13 @@ int main(int argc, char **argv) {
 	want("live still works", !strncmp(ask("GAME", NULL, 0, NULL, NULL), "OK", 2), NULL);
 	buf = b;
 	want("unknown save", !strncmp(ask("OPEN 0100000000000000-0 4", NULL, 0, NULL, NULL), "ERR", 3), NULL);
+	stubSaves = 4, stubHome = 1;
+	a = ask("LIST", NULL, 0, &d, &len);
+	want("home isn't a game", foundCount == 3 && !memmem(d, len, "010015F008C54000", 16), a);
+	want("home can't be opened", !strncmp(ask("OPEN 010015F008C54000-00000000000011110000000000002222 4", NULL, 0, NULL, NULL), "ERR", 3), NULL);
+	char accent[] = "Pok\xC3\xA9mon \xE3\x83\x9D \xF0\x9F\x90\xA2!";
+	plain(accent);
+	want("plain letters", !strcmp(accent, "Pokemon ? ?!"), accent);
 	want("nonsense", !strncmp(ask("HELLO", NULL, 0, NULL, NULL), "ERR", 3), NULL);
 
 	fprintf(stderr, bad ? "%d things wrong\n" : "ok: a 4.4 mb save goes out and back in pieces, broken ones never get written, the old save is backed up\n", bad);

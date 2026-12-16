@@ -24,7 +24,7 @@ typedef void (*ThreadFunc)(void *);
 enum { NsApplicationControlSource_Storage, FsSaveDataSpaceId_User, FsSaveDataType_Account, AccountServiceType_Application, AccountServiceType_System, NifmServiceType_User, HidNpadStyleSet_NpadStandard };
 enum { HidNpadButton_A = 1, HidNpadButton_B = 2, HidNpadButton_Y = 8, HidNpadButton_Plus = 1024 };
 
-extern int stubSaves, stubReadOnly;
+extern int stubSaves, stubReadOnly, stubHome;
 static inline Result nsInitialize(void) { return 0; }
 static inline void nsExit(void) {}
 static inline Result nsGetApplicationControlData(int s, u64 app, NsApplicationControlData *c, size_t n, u64 *got) {
@@ -44,6 +44,7 @@ static inline Result fsSaveDataInfoReaderRead(FsSaveDataInfoReader *r, FsSaveDat
 	*total = r->at < stubSaves;
 	i->save_data_type = FsSaveDataType_Account;
 	i->application_id = 0x0100A3D008C5C000ULL + (u64)(r->at & 1) * 0x2000;
+	if (r->at == stubHome) i->application_id = 0x010015F008C54000ULL;
 	i->uid.uid[0] = 0x1111, i->uid.uid[1] = 0x2222 + r->at / 2;
 	r->at++;
 	return 0;
