@@ -3,7 +3,6 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
-#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,9 +13,11 @@
 #include <curl/curl.h>
 #include "live.h"
 #include "auth.h"
+#include "canvas.h"
 #include "pieces.h"
 #include "qr.h"
 #include "remote.h"
+#include "system.h"
 
 #define TCP_PORT 48230
 #define UDP_PORT 48231
@@ -39,7 +40,7 @@ typedef struct {
 static const char *FILES[] = {"main", "SaveData.bin", "savedata.bin"};
 static Found found[MAX_FOUND];
 static int foundCount;
-static char status[128] = "Waiting for Eff1gy";
+static char status[128] = "To edit a game live, start it, press HOME and open Link from the album.";
 static u8 *buf;
 static u8 *old;
 static u32 shownIp;
@@ -50,15 +51,45 @@ static Pieces pieces;
 
 static void show(const char *msg);
 
-static void appName(u64 app, char *out, size_t max) {
+#define ICON 172
+#define MAX_APPS 512
+
+// names and icons get read once per game, not every time the list is asked for
+typedef struct {
+	u64 id;
+	char name[64];
+	u8 *icon;
+} App;
+static App apps[MAX_APPS];
+static int appCount;
+
+static App *appOf(u64 id) {
+	for (int i = 0; i < appCount; i++)
+		if (apps[i].id == id) return &apps[i];
+	static App spare;
+	App *a = appCount < MAX_APPS ? &apps[appCount] : &spare;
+	memset(a, 0, sizeof(*a));
+	a->id = id;
 	NsApplicationControlData *ctl = malloc(sizeof(NsApplicationControlData));
 	u64 got = 0;
-	out[0] = 0;
-	if (ctl && R_SUCCEEDED(nsGetApplicationControlData(NsApplicationControlSource_Storage, app, ctl, sizeof(*ctl), &got))) {
+	if (ctl && R_SUCCEEDED(nsGetApplicationControlData(NsApplicationControlSource_Storage, id, ctl, sizeof(*ctl), &got))) {
 		const char *name = ctl->nacp.lang[0].name[0] ? ctl->nacp.lang[0].name : ctl->nacp.lang[1].name;
-		snprintf(out, max, "%.63s", name);
+		snprintf(a->name, sizeof(a->name), "%.63s", name);
+		if (a != &spare && strstr(a->name, "Pok") && got > sizeof(ctl->nacp)) {
+			a->icon = malloc(ICON * ICON * 4);
+			if (a->icon && !decodeIcon(ctl->icon, got - sizeof(ctl->nacp), a->icon, ICON)) {
+				free(a->icon);
+				a->icon = NULL;
+			}
+		}
+		if (a != &spare) appCount++;
 	}
 	free(ctl);
+	return a;
+}
+
+static void appName(u64 app, char *out, size_t max) {
+	snprintf(out, max, "%s", appOf(app)->name);
 }
 
 static void userName(AccountUid uid, char *out, size_t max) {
@@ -545,99 +576,150 @@ static void answerFind(int udp) {
 	sendto(udp, out, k, 0, (struct sockaddr *)&from, len);
 }
 
-// the switch's text screen only knows plain letters, so pokemon loses its accent and anything else turns into a ?
-static void plain(char *s) {
-	char *out = s;
-	for (unsigned char *p = (unsigned char *)s; *p;) {
-		if (*p < 0x80) {
-			*out++ = *p++;
-			continue;
-		}
-		*out++ = p[0] == 0xC3 && (p[1] == 0xA9 || p[1] == 0x89) ? 'e' : '?';
-		p++;
-		while ((*p & 0xC0) == 0x80) p++;
-	}
-	*out = 0;
+#define C_BACK 0x121215
+#define C_PANEL 0x1A1A1F
+#define C_TEXT 0xEDEDF2
+#define C_DIM 0xA5A5B3
+#define C_GOLD 0xF5C451
+#define C_GOOD 0x4CC38A
+#define C_BAD 0xF2555A
+#define SIDE 48
+#define PER_PAGE 6
+
+static int firstShown;
+static Framebuffer screen;
+static int screenOn;
+
+// every game here is a pokemon game, so the shelf leaves that part of the name off
+static const char *shortName(const char *name) {
+	if (strncmp(name, "Pok", 3)) return name;
+	const char *p = strstr(name, "mon");
+	if (!p) return name;
+	for (p += 3; *p && ((u8)*p >= 0x80 || *p == ' ' || *p == ':'); p++);
+	return *p ? p : name;
 }
 
-// with the qr code up the text only gets the left side, so it breaks lines at spaces instead of running into it
-static void say(const char *fmt, ...) {
-	char text[256];
-	va_list args;
-	va_start(args, fmt);
-	vsnprintf(text, sizeof(text), fmt, args);
-	va_end(args);
-	plain(text);
-	int wide = remoteOn ? 37 : 79;
-	const char *p = text;
-	while ((int)strlen(p) > wide) {
-		int n = wide;
-		while (n > 0 && p[n] != ' ') n--;
-		if (!n) n = wide;
-		printf("%.*s\n", n, p);
-		p += n;
-		while (*p == ' ') p++;
-	}
-	printf("%s\n", p);
+// a button and what it does, laid out from the right. returns where the next one ends
+static int hint(int right, int y, const char *key, const char *what) {
+	int w = canvasTextWidth(FONT_TEXT, what), x = right - w;
+	canvasText(FONT_TEXT, x, y + 7, C_TEXT, what);
+	x -= 38;
+	canvasBox(x, y - 14, 28, 28, 14, C_TEXT, 255);
+	canvasText(FONT_BOLD, x + 14 - canvasTextWidth(FONT_BOLD, key) / 2, y + 7, C_BACK, key);
+	return x - 34;
 }
 
-// every module is one blank character, white ones get a white background
-static void drawQr(void) {
-	int side = qrSize + 8, left = 80 - side, top = (45 - side) / 2 + 1;
-	for (int y = 0; y < side; y++) {
-		printf("\x1b[%d;%dH", top + y, left);
-		int was = -1;
-		for (int x = 0; x < side; x++) {
-			int mx = x - 4, my = y - 4;
-			int dark = mx >= 0 && my >= 0 && mx < qrSize && my < qrSize && qr[my * qrSize + mx];
-			if (dark != was) printf(dark ? "\x1b[40m" : "\x1b[47m");
-			was = dark;
-			putchar(' ');
+static void drawQr(int right, int top) {
+	// phones want 4 empty cells around it
+	int cell = 6, side = (qrSize + 8) * cell, x = right - side + 4 * cell, y = top + 4 * cell;
+	canvasBox(right - side, top, side, side, 10, 0xFFFFFF, 255);
+	for (int j = 0; j < qrSize; j++)
+		for (int i = 0; i < qrSize; i++)
+			if (qr[j * qrSize + i]) canvasBox(x + i * cell, y + j * cell, cell, cell, 0, C_BACK, 255);
+}
+
+static void arrow(int x, int way) {
+	for (int i = 0; i < 12; i++)
+		for (int j = -12; j <= 12; j++) {
+			int off = (j < 0 ? -j : j) - i;
+			if (off >= -2 && off <= 1) canvasBox(way > 0 ? x + 12 - i : x + i, 198 + j, 1, 1, 0, C_DIM, off == -2 || off == 1 ? 130 : 255);
 		}
-		printf("\x1b[0m");
+}
+
+static void drawShelf(void) {
+	if (!foundCount) {
+		canvasText(FONT_NOTE, SIDE, 220, C_DIM, "No Pok\xC3\xA9mon saves on this Switch");
+		return;
 	}
+	if (firstShown > foundCount - PER_PAGE) firstShown = foundCount - PER_PAGE;
+	if (firstShown < 0) firstShown = 0;
+	for (int i = 0; i < PER_PAGE && firstShown + i < foundCount; i++) {
+		Found *f = &found[firstShown + i];
+		App *a = appOf(f->app);
+		int x = SIDE + i * (ICON + 30), y = 112;
+		if (a->icon) canvasImage(x, y, ICON, ICON, 20, a->icon);
+		else canvasBox(x, y, ICON, ICON, 20, 0x2B2B33, 255);
+		canvasTextFit(FONT_BOLD, x, y + ICON + 30, ICON, C_TEXT, shortName(f->name));
+		canvasTextFit(FONT_SMALL, x, y + ICON + 53, ICON, C_DIM, f->user);
+	}
+	if (firstShown > 0) arrow(18, -1);
+	if (firstShown + PER_PAGE < foundCount) arrow(SCREEN_W - 30, 1);
+}
+
+static void drawPanel(u32 ip) {
+	const int x = SIDE, y = 374, w = SCREEN_W - 2 * SIDE, h = 264, in = x + 44;
+	canvasBox(x, y, w, h, 16, C_PANEL, 255);
+	canvasFrame(x, y, w, h, 16, 0xFFFFFF, 18);
+	if (!ip) {
+		canvasText(FONT_NOTE, in, y + 140, C_TEXT, "Connect this Switch to Wi-Fi, then open Eff1gy Link again.");
+		return;
+	}
+	struct in_addr a = {ip};
+	if (remoteOn) {
+		char big[16];
+		snprintf(big, sizeof(big), "%.4s %.4s", remote.code, remote.code + 4);
+		canvasBox(in, y + 51, 12, 12, 6, remote.up ? C_GOOD : C_GOLD, 255);
+		canvasTextFit(FONT_NOTE, in + 24, y + 65, w - 232 - 130, C_DIM, remote.note);
+		canvasText(FONT_CODE, in - 4, y + 160, C_GOLD, big);
+		canvasText(FONT_NOTE, in, y + 214, C_DIM, "graypfroot.github.io/eff1gy");
+		if (qrSize) drawQr(x + w - 9, y + 9);
+		return;
+	}
+	char big[16], at[48];
+	snprintf(big, sizeof(big), "%.3s %.3s", code, code + 3);
+	snprintf(at, sizeof(at), "This Switch is at %s", inet_ntoa(a));
+	canvasText(FONT_NOTE, in, y + 65, C_DIM, "Open Eff1gy on your PC and type this code");
+	canvasText(FONT_CODE, in - 4, y + 160, C_GOLD, big);
+	canvasText(FONT_NOTE, in, y + 214, C_DIM, at);
+	canvasBox(x + w - 420, y + 44, 1, h - 88, 0, 0xFFFFFF, 24);
+	canvasText(FONT_TITLE, x + w - 372, y + 124, C_TEXT, "Phone or browser?");
+	canvasBox(x + w - 372, y + 146, 28, 28, 14, C_TEXT, 255);
+	canvasText(FONT_BOLD, x + w - 358 - canvasTextWidth(FONT_BOLD, "Y") / 2, y + 167, C_BACK, "Y");
+	canvasText(FONT_NOTE, x + w - 334, y + 168, C_DIM, "Connect over the internet");
+}
+
+static void drawAsk(void) {
+	const int w = 640, h = 236, x = (SCREEN_W - w) / 2, y = (SCREEN_H - h) / 2;
+	canvasBox(0, 0, SCREEN_W, SCREEN_H, 0, 0x000000, 165);
+	canvasBox(x, y, w, h, 18, 0x222228, 255);
+	canvasFrame(x, y, w, h, 18, 0xFFFFFF, 34);
+	canvasText(FONT_TITLE, x + 40, y + 66, C_TEXT, "Let this phone or browser in?");
+	canvasText(FONT_NOTE, x + 40, y + 106, C_DIM, "It can open and save the games on this Switch.");
+	canvasBox(x, y + h - 76, w, 1, 0, 0xFFFFFF, 24);
+	hint(hint(x + w - 40, y + h - 38, "A", "Let it in"), y + h - 38, "B", "No");
 }
 
 static void draw(u32 ip) {
-	consoleClear();
-	say("Eff1gy Link");
-	say("");
-	if (!ip) {
-		say("Connect this Switch to Wi-Fi, then open Eff1gy Link again.");
-	} else {
+	canvasFill(C_BACK);
+	canvasLogo(SIDE, 20);
+	canvasText(FONT_TITLE, SIDE + 64, 53, C_TEXT, "Eff1gy Link");
+	canvasBox(0, 88, SCREEN_W, 1, 0, 0xFFFFFF, 18);
+	if (remoteOn && ip) {
 		struct in_addr a = {ip};
-		say("Open Eff1gy on your PC, it finds this Switch on its own.");
-		say("");
-		say("This Switch: %s", inet_ntoa(a));
-		say("Code: %s", code);
-		say("");
-		if (remoteOn) {
-			say("Phone or browser: scan the QR code, or type this code in Eff1gy");
-			printf("\x1b[32;1m  %.4s-%.4s\x1b[0m\n", remote.code, remote.code + 4);
-			say("%s", remote.note);
-		} else say("Y: use Eff1gy from a phone or browser");
-		say("");
-		say("To edit a game live: start it, press HOME, then open Eff1gy Link from the album.");
+		char pin[16], at[32];
+		snprintf(pin, sizeof(pin), "%.3s %.3s", code, code + 3);
+		snprintf(at, sizeof(at), "%s", inet_ntoa(a));
+		int x = SCREEN_W - SIDE - canvasTextWidth(FONT_BOLD, pin);
+		canvasText(FONT_BOLD, x, 51, C_TEXT, pin);
+		x -= canvasTextWidth(FONT_TEXT, "Code  ");
+		canvasText(FONT_TEXT, x, 51, C_DIM, "Code");
+		x -= 30 + canvasTextWidth(FONT_BOLD, at);
+		canvasText(FONT_BOLD, x, 51, C_TEXT, at);
+		canvasText(FONT_TEXT, x - canvasTextWidth(FONT_TEXT, "On your PC  "), 51, C_DIM, "On your PC");
 	}
-	say("");
-	say("Saves:");
-	if (!foundCount) say("  none found");
-	int most = remoteOn ? 14 : MAX_FOUND;
-	for (int i = 0; i < foundCount && i < most; i++) say("  %s (%s)", found[i].name, found[i].user);
-	if (foundCount > most) say("  and %d more", foundCount - most);
-	say("");
-	say("%s", status);
-	say("");
-	if (asking) {
-		printf("\x1b[33;1m");
-		say("A phone or browser wants to connect.");
-		say("A: allow   B: refuse");
-		printf("\x1b[0m\n");
-	}
-	if (remoteOn) say("Y: internet mode off");
-	say("+: exit");
-	if (remoteOn && qrSize) drawQr();
-	consoleUpdate(NULL);
+	drawShelf();
+	drawPanel(ip);
+	canvasBox(SIDE, 655, SCREEN_W - 2 * SIDE, 1, 0, 0xFFFFFF, 34);
+	int right = hint(SCREEN_W - SIDE, 688, "+", "Exit");
+	if (ip) right = hint(right, 688, "Y", remoteOn ? "Internet off" : "Internet on");
+	canvasTextFit(FONT_TEXT, SIDE, 695, right - SIDE, C_DIM, status);
+	if (asking) drawAsk();
+	if (!screenOn) return;
+	u32 stride = 0;
+	u8 *out = framebufferBegin(&screen, &stride);
+	if (out)
+		for (int y = 0; y < SCREEN_H; y++) memcpy(out + y * stride, canvas + y * SCREEN_W * 4, SCREEN_W * 4);
+	framebufferEnd(&screen);
 }
 
 static void show(const char *msg) {
@@ -650,7 +732,8 @@ static int nonblocking(int sock) {
 }
 
 int main(int argc, char **argv) {
-	consoleInit(NULL);
+	screenOn = R_SUCCEEDED(framebufferCreate(&screen, nwindowGetDefault(), SCREEN_W, SCREEN_H, PIXEL_FORMAT_RGBA_8888, 2));
+	if (screenOn) framebufferMakeLinear(&screen);
 	padConfigureInput(1, HidNpadStyleSet_NpadStandard);
 	PadState pad;
 	padInitializeDefault(&pad);
@@ -686,11 +769,13 @@ int main(int argc, char **argv) {
 	loadCode();
 	scan();
 	char shown[128] = "", shownNote[96] = "";
-	int lastCount = -1, lastAsking = 0, lastOn = 0;
+	int lastCount = -1, lastAsking = 0, lastOn = 0, lastUp = 0, lastFirst = 0;
 	while (appletMainLoop()) {
 		padUpdate(&pad);
 		u64 down = padGetButtonsDown(&pad);
 		if (down & HidNpadButton_Plus) break;
+		if (down & HidNpadButton_AnyRight) firstShown += firstShown < foundCount - PER_PAGE;
+		if (down & HidNpadButton_AnyLeft) firstShown -= firstShown > 0;
 		if ((down & HidNpadButton_Y) && net && ip && json && !asking) remoteToggle();
 		if (remoteOn && !asking && __atomic_load_n(&remote.state, __ATOMIC_SEQ_CST) == REMOTE_ASKED) {
 			if (allowed) serveRemote(1);
@@ -716,13 +801,15 @@ int main(int argc, char **argv) {
 				close(client);
 			}
 		}
-		if (strcmp(shown, status) || lastCount != foundCount || lastAsking != asking || lastOn != remoteOn || (remoteOn && strcmp(shownNote, remote.note))) {
+		if (strcmp(shown, status) || lastCount != foundCount || lastAsking != asking || lastOn != remoteOn || lastFirst != firstShown || (remoteOn && (strcmp(shownNote, remote.note) || lastUp != remote.up))) {
 			draw(ip);
 			snprintf(shown, sizeof(shown), "%s", status);
 			if (remoteOn) snprintf(shownNote, sizeof(shownNote), "%s", remote.note);
 			lastCount = foundCount;
 			lastAsking = asking;
 			lastOn = remoteOn;
+			lastUp = remote.up;
+			lastFirst = firstShown;
 		}
 		svcSleepThread(16000000LL);
 	}
@@ -741,6 +828,8 @@ int main(int argc, char **argv) {
 	liveExit();
 	accountExit();
 	nsExit();
-	consoleExit(NULL);
+	for (int i = 0; i < appCount; i++) free(apps[i].icon);
+	systemExit();
+	if (screenOn) framebufferClose(&screen);
 	return 0;
 }

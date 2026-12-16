@@ -1,12 +1,91 @@
 #define _GNU_SOURCE
 // runs the switch app's real request handling on a pc, with the system calls stubbed out.
 //   switch-check          goes through moving a save in pieces, and everything that should be refused
-//   switch-check screen   prints what the console shows
+//   switch-check screens DIR   draws every screen link can show, as pictures
 //   switch-check serve    answers length prefixed requests on stdin, so a test can put the real relay in front of it
 int stubSaves = 1, stubReadOnly, stubHome = -1;
 #define main switch_main
 #include "../switch/source/main.c"
 #undef main
+
+const StubSave *stubList;
+static const char *iconDir;
+
+// stands in for the jpeg decoder. the icon bytes are just the game's id, the picture comes from a file if there is one
+int decodeIcon(const uint8_t *jpg, size_t size, uint8_t *rgba, int px) {
+	static u8 rgb[256 * 256 * 3];
+	u64 id;
+	char path[200];
+	if (size < 8) return 0;
+	memcpy(&id, jpg, 8);
+	snprintf(path, sizeof(path), "%s/%016lX.rgb", iconDir ? iconDir : ".", id);
+	FILE *f = fopen(path, "rb");
+	if (!f) return 0;
+	int ok = fread(rgb, 1, sizeof(rgb), f) == sizeof(rgb);
+	fclose(f);
+	if (ok) shrinkIcon(rgb, rgba, px);
+	return ok;
+}
+
+// the switch's own fonts aren't here, so those letters come out as boxes
+int systemLetter(uint32_t code, int size, Letter *out) {
+	if (code < 0x400 || code > 0x1F000) return 0;
+	out->w = out->h = size - 3, out->x = 1, out->y = 4 - size, out->advance = size;
+	for (int y = 0; y < out->h; y++)
+		for (int x = 0; x < out->w; x++) out->grey[y * out->w + x] = !x || !y || x == out->w - 1 || y == out->h - 1 ? 255 : 0;
+	return 1;
+}
+
+void systemExit(void) {}
+
+static void picture(const char *dir, const char *name) {
+	char path[300];
+	draw(shownIp);
+	snprintf(path, sizeof(path), "%s/%s.rgba", dir, name);
+	FILE *f = fopen(path, "wb");
+	if (!f) return;
+	fwrite(canvas, 1, sizeof(canvas), f);
+	fclose(f);
+}
+
+static void screens(const char *dir) {
+	static const StubSave some[] = {
+		{0x01008F6008C5E000, "Pok\xC3\xA9mon Violet", "caia"}, {0x01001F5010DFA000, "Pok\xC3\xA9mon\xE2\x84\xA2 Legends: Arceus", "caia"},
+		{0x0100000011D90000, "Pok\xC3\xA9mon Brilliant Diamond", "caia"}, {0x0100000011D90000, "Pok\xC3\xA9mon Brilliant Diamond", "lmao"},
+		{0x01008DB008C2C000, "Pok\xC3\xA9mon Shield", "lmao"}, {0x010003F003A34000, "Pok\xC3\xA9mon: Let\xE2\x80\x99s Go, Pikachu!", "caia"},
+		{0x0100F43008C44000, "Pok\xC3\xA9mon Legends: Z-A", "\xE3\x83\x8A\xE3\x82\xA8\xE3\x83\x88\xE3\x83\xAB"}, {0x0100A3D008C5C000, "Pok\xC3\xA9mon Scarlet", "a really long user name here"},
+	};
+	stubList = some, iconDir = dir;
+	shownIp = 0x5C28A8C0;
+	snprintf(code, sizeof(code), "482913");
+	stubSaves = 6;
+	scan();
+	picture(dir, "1-off");
+	remoteToggle();
+	picture(dir, "2-reaching");
+	snprintf(remote.note, sizeof(remote.note), "Waiting for Eff1gy"), remote.up = 1;
+	picture(dir, "3-on");
+	asking = 1;
+	picture(dir, "4-ask");
+	asking = 0;
+	remote.up = 0, remoteTrouble(&remote, 60, 1546300800);
+	snprintf(status, sizeof(status), "Said no to a phone or browser");
+	picture(dir, "5-clock");
+	remote.up = 1, snprintf(remote.note, sizeof(remote.note), "Waiting for Eff1gy");
+	snprintf(status, sizeof(status), "Writing the save. Don't close Eff1gy Link.");
+	stubSaves = 8, firstShown = 1;
+	scan();
+	picture(dir, "6-many");
+	remoteToggle();
+	snprintf(status, sizeof(status), "Only live editing works from the album. Close the game to move saves.");
+	stubSaves = 1;
+	scan();
+	picture(dir, "7-one");
+	stubSaves = 0;
+	scan();
+	shownIp = 0;
+	picture(dir, "8-nothing");
+}
 
 int liveGame(u64 *title) { *title = 0x0100A3D008C5C000ULL; return 0; }
 int liveScan(u32 a, u32 b, u32 c, char *out, int max) { (void)a, (void)b, (void)c; snprintf(out, max, "[]"); return 0; }
@@ -56,15 +135,11 @@ static void sumOf(const u8 *d, u32 n, char *hex) {
 
 int main(int argc, char **argv) {
 	buf = malloc(MAX_SAVE), old = malloc(MAX_SAVE), json = malloc(64 * MAX_FOUND * 4), liveBuf = malloc(LIVE_MAX), liveCheck = malloc(LIVE_MAX);
-	if (argc > 2) stubSaves = atoi(argv[2]);
 	snprintf(code, sizeof(code), "123456");
 	scan();
 	FILE *real = stdout;
-	if (argc > 1 && !strcmp(argv[1], "screen")) {
-		shownIp = 0x2A01A8C0;
-		if (argc > 3) remoteToggle();
-		if (argc > 4) asking = 1;
-		draw(shownIp);
+	if (argc > 2 && !strcmp(argv[1], "screens")) {
+		screens(argv[2]);
 		return 0;
 	}
 	remoteToggle();
@@ -179,9 +254,8 @@ int main(int argc, char **argv) {
 	a = ask("LIST", NULL, 0, &d, &len);
 	want("home isn't a game", foundCount == 3 && !memmem(d, len, "010015F008C54000", 16), a);
 	want("home can't be opened", !strncmp(ask("OPEN 010015F008C54000-00000000000011110000000000002222 4", NULL, 0, NULL, NULL), "ERR", 3), NULL);
-	char accent[] = "Pok\xC3\xA9mon \xE3\x83\x9D \xF0\x9F\x90\xA2!";
-	plain(accent);
-	want("plain letters", !strcmp(accent, "Pokemon ? ?!"), accent);
+	want("short names", !strcmp(shortName("Pok\xC3\xA9mon\xE2\x84\xA2: Let's Go, Eevee!"), "Let's Go, Eevee!") && !strcmp(shortName("Pok\xC3\xA9mon"), "Pok\xC3\xA9mon"), NULL);
+	want("broken letters", canvasTextWidth(FONT_TEXT, "a\xC3") > 0 && canvasTextWidth(FONT_TEXT, "\xFF\xE3\x83") > 0, NULL);
 	want("nonsense", !strncmp(ask("HELLO", NULL, 0, NULL, NULL), "ERR", 3), NULL);
 
 	fprintf(stderr, bad ? "%d things wrong\n" : "ok: a 4.4 mb save goes out and back in pieces, broken ones never get written, the old save is backed up\n", bad);

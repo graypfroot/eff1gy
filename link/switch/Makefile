@@ -18,10 +18,11 @@ ICON		:=	icon.jpg
 
 ARCH	:=	-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 CFLAGS	:=	-g -Wall -O2 -ffunction-sections $(ARCH) $(DEFINES)
-CFLAGS	+=	$(INCLUDE) -D__SWITCH__
+CFLAGS	+=	$(INCLUDE) -D__SWITCH__ -DART_FILE=\"$(TOPDIR)/data/art.bin\"
+CFLAGS	+=	-I$(PORTLIBS)/include/freetype2
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
-LIBS	:=	-lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lnx
+LIBS	:=	-lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lfreetype -lharfbuzz -lfreetype -lbz2 -lpng -ljpeg -lz -lstdc++ -lnx -lm
 LIBDIRS	:=	$(PORTLIBS) $(LIBNX)
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
@@ -57,6 +58,7 @@ else
 all	:	$(OUTPUT).nro
 $(OUTPUT).nro	:	$(OUTPUT).elf $(OUTPUT).nacp
 $(OUTPUT).elf	:	$(OFILES)
+canvas.o	:	$(TOPDIR)/data/art.bin
 
 -include $(DEPSDIR)/*.d
 

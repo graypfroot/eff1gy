@@ -17,26 +17,35 @@ typedef struct { int x; } AccountProfile;
 typedef struct { char nickname[0x20]; } AccountProfileBase;
 typedef struct { int at; } FsSaveDataInfoReader;
 typedef struct { int save_data_type; u64 application_id; AccountUid uid; } FsSaveDataInfo;
-typedef struct { struct { struct { char name[0x200]; char author[0x100]; } lang[16]; } nacp; } NsApplicationControlData;
+typedef struct { struct { struct { char name[0x200]; char author[0x100]; } lang[16]; } nacp; u8 icon[0x20000]; } NsApplicationControlData;
+typedef struct { int x; } Framebuffer;
+#define PIXEL_FORMAT_RGBA_8888 1
 typedef struct { int x; } PadState;
 typedef struct { int x; } Thread;
 typedef void (*ThreadFunc)(void *);
 enum { NsApplicationControlSource_Storage, FsSaveDataSpaceId_User, FsSaveDataType_Account, AccountServiceType_Application, AccountServiceType_System, NifmServiceType_User, HidNpadStyleSet_NpadStandard };
-enum { HidNpadButton_A = 1, HidNpadButton_B = 2, HidNpadButton_Y = 8, HidNpadButton_Plus = 1024 };
+enum { HidNpadButton_A = 1, HidNpadButton_B = 2, HidNpadButton_Y = 8, HidNpadButton_Plus = 1024, HidNpadButton_AnyLeft = 2048, HidNpadButton_AnyRight = 4096 };
 
 extern int stubSaves, stubReadOnly, stubHome;
+typedef struct { u64 app; const char *name, *user; } StubSave;
+extern const StubSave *stubList;
 static inline Result nsInitialize(void) { return 0; }
 static inline void nsExit(void) {}
 static inline Result nsGetApplicationControlData(int s, u64 app, NsApplicationControlData *c, size_t n, u64 *got) {
-	(void)s, (void)n, (void)got;
+	(void)s, (void)n;
 	memset(c, 0, sizeof(*c));
-	snprintf(c->nacp.lang[0].name, 64, app & 0x2000 ? "Pok\xC3\xA9mon Legends: Arceus" : "Pok\xC3\xA9mon Scarlet");
+	const char *name = app & 0x2000 ? "Pok\xC3\xA9mon Legends: Arceus" : "Pok\xC3\xA9mon Scarlet";
+	for (int i = 0; stubList && i < stubSaves; i++)
+		if (stubList[i].app == app) name = stubList[i].name;
+	snprintf(c->nacp.lang[0].name, 0x200, "%s", name);
+	memcpy(c->icon, &app, 8);
+	*got = sizeof(c->nacp) + 8;
 	return 0;
 }
 static inline Result accountInitialize(int t) { (void)t; return 0; }
 static inline void accountExit(void) {}
-static inline Result accountGetProfile(AccountProfile *p, AccountUid u) { (void)p, (void)u; return 0; }
-static inline Result accountProfileGet(AccountProfile *p, void *d, AccountProfileBase *b) { (void)p, (void)d; snprintf(b->nickname, 32, "Topper"); return 0; }
+static inline Result accountGetProfile(AccountProfile *p, AccountUid u) { p->x = (int)u.uid[1]; return 0; }
+static inline Result accountProfileGet(AccountProfile *p, void *d, AccountProfileBase *b) { (void)d; snprintf(b->nickname, 32, "%s", stubList ? stubList[p->x].user : "Topper"); return 0; }
 static inline void accountProfileClose(AccountProfile *p) { (void)p; }
 static inline Result fsOpenSaveDataInfoReader(FsSaveDataInfoReader *r, int s) { (void)s; r->at = 0; return 0; }
 static inline Result fsSaveDataInfoReaderRead(FsSaveDataInfoReader *r, FsSaveDataInfo *i, size_t n, s64 *total) {
@@ -46,6 +55,7 @@ static inline Result fsSaveDataInfoReaderRead(FsSaveDataInfoReader *r, FsSaveDat
 	i->application_id = 0x0100A3D008C5C000ULL + (u64)(r->at & 1) * 0x2000;
 	if (r->at == stubHome) i->application_id = 0x010015F008C54000ULL;
 	i->uid.uid[0] = 0x1111, i->uid.uid[1] = 0x2222 + r->at / 2;
+	if (stubList && r->at < stubSaves) i->application_id = stubList[r->at].app, i->uid.uid[1] = r->at;
 	r->at++;
 	return 0;
 }
@@ -65,10 +75,12 @@ static inline void padConfigureInput(int n, int s) { (void)n, (void)s; }
 static inline void padInitializeDefault(PadState *p) { (void)p; }
 static inline void padUpdate(PadState *p) { (void)p; }
 static inline u64 padGetButtonsDown(PadState *p) { (void)p; return 0; }
-static inline void *consoleInit(void *c) { return c; }
-static inline void consoleClear(void) { printf("\x1b[2J\x1b[1;1H"); }
-static inline void consoleUpdate(void *c) { (void)c; fflush(stdout); }
-static inline void consoleExit(void *c) { (void)c; }
+static inline void *nwindowGetDefault(void) { return NULL; }
+static inline Result framebufferCreate(Framebuffer *f, void *w, u32 a, u32 b, u32 c, u32 d) { (void)f, (void)w, (void)a, (void)b, (void)c, (void)d; return 1; }
+static inline Result framebufferMakeLinear(Framebuffer *f) { (void)f; return 0; }
+static inline void *framebufferBegin(Framebuffer *f, u32 *s) { (void)f, (void)s; return NULL; }
+static inline void framebufferEnd(Framebuffer *f) { (void)f; }
+static inline void framebufferClose(Framebuffer *f) { (void)f; }
 static inline Result socketInitializeDefault(void) { return 0; }
 static inline void socketExit(void) {}
 static inline Result nifmInitialize(int t) { (void)t; return 0; }
