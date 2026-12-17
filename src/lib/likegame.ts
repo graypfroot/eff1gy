@@ -2,7 +2,7 @@ import type { Learnsets } from "./check";
 import { rand32 } from "./bytes";
 import flags from "../data/move-flags.json";
 import friendship from "../data/friendship.json";
-import { caughtAsIs, family, formBefore, oneOff } from "./encounters";
+import { caughtEvolved, family, formBefore, oneOff } from "./encounters";
 import { movesAt } from "./levels";
 import type { Mon, SaveFile } from "./model";
 import { TERA_NONE, TYPE_NAMES } from "./scblock/pkm";
@@ -62,8 +62,9 @@ function remember(m: Mon, who: "ot" | "ht", memory: number, place: number) {
   m.x[`${who}TextVar`] = place;
 }
 
+// it keeps what it learned before it evolved as well
 const known = (save: SaveFile, m: Mon, learn: Learnsets | null) =>
-  new Set((learn?.levels?.of(gameKey(save, m), m.species, m.form) ?? []).filter(([, lv]) => lv <= m.level).map(([mv]) => mv));
+  new Set(family(m.species).flatMap((sp) => learn?.levels?.of(gameKey(save, m), sp, formBefore(m, sp)) ?? []).filter(([, lv]) => lv <= m.level).map(([mv]) => mv));
 
 const hex = (moves: number[], has: Set<number>, size: number) => {
   const b = new Uint8Array(size);
@@ -75,6 +76,8 @@ export function finish(save: SaveFile, m: Mon, learn: Learnsets | null) {
   const gen = save.gen;
   // with only one ability to pick from, the bit that picks it stays empty. trapinch had two though, and that sticks around
   if (gen === 3 && new Set(save.info(m)?.a ?? []).size < 2) m.abilityNum = m.species === 329 || m.species === 330 ? m.pid & 1 : 0;
+  // feebas had to win a lot of beauty contests (or eat the right poffins) first
+  if ((gen === 3 || gen === 4) && m.species === MILOTIC && "beauty" in m.x) m.x.beauty = Math.max(m.x.beauty, 170);
   // fossils from galar always get three perfect ones
   if (save.monExt === "pk8" && m.species >= 880 && m.species <= 883) {
     const best = [0, 1, 2, 3, 4, 5].sort((a, b) => m.ivs[b] - m.ivs[a]).slice(0, 3);
@@ -84,7 +87,7 @@ export function finish(save: SaveFile, m: Mon, learn: Learnsets | null) {
   const og = genOf(m.originGame);
   // evolving these takes doing something a certain number of times, and the game keeps count
   const count = EVO_COUNT[m.species];
-  if (count && !caughtAsIs(m) && !m.fateful && ["pk8", "pa8", "pk9"].includes(save.monExt)) m.x.evoCount = count;
+  if (count && (save.monExt === "pa8" || !caughtEvolved(m)) && !m.fateful && ["pk8", "pa8", "pk9"].includes(save.monExt)) m.x.evoCount = count;
 
   // how high a level it obeys at is the level it was met at
   if (m.x.obedience !== undefined) m.x.obedience = m.metLevel;

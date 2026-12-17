@@ -1,5 +1,5 @@
 import rawRaids from "../data/swsh-raids.json";
-import { densIn, family, wildThere } from "./encounters";
+import { densIn, family, oneOff, wildThere, type Same } from "./encounters";
 import type { Mon, SaveFile } from "./model";
 
 // sword and shield make a wild or raid pokemon out of one seed: ec, pid, ivs and size all fall out of it in order.
@@ -232,6 +232,38 @@ function fixRoamer(save: SaveFile, m: Mon, keep = m.ivs) {
   }
 }
 
+// gifts and one-offs in z-a come from a seed too. the ones with a few perfect ivs roll them and then get others anyway
+const FEMALE: Record<number, number> = { 31: 12, 63: 25, 127: 50, 191: 75, 223: 88 };
+function fixGift(save: SaveFile, m: Mon, w: Same, fixedSize: boolean, keep: number[]) {
+  const ratio = save.info(m)?.g ?? 255, share = w.x === undefined ? FEMALE[ratio] : undefined;
+  const nature = save.nature(m), girl = save.gender(m) === "F", shiny = sparkle(m) < 16 && w.s !== 0;
+  if (w.a === undefined && m.abilityNum > 2) {
+    m.abilityNum = 1;
+    m.ability = save.info(m)?.ai?.[0] ?? m.ability;
+  }
+  const ivs = [0, 0, 0, 0, 0, 0];
+  let low = Infinity;
+  for (let i = 0; i < 2_000_000 && low > 0; i++) {
+    start(random(), random());
+    const ec = next(), id = next();
+    let pid = next();
+    if (((id ^ (id >>> 16) ^ pid ^ (pid >>> 16)) & 0xffff) < 16) continue;
+    if (shiny) pid = (((m.tid ^ m.sid ^ pid ^ 1) << 16) | (pid & 0xffff)) >>> 0;
+    else if (sparkle(m, pid) < 16) continue;
+    if (!w.iv) rollIvs(w.p ?? 0, ivs);
+    if (w.a === undefined && 1 << roll(2) !== m.abilityNum) continue;
+    if (share !== undefined && roll(100) < share !== girl) continue;
+    if (w.n === undefined && roll(25) !== nature) continue;
+    const far = w.iv || w.p ? 0 : ivs.reduce((n, v, k) => n + Math.abs(v - keep[k]), 0);
+    if (far >= low) continue;
+    low = far;
+    m.ec = ec;
+    m.pid = pid;
+    if (!w.iv && !w.p) m.ivs = [...ivs];
+    if (!fixedSize) m.x.scale = size();
+  }
+}
+
 export function seedIssue(save: SaveFile, m: Mon) {
   if (isRoamer(save, m)) return !roamerFits(m);
   const kind = kindOf(save, m);
@@ -254,6 +286,11 @@ const random = () => Math.floor(Math.random() * 0x100000000);
 // a new seed, as close as it gets to the ivs it had (or the ones someone asked for)
 export function fixSeed(save: SaveFile, m: Mon, keep = m.ivs, looks = 1_200_000) {
   if (isRoamer(save, m)) return fixRoamer(save, m, keep);
+  if (save.monExt === "pa9") {
+    const w = oneOff(m);
+    if (w?.g) fixGift(save, m, w, m.x.scale === 128, [...keep]);
+    return;
+  }
   const kind = kindOf(save, m);
   if (!kind) return;
   const raids = family(m.species).flatMap((sp) => (RAIDS[m.originGame]?.[sp] ?? []).map((r) => ({ sp, r })));

@@ -1,3 +1,4 @@
+import { stoodOn } from "./encounters";
 import raw from "../data/events.json";
 import { check, type Learnsets } from "./check";
 import { NATURES } from "./data";
@@ -100,6 +101,7 @@ export function buildGift(save: SaveFile, e: Gift, make: () => Mon, learn: Learn
   if ("error" in r) return null;
   const m = r.mon;
   m.fateful = true;
+  stoodOn(m, 0);
   if (save.has("origin")) m.originGame = ownGame(save);
   m.isNicknamed = false;
   m.nickname = save.defaultName(m.species, m.language);

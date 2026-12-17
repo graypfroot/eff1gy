@@ -1,3 +1,4 @@
+import { stoodOn } from "./encounters";
 import { rand32 } from "./bytes";
 import { cardSet, cardsFor, type Card } from "./cards";
 import type { Learnsets } from "./check";
@@ -27,6 +28,7 @@ export function fromCard(save: SaveFile, make: () => Mon, c: Card, want: Mon | n
   if (c.form && !save.formOptions(m).some(([v]) => v === c.form)) return null;
   m.originGame = c.game || (c.games && !c.games.includes(save.ownGame) ? c.games[0] : save.ownGame);
   m.fateful = true;
+  stoodOn(m, 0);
   const given = c.tid >= 0;
   const [ot, language] = given ? trainerOf(c, save.blank().language) : [save.trainer.name, m.language];
   if (c.lang || given) m.language = c.lang || language;

@@ -32,6 +32,39 @@ describe("showdown sets that get made legal", () => {
     }
   }, 60000);
 
+  it("won't make a level 50 dragonite, and says so", async () => {
+    for (const kind of ["e", "pt", "b2w2", "oras", "sv"]) {
+      const [d] = await bring(kind, "Dragonite\nLevel: 50");
+      expect(d.m.level, kind).toBeGreaterThanOrEqual(55);
+      expect(d.warnings.join(), kind).toContain(`can't be lower than level ${d.m.level}`);
+      expect(d.left, kind).toEqual([]);
+    }
+  });
+
+  it("gives one-offs what the game gives them", async () => {
+    const [moltres] = await bring("sv", "Moltres\nLevel: 70\nTimid Nature");
+    expect([moltres.m.metLocation, moltres.m.metLevel, moltres.m.x.teraOrig, moltres.m.x.scale]).toEqual([24, 70, 9, 128]);
+    expect(moltres.m.ivs.filter((v) => v === 31).length).toBeGreaterThanOrEqual(3);
+    const [uxie] = await bring("pla", "Uxie\nLevel: 70");
+    expect([uxie.m.metLocation, uxie.m.x.scale, uxie.m.x.height, uxie.m.x.weight]).toEqual([111, 127, 127, 127]);
+    const [lair] = await bring("swsh", "Mewtwo\nLevel: 70");
+    expect([lair.m.metLocation, lair.m.x.dynamax]).toEqual([244, 8]);
+    const [rex] = await bring("za", "Chespin\nLevel: 50");
+    expect(rex.m.ivs).toEqual([31, 31, 31, 15, 15, 15]);
+    for (const x of [moltres, uxie, lair, rex]) expect(x.left).toEqual([]);
+  });
+
+  it("evolves things the way that game would", async () => {
+    const [ghol] = await bring("sv", "Gholdengo\nLevel: 50");
+    expect(ghol.m.x.evoCount).toBe(999);
+    const [fancy] = await bring("sv", "Vivillon\nLevel: 50");
+    expect(fancy.m.form).toBe(18);
+    const [flower] = await bring("oras", "Flabébé\nLevel: 50");
+    expect(flower.m.nickname).toBe("Flab\u00e9b\u00e9");
+    const [wo] = await bring("sv", "Wo-Chien\nLevel: 60");
+    expect(wo.m.ability).toBe(286);
+  });
+
   it("keeps egg moves and perfect ivs in the older games by hatching it", async () => {
     const [skarm] = await bring("e", "Skarmory @ Leftovers\nAbility: Keen Eye\nImpish Nature\n- Spikes\n- Whirlwind\n- Drill Peck\n- Rest");
     expect(skarm.left).toEqual([]);

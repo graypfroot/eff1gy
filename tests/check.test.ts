@@ -378,6 +378,40 @@ describe("things only tools leave behind", () => {
     }
   });
 
+  it("knows roamers from Ruby to LeafGreen lost their IVs", async () => {
+    const s = await open("frlg");
+    const m = make(s, 244, []);
+    Object.assign(m, { originGame: 4, metLevel: 50, metLocation: 101, ivs: [20, 5, 0, 0, 0, 0] });
+    expect(leftovers(s, m)).toEqual([]);
+    m.ivs = [20, 13, 4, 31, 31, 31];
+    expect(leftovers(s, m)).toHaveLength(1);
+    leftovers(s, m)[0].fix();
+    expect(m.ivs).toEqual([20, 5, 0, 0, 0, 0]);
+  });
+
+  it("finds the seed behind Brilliant Diamond's roamers", async () => {
+    const { fixSeed, seedIssue } = await import("../src/lib/seeds");
+    const s = await open("bdsp");
+    const m = make(s, 481, [], 50);
+    Object.assign(m, { originGame: 48, metLocation: 359, metLevel: 50, eggLocation: 0xffff, fateful: false, ec: 1, pid: 2, ivs: [31, 31, 31, 1, 2, 3] });
+    expect(seedIssue(s, m)).toBe(true);
+    fixSeed(s, m);
+    expect(seedIssue(s, m)).toBe(false);
+    expect(m.ivs.filter((v) => v === 31).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("wants Galarian Weezing out of Galar", async () => {
+    const s = await open("swsh");
+    const m = make(s, 110, []);
+    Object.assign(m, { originGame: 45, eggLocation: 60002, metLocation: 40, metLevel: 1, form: 0 });
+    expect(leftovers(s, m).map((l) => l.text)).toEqual(["Weezing from this game always has its regional form"]);
+    leftovers(s, m)[0].fix();
+    expect(m.form).toBe(1);
+    m.form = 0;
+    m.x.handler = 1;
+    expect(leftovers(s, m)).toEqual([]);
+  });
+
   it("won't have a Gen 1 Dragonite at level 7", async () => {
     const s = await open("r");
     const m = make(s, 149, [], 7);

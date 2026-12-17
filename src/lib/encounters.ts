@@ -8,7 +8,7 @@ import type { Mon, SaveFile } from "./model";
 type Slot = [number, number, number];
 // a spot can also know what gen 4 says it stood on (or -1 if nobody's seen one there, the game's data just says so), the moves a gift came with, and if it always has the same middle size like one off catches do
 // and for one-offs, everything the game decides for you
-interface Same { p?: number; iv?: number[]; n?: number; a?: number; t?: number; s?: 0; f?: 1; b?: number }
+export interface Same { p?: number; iv?: number[]; n?: number; a?: number; t?: number; s?: 0; f?: 1; b?: number; g?: 1; x?: number }
 type Spot = [at: number, lo: number, hi: number, ground?: number, relearn?: number[], middle?: number, same?: Same];
 type Table = Record<string, Slot[]>;
 const DATA = raw as unknown as { prevo: Record<string, number>; outbreaks: number[][]; games: Record<string, Table>; dens?: Record<string, number[]>; sv: { regions: Table; places: Record<string, string> } };
@@ -160,6 +160,8 @@ export function localForm(save: SaveFile, m: Mon) {
 }
 
 const EVOLVE = rawEvolve as Record<string, number>;
+// the games where you can get an egg from someone else's pokemon
+const EGGS = new Set([1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 20, 21, 22, 23, 24, 25, 26, 27, 30, 31, 32, 33, 44, 45, 48, 49, 50, 51]);
 const REGIONAL = /Alola|Galar|Hisui|Paldea/;
 // the tables don't know about forms. if only the other region's one gets caught there, this one doesn't
 function wrongForm(save: SaveFile, game: number, m: Mon) {
@@ -179,9 +181,6 @@ function spotOf(game: number, m: Mon): Spot | null {
   }
   return null;
 }
-
-// true when the spot it was put at is one for exactly this pokemon, so it didn't evolve since
-export const caughtAsIs = (m: Mon) => !m.eggLocation && SPOTS[m.originGame]?.[m.form ? `${m.species}-${m.form}` : m.species]?.[0] === m.metLocation;
 
 export const seenCaught = (save: SaveFile, m: Mon) => (ORDER[save.ownGame] ?? [save.ownGame]).some((g) => { const s = spotOf(g, m); return !!s && s[3] !== -1; });
 
@@ -232,6 +231,10 @@ function options(table: Table, m: Mon, prefer: number | null, game = 0, strict =
   if (out.length) return out;
   const spot = spotOf(game, m);
   if (spot) return [spot];
+  // only the other version has it
+  if (strict && (SPOTS[game]?.[m.species] as unknown) === 0) return out;
+  // nobody's ever seen one caught here, but an egg of it is always fine
+  if (strict && breeds(m.species) && EGGS.has(game)) return out;
   // too low for the real spot, or only the other version has it
   if (strict && game >= 44 && game <= 52 && family(m.species).some((sp) => SPOTS[game][sp] || SPOTS[game ^ 1]?.[sp])) return out;
   if (strict && save && wrongForm(save, game, m)) return out;
@@ -244,7 +247,7 @@ function options(table: Table, m: Mon, prefer: number | null, game = 0, strict =
   if (normal.length) return normal;
   // swarms are listed at any level because nobody wrote theirs down, so they're no good for making one up
   if (strict && breeds(m.species)) return [];
-  if (!out.length && ROAM[game] !== undefined) for (const [sp, lo, hi] of table["*"] ?? []) if (family(m.species).includes(sp) && lo <= m.level) out.push([ROAM[game], lo, hi]);
+  if (!out.length && ROAM[game] !== undefined) for (const [sp, lo, hi] of table["*"] ?? []) if (family(m.species).includes(sp) && lo <= m.level) out.push(GEN_OF[game] === 4 ? [ROAM[game], lo, hi, 2] : [ROAM[game], lo, hi]);
   return out;
 }
 
@@ -280,9 +283,9 @@ function tryGames(save: SaveFile, games: number[], m: Mon, keepPlace: boolean, s
 
 // what the game decided for this one, if it's one of those
 export function oneOff(m: Mon): Same | null {
-  if (!m.metLocation || m.metLocation >= 30000) return null;
+  if (!m.metLocation || m.eggLocation % 0xffff) return null;
   for (const sp of family(m.species)) {
-    const s = SPOTS[m.originGame]?.[m.form && sp === m.species ? `${sp}-${m.form}` : sp] ?? SPOTS[m.originGame]?.[sp];
+    const form = formBefore(m, sp), s = SPOTS[m.originGame]?.[form ? `${sp}-${form}` : sp] ?? SPOTS[m.originGame]?.[sp];
     if (s?.[6] && s[0] === m.metLocation && s[1] === m.metLevel) return s[6];
   }
   return null;
@@ -296,6 +299,7 @@ function comesWith(save: SaveFile, m: Mon, w: Same) {
     m.ivs = m.ivs.map((v, i) => (best.includes(i) ? save.maxIv : v));
   }
   if (w.n !== undefined) m.nature = w.n;
+  if (w.x !== undefined) m.genderId = w.x;
   if (w.a !== undefined) {
     m.abilityNum = 1 << w.a;
     m.ability = save.info(m)?.ai?.[w.a] ?? m.ability;

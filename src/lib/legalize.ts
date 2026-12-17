@@ -1,10 +1,10 @@
 import {
-  battleOnly, check, eggMovesBanned, HIDDEN_FORMS, originGen, gen5PidIssue, giftMove, rngIssue, hyperKeys, hyperLevel, IV_OF, movesAnyLevel, realDate, SKETCH, sourceGens, wantAbility, wantGender, type Learnsets,
+  battleOnly, check, eggMovesBanned, HIDDEN_FORMS, originGen, gen5PidIssue, RNG_SKIP, giftMove, rngIssue, hyperKeys, hyperLevel, IV_OF, movesAnyLevel, realDate, SKETCH, sourceGens, wantAbility, wantGender, type Learnsets,
 } from "./check";
 import { expForLevel, maxPP } from "./data";
 import type { Mon, SaveFile } from "./model";
 import { fixRibbons } from "./ribbons";
-import { bestMethod1, gen5PidOk, rollCube, rollMethod1 } from "./rng";
+import { bestMethod1, gen5PidOk, pidIvMethod, rollCube, rollMethod1 } from "./rng";
 import { fixSeed, seedIssue } from "./seeds";
 import { fixEvents } from "./events";
 import { caughtEvolved, family, fixEncounter } from "./encounters";
@@ -14,7 +14,7 @@ import { fixShiny } from "./shiny";
 import { fixHidden } from "./hidden";
 import { fixTera } from "./tera";
 import { fixTrainer } from "./trainer";
-import { leftovers, wrongTwin } from "./leftovers";
+import { breakRoamer, brokenRoamer, leftovers, wrongTwin } from "./leftovers";
 import { fixMemories } from "./memories";
 import { fixPokerus } from "./pokerus";
 import { rand32 } from "./bytes";
@@ -178,8 +178,10 @@ const WURMPLE: Record<number, boolean> = { 266: true, 267: true, 268: false, 269
 export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], egg = false) {
   // virtual console, go and switch games all work like gen 6 and up here
   const og = originGen(m.originGame) || (m.originGame >= 34 ? 8 : 0);
-  if ((save.monExt === "pk8" || save.monExt === "pb8") && !egg && (soft || seedIssue(save, m))) fixSeed(save, m, keep);
-  const issue = egg ? null : rngIssue(save, m);
+  if (["pk8", "pb8", "pa9"].includes(save.monExt) && !egg && (soft || seedIssue(save, m))) fixSeed(save, m, keep);
+  // real ones of these can be odd in all kinds of ways, but a new one may as well be normal
+  const plain = soft && !egg && !m.fateful && (og === 3 || og === 4) && RNG_SKIP.has(m.species) && m.species !== 201 && !hatched(save, m) && pidIvMethod(save.gen >= 6 ? m.ec : m.pid, m.ivs) !== 1;
+  const issue = egg ? null : rngIssue(save, m) ?? (plain ? { text: "", severe: true } : null);
   const want = save.gen >= 3 ? WURMPLE[m.species] : undefined;
   const branch = (v: number) => ((v >>> 16) % 10) < 5;
   // up to gen 4 the pid decides the nature, and games after that store it separately, so the two can come apart
@@ -194,7 +196,9 @@ export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], eg
     return;
   }
   if (og === 5 && save.gen <= 7) {
-    if (wrongWurm || twin || (soft && !hatched(save, m) && !gen5PidOk({ ...m, pid: save.gen === 5 ? m.pid : m.ec }))) rerollGen5(save, m, want);
+    const ab = save.info(m)?.ai ?? [];
+    const slot = soft && save.gen === 5 && !m.x.hiddenAbility && ab.length > 1 && ab[0] !== ab[1] && ab[(m.pid >>> 16) & 1] !== m.ability && ab.slice(0, 2).includes(m.ability);
+    if (wrongWurm || twin || slot || (soft && !hatched(save, m) && !gen5PidOk({ ...m, pid: save.gen === 5 ? m.pid : m.ec }))) rerollGen5(save, m, want);
     return;
   }
   // a hatched one's ivs come from its parents, so any pid that fits will do
@@ -236,6 +240,7 @@ export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], eg
   m.ivs = hit.ivs;
   if (save.gen >= 6) m.ec = m.pid;
   if (save.gen >= 4 && randomGender) m.genderId = gender === "M" ? 0 : 1;
+  if (save.gen === 3 && brokenRoamer(m)) breakRoamer(m);
 }
 
 const hatched = (save: SaveFile, m: Mon) => (save.gen === 3 && m.metLevel === 0) || (m.eggLocation > 0 && m.eggLocation !== 0xffff) || m.eggDate.some(Boolean);
@@ -249,11 +254,14 @@ function rerollGen5(save: SaveFile, m: Mon, silcoon?: boolean) {
   const id = m.tid ^ m.sid;
   const shiny = ((id ^ (old >>> 16) ^ old) & 0xffff) < 8;
   const wild = !hatched(save, m);
+  // which of its two abilities it got is in there as well
+  const two = save.info(m)?.ai ?? [], has = two.length > 1 && two[0] !== two[1] && !m.x.hiddenAbility ? two.slice(0, 2).indexOf(m.ability) : -1;
+  const bit = has >= 0 && save.gen === 5 ? has : (old >>> 16) & 1;
   for (let i = 0; i < 5_000_000; i++) {
     const low = rand32() & 0xffff;
     const pid = (((shiny ? (id ^ low ^ (rand32() & 7)) & 0xffff : rand32() & 0xffff) << 16) | low) >>> 0;
     if (!shiny && ((id ^ (pid >>> 16) ^ pid) & 0xffff) < 16) continue;
-    if (((pid ^ old) >>> 16) & 1 || (picks && (pid & 0xff) >= ratio !== male)) continue;
+    if (((pid >>> 16) & 1) !== bit || (picks && (pid & 0xff) >= ratio !== male)) continue;
     if (silcoon !== undefined && ((pid >>> 16) % 10 < 5) !== silcoon) continue;
     if (wild && !gen5PidOk({ ...m, pid })) continue;
     m.pid = pid;

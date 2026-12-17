@@ -82,6 +82,8 @@ export function buildSet(save: SaveFile, make: () => Mon, set: ShowdownSet, lear
     legalize(save, m, learn, fix);
     fixRng(save, m, true, want.ivs, (save.gen === 3 || save.gen === 4) && (m.eggLocation > 0 || (save.gen === 3 && m.metLevel === 0)));
     finish(save, m, learn);
+    // some come with a set nature. a mint can change what it does, but there's no mint for the ones that do nothing except serious
+    if (save.gen >= 8 && m.statNature !== m.nature) m.statNature = !set.nature ? m.nature : m.statNature % 6 ? m.statNature : 12;
     m.dirty = true;
     judge(m);
   };

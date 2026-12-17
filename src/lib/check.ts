@@ -149,7 +149,7 @@ const BATTLE_FORMS = /^(Mega(-[XYZ])?|Primal|Zen|Galar-Zen|Blade|Ash|Complete|Ul
 export const HIDDEN_FORMS: Record<number, number> = { 664: 19, 665: 19, 414: 2 };
 export const battleOnly = (save: SaveFile, m: Mon) => BATTLE_FORMS.test(save.formOptions(m).find(([v]) => v === m.form)?.[1] ?? "");
 
-const RNG_SKIP = new Set([151, 201, 251, 385, 386, 144, 145, 146, 243, 244, 245, 380, 381, 481, 488]);
+export const RNG_SKIP = new Set([151, 201, 251, 385, 386, 144, 145, 146, 243, 244, 245, 380, 381, 481, 488]);
 // kenya the spearow and kirk's shuckie in hgss come with the same pid every time
 const FIXED_PIDS: [number, number][] = [[0x6b5e, 1001], [0x214d7, 4336]];
 
