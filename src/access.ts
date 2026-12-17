@@ -41,5 +41,20 @@ export function useAccess() {
   }, [s.zoom]);
 }
 
+// for the apps without a menu to put these in
+export function useZoomKeys() {
+  useEffect(() => {
+    if (!desktop?.setZoom) return;
+    const key = (e: KeyboardEvent) => {
+      const step = { "+": 1, "=": 1, "-": -1, "0": 0 }[e.key] as -1 | 0 | 1 | undefined;
+      if (step === undefined || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+      e.preventDefault();
+      zoomBy(step);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+}
+
 // long messages stay up longer, and with the setting on they wait for the x
 export const readingTime = (text: string, least: number) => (getSettings().stay ? Infinity : Math.max(least, 1200 + text.length * 70));

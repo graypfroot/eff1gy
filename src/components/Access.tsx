@@ -3,6 +3,7 @@ import { desktop } from "../desktop";
 import { t } from "../lib/i18n";
 import { setSettings as set, useSettings, type Font } from "../settings";
 import { Check, Row, Seg } from "./controls";
+import { Dialog } from "./Dialog";
 
 export function AccessRows() {
   const s = useSettings();
@@ -29,3 +30,9 @@ export function AccessRows() {
     </>
   );
 }
+
+export const AccessDialog = ({ onClose }: { onClose: () => void }) => (
+  <Dialog title={t("Accessibility")} onClose={onClose}>
+    <div className="sheet-body settings"><section><AccessRows /></section></div>
+  </Dialog>
+);

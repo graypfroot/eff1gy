@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useModal } from "../focus";
+import { useEffect, useMemo, useState } from "react";
 import { said, t } from "../lib/i18n";
 import type { UpdateStatus } from "../desktop";
 import { PARTY, type Loc, type Mon, type SaveFile } from "../lib";
@@ -7,47 +6,11 @@ import { applyBatch, type BatchOps } from "../lib/batch";
 import type { DexOptions } from "../lib/livingdex";
 import type { PokerusState } from "../lib/pokerus";
 import { check, type Issue, type Learnsets } from "../lib/check";
+import { Dialog, Modal } from "./Dialog";
 import { Icon } from "./Icon";
 import { Sprite } from "./Sprite";
 import { boxLabel, formName, matches } from "./Storage";
 import { Check, Num, Seg } from "./controls";
-
-const stack: object[] = [];
-
-export function useEscape(onClose: () => void) {
-  const latest = useRef(onClose);
-  latest.current = onClose;
-  useEffect(() => {
-    const me = {};
-    stack.push(me);
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || stack[stack.length - 1] !== me) return;
-      e.preventDefault();
-      latest.current();
-    };
-    window.addEventListener("keydown", key);
-    return () => {
-      window.removeEventListener("keydown", key);
-      stack.splice(stack.indexOf(me), 1);
-    };
-  }, []);
-}
-
-export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  useEscape(onClose);
-  const ref = useModal<HTMLDivElement>();
-  return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} tabIndex={-1} className={"sheet" + (wide ? " wide" : "")} role="dialog" aria-modal aria-label={title}>
-        <header role="none">
-          <h2>{title}</h2>
-          <button className="btn ghost icon sm" aria-label={t("Close")} onClick={onClose}><Icon name="x" size={15} /></button>
-        </header>
-        {children}
-      </div>
-    </div>
-  );
-}
 
 type Scope = "box" | "boxes" | "party" | "all";
 
@@ -303,48 +266,44 @@ export function UpdateDialog({ status, version, onCheck, onInstall, onClose }: U
     onCheck();
   };
 
-  useEscape(onClose);
-  const ref = useModal<HTMLDivElement>();
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} tabIndex={-1} className="dialog updater" role="dialog" aria-modal aria-label={t("Check for updates")}>
-        <img src="./icon.png" alt="" />
-        <h2>Eff<i>1</i>gy</h2>
-        {version && <p>{t("Version {version}", { version })}</p>}
-        <div className="update-state" role="status">
-          {state === "checking" && (
-            <>
-              <svg className="spinner" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" /></svg>
-              <span>{t("Checking for updates")}</span>
-            </>
-          )}
-          {state === "downloading" && (
-            <>
-              <svg className="spinner" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" /></svg>
-              <span>{t("Downloading {version}", { version: status?.version ?? t("update") })}{status?.percent ? ` · ${status.percent}%` : ""}</span>
-              <div className="bar"><i style={{ width: `${status?.percent ?? 0}%` }} /></div>
-            </>
-          )}
-          {state === "current" && <span className="good"><Icon name="check" size={18} />{t("You're up to date")}</span>}
-          {state === "ready" && <span className="good"><Icon name="check" size={18} />{t("Version {version} is ready to install", { version: status?.version ?? "" })}</span>}
-          {state === "available" && <span className="good"><Icon name="check" size={18} />{t("Version {version} is out", { version: status?.version ?? "" })}</span>}
-          {state === "error" && <span className="bad"><Icon name="alert" size={18} />{status?.message ? said(status.message) : t("Couldn't check for updates")}</span>}
-          {state === "unavailable" && <span>{t("Updates only work in the installed app")}</span>}
-        </div>
-        <div className="actions">
-          {state === "ready" ? (
-            <button className="btn primary" autoFocus onClick={onInstall}>{t("Restart and update")}</button>
-          ) : state === "available" ? (
-            <button className="btn primary" autoFocus onClick={onInstall}>{t("Download")}</button>
-          ) : (
-            <button className="btn primary" autoFocus disabled={state === "checking" || state === "downloading"} onClick={check}>
-              {state === "current" || state === "error" ? t("Check again") : t("Check for updates")}
-            </button>
-          )}
-          <button className="btn" onClick={onClose}>{t("Close")}</button>
-        </div>
+    <Modal label={t("Check for updates")} onClose={onClose} className="dialog updater">
+      <img src="./icon.png" alt="" />
+      <h2>Eff<i>1</i>gy</h2>
+      {version && <p>{t("Version {version}", { version })}</p>}
+      <div className="update-state" role="status">
+        {state === "checking" && (
+          <>
+            <svg className="spinner" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" /></svg>
+            <span>{t("Checking for updates")}</span>
+          </>
+        )}
+        {state === "downloading" && (
+          <>
+            <svg className="spinner" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" /></svg>
+            <span>{t("Downloading {version}", { version: status?.version ?? t("update") })}{status?.percent ? ` · ${status.percent}%` : ""}</span>
+            <div className="bar"><i style={{ width: `${status?.percent ?? 0}%` }} /></div>
+          </>
+        )}
+        {state === "current" && <span className="good"><Icon name="check" size={18} />{t("You're up to date")}</span>}
+        {state === "ready" && <span className="good"><Icon name="check" size={18} />{t("Version {version} is ready to install", { version: status?.version ?? "" })}</span>}
+        {state === "available" && <span className="good"><Icon name="check" size={18} />{t("Version {version} is out", { version: status?.version ?? "" })}</span>}
+        {state === "error" && <span className="bad"><Icon name="alert" size={18} />{status?.message ? said(status.message) : t("Couldn't check for updates")}</span>}
+        {state === "unavailable" && <span>{t("Updates only work in the installed app")}</span>}
       </div>
-    </div>
+      <div className="actions">
+        {state === "ready" ? (
+          <button className="btn primary" autoFocus onClick={onInstall}>{t("Restart and update")}</button>
+        ) : state === "available" ? (
+          <button className="btn primary" autoFocus onClick={onInstall}>{t("Download")}</button>
+        ) : (
+          <button className="btn primary" autoFocus disabled={state === "checking" || state === "downloading"} onClick={check}>
+            {state === "current" || state === "error" ? t("Check again") : t("Check for updates")}
+          </button>
+        )}
+        <button className="btn" onClick={onClose}>{t("Close")}</button>
+      </div>
+    </Modal>
   );
 }
 

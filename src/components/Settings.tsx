@@ -3,7 +3,7 @@ import { desktop } from "../desktop";
 import { BALL_NAMES } from "../lib/balls";
 import { UI_LANGUAGES } from "../locale";
 import { resetEverything, setSettings, useSettings, type BoxSize, type Theme } from "../settings";
-import { Dialog } from "./Dialogs";
+import { Dialog } from "./Dialog";
 import { AccessRows } from "./Access";
 import { Check, Combo, Num, Row, Seg } from "./controls";
 import type { LoadedPlugin } from "../plugins";

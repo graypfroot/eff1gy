@@ -3,6 +3,7 @@ import { HeldItem } from "./ItemIcon";
 import { t } from "../lib/i18n";
 import { PARTY, type Loc, type Mon, type SaveFile } from "../lib";
 import { Icon } from "./Icon";
+import { focusSlot, walk } from "./SlotGrid";
 import { Sprite } from "./Sprite";
 
 interface Props {
@@ -114,18 +115,18 @@ export function Storage({ save, box, setBox, sel, filter, onSelect, onOpen, onMo
 
   const arrows = (e: React.KeyboardEvent, where: number, wide: number, size: number, host: React.RefObject<HTMLDivElement | null>) => {
     menuKey.current = e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey);
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Escape" && lifted) return onLetGo();
-    const turn = where === PARTY ? 0 : e.key === "PageDown" ? 1 : e.key === "PageUp" ? -1 : 0;
-    const at = Number((e.target as HTMLElement).dataset.i ?? 0);
-    const next = turn ? at : { ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: at - wide, ArrowDown: at + wide, Home: 0, End: size - 1 }[e.key];
-    if (next === undefined) return;
-    e.preventDefault();
-    if (next < 0 || next >= size) return;
-    const to = where === PARTY ? PARTY : (box + turn + count) % count;
-    if (turn) setBox(to);
-    onSelect({ box: to, index: next });
-    host.current?.querySelector<HTMLElement>(`[data-i="${next}"]`)?.focus();
+    const turn = where === PARTY || e.ctrlKey ? 0 : e.key === "PageDown" ? 1 : e.key === "PageUp" ? -1 : 0;
+    if (turn) {
+      e.preventDefault();
+      const to = (box + turn + count) % count;
+      setBox(to);
+      return onSelect({ box: to, index: Number((e.target as HTMLElement).dataset.i ?? 0) });
+    }
+    const next = walk(e, wide, size);
+    if (next === null) return;
+    onSelect({ box: where, index: next });
+    focusSlot(host.current, next);
   };
 
   const along = (e: React.KeyboardEvent<HTMLElement>) => {

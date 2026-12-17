@@ -3,7 +3,7 @@ import type { Mon, SaveFile } from "../lib";
 import type { Learnsets } from "../lib/check";
 import { giftName, workingGifts, type Gift } from "../lib/giftdb";
 import { t } from "../lib/i18n";
-import { Dialog } from "./Dialogs";
+import { Dialog } from "./Dialog";
 import { Icon } from "./Icon";
 import { Sprite } from "./Sprite";
 import { formName } from "./Storage";

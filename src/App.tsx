@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { said, t } from "./lib/i18n";
 import { desktop, download, pickInBrowser, type OpenedFile, type UpdateStatus } from "./desktop";
 import { cloneMon, FORMATS, openSave, PARTY, type GameEvents, type Loc, type Mon, type SaveFile } from "./lib";
@@ -16,7 +16,8 @@ import { EventsPanel } from "./components/Events";
 import { GiftDialog } from "./components/Gifts";
 import { buildGift, eventPlace, type Gift } from "./lib/giftdb";
 import type { Recovered } from "./lib/recover";
-import { Dialog, useEscape } from "./components/Dialogs";
+import { Dialog, Modal } from "./components/Dialog";
+import { Toasts, type Toast } from "./components/Toasts";
 import { BatchDialog, CheckDialog, LegalizeDialog, LivingDexDialog, ShowdownDialog, UpdateDialog, type LegalFix, type Stuck } from "./components/Dialogs";
 import { dexSteps, placeAll, type DexOptions } from "./lib/livingdex";
 import { paced, type Step } from "./lib/pace";
@@ -32,7 +33,7 @@ import { BagPanel, TrainerPanel } from "./components/Panels";
 import { boxLabel, matches, slotName, Storage } from "./components/Storage";
 import { Seg } from "./components/controls";
 import { readingTime, useAccess, zoomBy } from "./access";
-import { focusPicked, nextPane, useModal } from "./focus";
+import { focusPicked, nextPane } from "./focus";
 import { EmuSaves } from "./components/EmuSaves";
 import { ConsoleSaves, type LinkTarget } from "./components/ConsoleSaves";
 import { links } from "./lib/link";
@@ -87,23 +88,7 @@ async function clobbered(before: Uint8Array | null, mine: Uint8Array, now: Uint8
   }
 }
 
-interface Toast {
-  id: number;
-  text: string;
-  err?: boolean;
-}
-
 let toastId = 0;
-
-function Card({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
-  useEscape(onClose);
-  const ref = useModal<HTMLDivElement>();
-  return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog" ref={ref} tabIndex={-1} role="dialog" aria-modal aria-label={label}>{children}</div>
-    </div>
-  );
-}
 
 export function App() {
   const [doc, setDoc] = useState<Doc | null>(null);
@@ -1396,19 +1381,19 @@ export function App() {
           }} />
       )}
       {askBackup && (
-        <Card label="Eff1gy" onClose={() => setAskBackup(false)}>
+        <Modal label="Eff1gy" onClose={() => setAskBackup(false)}>
           <img src="./icon.png" alt="" />
           <p className="question">{t("Eff1gy can auto-backup your save, would you like to enable this option?")}</p>
           <div className="actions">
             <button className="btn primary" autoFocus onClick={() => chooseBackup(true)}>{t("Enable")}</button>
             <button className="btn" onClick={() => chooseBackup(false)}>{t("No thanks")}</button>
           </div>
-        </Card>
+        </Modal>
       )}
       {ctx && <MenuPanel label={t("Pokémon")} items={contextItems} x={ctx.x} y={ctx.y} byKeys={ctx.byKeys} onClose={() => setCtx(null)} />}
       {fileOver && <div className="dropzone">{t("Drop to open")}</div>}
       {about && (
-        <Card label={t("About Eff1gy")} onClose={() => setAbout(false)}>
+        <Modal label={t("About Eff1gy")} onClose={() => setAbout(false)}>
           <img src="./icon.png" alt="" />
           <p className="quote">feast your eyes. my burobu card collection. - louise belcher</p>
           <h2>Eff<i>1</i>gy</h2>
@@ -1430,16 +1415,9 @@ export function App() {
             <button className="btn" onClick={reportIssue}>{t("Report an issue")}</button>
             <button className="btn primary" autoFocus onClick={() => setAbout(false)}>{t("Close")}</button>
           </div>
-        </Card>
+        </Modal>
       )}
-      <div className="toasts" role="log">
-        {toasts.map((x) => (
-          <div key={x.id} className={"toast" + (x.err ? " err" : "")}>
-            <Icon name={x.err ? "alert" : "check"} size={15} />{x.text}
-            {settings.stay && <button className="btn ghost icon sm" aria-label={t("Dismiss")} onClick={() => drop(x.id)}><Icon name="x" size={13} /></button>}
-          </div>
-        ))}
-      </div>
+      <Toasts list={toasts} onDrop={drop} />
       <div className="sr" aria-live="polite">{heard}</div>
     </div>
   );
