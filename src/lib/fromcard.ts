@@ -25,11 +25,12 @@ export function fromCard(save: SaveFile, make: () => Mon, c: Card, want: Mon | n
   if (m.species !== c.sp || !save.info(m)) return null;
   m.form = c.form;
   if (c.form && !save.formOptions(m).some(([v]) => v === c.form)) return null;
-  m.originGame = c.game || save.ownGame;
+  m.originGame = c.game || (c.games && !c.games.includes(save.ownGame) ? c.games[0] : save.ownGame);
   m.fateful = true;
   const given = c.tid >= 0;
   const [ot, language] = given ? trainerOf(c, save.blank().language) : [save.trainer.name, m.language];
   if (c.lang || given) m.language = c.lang || language;
+  if (c.langs && !c.langs.includes(m.language)) m.language = c.langs[0];
   if (given) {
     m.otName = ot;
     m.tid = c.tid;

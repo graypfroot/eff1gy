@@ -24,6 +24,8 @@ export interface Card {
   ability: number;
   relearn: number[];
   lang: number;
+  langs?: number[];
+  games?: number[];
   game: number;
   title: string;
   rib?: number[];
@@ -120,8 +122,8 @@ export function misses(save: SaveFile, m: Mon, c: Card): Field[] {
     if ((set === "5" || set === "6" || set === "7") && (c.ability === 2) !== hiddenAbility(save, m) && c.ability !== 4) out.push("ability");
     if (!sameMoves(m.relearn, c.relearn)) out.push("relearn");
   }
-  if (c.lang && m.language !== c.lang) out.push("language");
-  if (c.game && m.originGame !== c.game) out.push("game");
+  if (c.langs ? !c.langs.includes(m.language) : c.lang && m.language !== c.lang) out.push("language");
+  if (c.games ? !c.games.includes(m.originGame) : c.game && m.originGame !== c.game) out.push("game");
   return [...new Set(out)];
 }
 

@@ -621,5 +621,6 @@
   "Its memory of its trainer has a feeling that never goes with it": "Su recuerdo de su Entrenador tiene un sentimiento que nunca lo acompaña",
   "{name} only gets {move} from breeding, but it didn't hatch with it": "{name} solo aprende {move} por crianza, pero no nació con él",
   "Is marked as made ready for battle, but only Pokémon from older games need that": "Está marcado como preparado para combatir, pero solo lo necesitan los Pokémon de juegos anteriores",
-  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "Los shiny de la Dinaguarida siempre tienen el mismo tipo de brillo, y el de este es distinto"
+  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "Los shiny de la Dinaguarida siempre tienen el mismo tipo de brillo, y el de este es distinto",
+  "{name} can't be lower than level {level} in Gen 1": "{name} no puede estar por debajo del nivel {level} en la Gen 1"
 }

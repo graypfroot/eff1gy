@@ -147,8 +147,14 @@ function fitCard(save: SaveFile, m: Mon, hit: CardMatch) {
       }
     }
     if (f === "relearn") m.relearn = [...c.relearn];
-    if (f === "language" && c.lang) m.language = c.lang;
-    if (f === "game" && c.game) m.originGame = c.game;
+    const language = c.langs?.[0] ?? c.lang;
+    if (f === "language" && language) {
+      const plain = !m.isNicknamed || m.nickname === save.defaultName(m.species, m.language);
+      m.language = language;
+      if (plain) m.nickname = save.defaultName(m.species, language);
+    }
+    const game = c.games?.includes(save.ownGame) ? save.ownGame : c.games?.[0] ?? c.game;
+    if (f === "game" && game) m.originGame = game;
   }
 }
 

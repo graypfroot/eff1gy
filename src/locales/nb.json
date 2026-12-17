@@ -621,5 +621,6 @@
   "Its memory of its trainer has a feeling that never goes with it": "Minnet om treneren har en følelse som aldri hører til det",
   "{name} only gets {move} from breeding, but it didn't hatch with it": "{name} får bare {move} fra avl, men den klekket ikke med det",
   "Is marked as made ready for battle, but only Pokémon from older games need that": "Er merket som gjort klar til kamp, men bare Pokémon fra eldre spill trenger det",
-  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "Shinyer fra Max Lair har alltid samme type glitter, og denne har en annen"
+  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "Shinyer fra Max Lair har alltid samme type glitter, og denne har en annen",
+  "{name} can't be lower than level {level} in Gen 1": "{name} kan ikke være under nivå {level} i Gen 1"
 }

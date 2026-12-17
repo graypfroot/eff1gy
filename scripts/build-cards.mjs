@@ -186,6 +186,25 @@ const title = (f) =>
     .replace(/\s+/g, " ")
     .trim();
 
+// gen 4 and 5 events only reached games in their own language, and the file says which. no tag means nobody knows, so it could be any
+const LANGS = { JPN: 1, ENG: 2, FRE: 3, ITA: 4, GER: 5, SPA: 7, KOR: 8, CHS: 9, CHT: 10 };
+const langsOf = (f) => {
+  const tags = [...basename(f).matchAll(/\(([A-Z]{3}(?:-[A-Z]{3})*)\)/g)].flatMap((x) => x[1].split("-"));
+  const dir = basename(dirname(f));
+  const known = [...new Set([...tags, dir])].map((x) => LANGS[x]).filter(Boolean);
+  return known.length ? known : [0];
+};
+
+// and which games it was for, like "0159 BWB2W2 - ". real gen 4 and 6 ones turn up outside of these, so only gen 5 and 7 get them
+const GAMES = { BWB2W2: [20, 21, 22, 23], BW: [20, 21], B2W2: [22, 23], B: [21], W: [20], B2: [23], W2: [22],
+  SMUSUM: [30, 31, 32, 33], SM: [30, 31], USUM: [32, 33], S: [30], M: [31], US: [32], UM: [33], SUS: [30, 32], MUM: [31, 33] };
+const gamesOf = (f) => {
+  const code = /^(?:\S+\s+)?(\S+)\s+-\s+/.exec(basename(f))?.[1];
+  if (code && !GAMES[code]) strange.add(code);
+  return GAMES[code] ?? [0];
+};
+const strange = new Set();
+
 const SETS = { pk3: 3, wc4: 4, pcd: 4, pgt: 4, pgf: 5, wc6: 6, wc6full: 6, wc7: 7, wc7full: 7, wb7full: "7b", wc8: 8, wb8: "8b", wa8: "8a", wc9: 9, wa9: "9a" };
 const cards = Object.fromEntries([...new Set(Object.values(SETS))].map((k) => [k, new Map()]));
 let read = 0;
@@ -225,12 +244,17 @@ for (const f of walk(root)) {
   // gen 3 and 4 cards don't say if they're shiny or what they hold, so neither should the name
   const name = gen <= 4 ? title(f).replace(/\bShiny\s+/, "").replace(/(\s*\([^)]*\))+$/, "") : title(f);
   const eng = /\(ENG\)/.test(f);
-  if (!had || (eng && !had.eng) || (eng === had.eng && name.length < had.title.length)) cards[set].set(key, { ...c, title: name, eng });
+  const more = (old, add) => [...new Set([...(old ?? []), ...add])].sort((a, b) => a - b);
+  const langs = more(had?.langs, gen === 4 || gen === 5 ? langsOf(f) : [0]);
+  const games = more(had?.games, set === 5 || set === 7 ? gamesOf(f) : [0]);
+  if (!had || (eng && !had.eng) || (eng === had.eng && name.length < had.title.length)) cards[set].set(key, { ...c, title: name, eng, langs, games });
+  else Object.assign(had, { langs, games });
 }
 
 const DEFAULTS = { id: 0, form: 0, eggLoc: 0, egg: 0, tid: -1, sid: -1, ot: [], otg: 3, shiny: 1, pid: -1, nature: -1, gender: 3, ivs: [255, 255, 255, 255, 255, 255], ability: 4, relearn: [0, 0, 0, 0], lang: 0, game: 0, rib: [] };
-const slim = ({ eng, ...c }) =>
-  Object.fromEntries(Object.entries(c).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(DEFAULTS[k]) && !(k === "met" && v === c.lv)));
+const slim = ({ eng, langs, games, ...c }) =>
+  Object.fromEntries(Object.entries({ ...c, ...(!c.lang && !langs.includes(0) ? { langs } : {}), ...(!c.game && !games.includes(0) && games.length < 4 ? { games } : {}) }).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(DEFAULTS[k]) && !(k === "met" && v === c.lv)));
 const json = Object.fromEntries(Object.entries(cards).map(([g, m]) => [g, [...m.values()].sort((a, b) => a.sp - b.sp || a.id - b.id).map(slim)]));
+if (strange.size) console.log("game codes nobody knows:", [...strange].join(" "));
 await writeFile(out, JSON.stringify(json));
 console.log(`read ${read} pokemon cards, kept ${Object.values(json).reduce((n, l) => n + l.length, 0)} unique (${Object.entries(json).map(([g, l]) => `gen ${g}: ${l.length}`).join(", ")})`);

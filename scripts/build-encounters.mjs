@@ -712,6 +712,10 @@ for (const s of Dex.species.all()) {
   if (p.exists && p.num !== s.num) prevo[s.num] = p.num;
 }
 
+// altering cave only ever had zubat, the wonder spots that were going to swap it out never went live. and nobody ever got the azure flute
+for (const [g, at] of [[3, 210], [4, 183], [5, 183]]) if (games[g]?.[at]) games[g][at] = games[g][at].filter(([sp]) => sp === 41);
+for (const g of [10, 11, 12]) if (games[g]?.[86]) delete games[g][86];
+
 for (const t of Object.values(games)) for (const list of Object.values(t)) list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 await writeFile(out, JSON.stringify({ prevo, outbreaks: outbreakList, games, dens: denSpots, anywhere }));
 const count = Object.values(games).reduce((n, t) => n + Object.values(t).reduce((k, l) => k + l.length, 0), 0);

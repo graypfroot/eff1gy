@@ -1,3 +1,4 @@
+import GEN1_LEVELS from "../data/gen1-levels.json";
 import type { Learnsets } from "./check";
 import { caughtEvolved, family } from "./encounters";
 import { t } from "./i18n";
@@ -19,6 +20,12 @@ export function leftovers(save: SaveFile, m: Mon, learn?: Learnsets | null): Lef
   if (m.bad || m.isEgg) return [];
   const out: Leftover[] = [];
   const own = (a: number, b: number) => m.originGame >= a && m.originGame <= b;
+
+  // the catch rate byte still says it was caught in gen 1. one from gen 2 keeps its held item there instead
+  const lowest = save.gen === 1 ? GEN1_LEVELS[m.species] ?? 0 : 0;
+  if (m.level < lowest && m.raw && m.exp > 0 && family(m.species).some((sp) => save.data.species[sp]?.c === m.raw![7])) {
+    out.push({ text: t("{name} can't be lower than level {level} in Gen 1", { name: save.data.species[m.species]?.n ?? "", level: lowest }), fix: () => save.setLevel(m, lowest) });
+  }
 
   if (save.gen === 2) {
     if (m.metLevel > 0 && !m.metLocation) {

@@ -621,5 +621,6 @@
   "Its memory of its trainer has a feeling that never goes with it": "트레이너에 대한 기억에 절대 나올 수 없는 감정이 들어 있어요",
   "{name} only gets {move} from breeding, but it didn't hatch with it": "{name}은(는) 교배로만 {move}을(를) 배우는데, 태어날 때 배우지 않았어요",
   "Is marked as made ready for battle, but only Pokémon from older games need that": "배틀 준비 완료로 표시되어 있지만, 그건 이전 게임의 포켓몬에게만 필요해요",
-  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "다이맥스굴의 색이 다른 포켓몬은 항상 같은 종류로 반짝이는데, 이건 달라요"
+  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "다이맥스굴의 색이 다른 포켓몬은 항상 같은 종류로 반짝이는데, 이건 달라요",
+  "{name} can't be lower than level {level} in Gen 1": "1세대에서 {name}은(는) 레벨 {level}보다 낮을 수 없어요"
 }

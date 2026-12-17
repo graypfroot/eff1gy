@@ -621,5 +621,6 @@
   "Its memory of its trainer has a feeling that never goes with it": "おやとの思い出に、その思い出では出ない気持ちが入っています",
   "{name} only gets {move} from breeding, but it didn't hatch with it": "{name}は{move}をタマゴでしか覚えませんが、生まれたときに覚えていません",
   "Is marked as made ready for battle, but only Pokémon from older games need that": "バトル用に調整済みになっていますが、それが必要なのは昔のゲームのポケモンだけです",
-  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "マックスダイ巣穴の色違いは必ず同じ種類の光り方をしますが、これは違います"
+  "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "マックスダイ巣穴の色違いは必ず同じ種類の光り方をしますが、これは違います",
+  "{name} can't be lower than level {level} in Gen 1": "第1世代の{name}はレベル{level}より低くなりません"
 }
