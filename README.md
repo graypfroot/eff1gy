@@ -145,10 +145,11 @@ gh attestation verify Eff1gy-Setup.exe --repo graypfroot/eff1gy
 
 ## The other apps
 
-Two more apps are built on Eff1gy's save code, so they read every game the same way it does.
+Three more apps are built on Eff1gy's save code, so they read every game the same way it does.
 
 - **[Eff1gy Arca](https://github.com/graypfroot/eff1gy-arca)** is a free bank. Park Pokémon from any game and take them out in any other, with an optional cloud backup and no account.
 - **[Eff1gy Bytte](https://github.com/graypfroot/eff1gy-bytte)** is for trading. Trade between two saves, with your Arca bank, or with a friend over the internet using a short code. Trade evolutions happen like a real trade.
+- **[Eff1gy Samle](https://github.com/graypfroot/eff1gy-samle)** is for collecting. Point it at all your saves and it shows your whole living dex in one place, and how to get what's missing.
 
 ## Running from source
 
