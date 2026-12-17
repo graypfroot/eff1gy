@@ -151,4 +151,29 @@ async function install({ hosts = [], typed = "", get = fetch, signal, tell = () 
   throw new Trouble("nobody");
 }
 
-module.exports = { install, latest, ask, send, NAME };
+// the window's side of it, the same in eff1gy, arca and bytte. a new one takes over from one that's still going
+function answerInstalls(ipcMain, electronNet) {
+  let installing = null;
+  ipcMain.handle("link:install", async (e, hosts, typed) => {
+    installing?.abort();
+    const mine = (installing = new AbortController());
+    const tell = (s) => mine.signal.aborted || e.sender.isDestroyed() || e.sender.send("link:installing", s);
+    try {
+      const done = await install({
+        hosts: Array.isArray(hosts) ? hosts.map(String).slice(0, 8) : [],
+        typed: String(typed ?? ""),
+        get: (url, o) => electronNet.fetch(url, o),
+        signal: mine.signal,
+        tell,
+      });
+      return { ok: true, ...done };
+    } catch (err) {
+      return { ok: false, why: err.why ?? "lost" };
+    } finally {
+      if (installing === mine) installing = null;
+    }
+  });
+  ipcMain.handle("link:stopInstall", () => installing?.abort());
+}
+
+module.exports = { install, answerInstalls, latest, ask, send, NAME };

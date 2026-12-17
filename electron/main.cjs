@@ -4,7 +4,7 @@ const fs = require("node:fs/promises");
 const { official } = require("./official.cjs");
 const { findSaves } = require("./emulators.cjs");
 const link = require("./link.cjs");
-const { install } = require("./install.cjs");
+const { answerInstalls } = require("./install.cjs");
 const { createGrants } = require("./grants.cjs");
 const { watchFile, unwatchFile } = require("node:fs");
 const { createHash } = require("node:crypto");
@@ -377,21 +377,7 @@ ipcMain.handle("emu:folder", async () => {
   return r.filePaths[0];
 });
 ipcMain.handle("link:find", (_e, hosts) => link.find({ hosts: Array.isArray(hosts) ? hosts.map(String) : [] }));
-let installing = null;
-ipcMain.handle("link:install", async (e, hosts, typed) => {
-  installing?.abort();
-  const mine = (installing = new AbortController());
-  const tell = (s) => mine.signal.aborted || e.sender.isDestroyed() || e.sender.send("link:installing", s);
-  try {
-    const done = await install({ hosts: Array.isArray(hosts) ? hosts.map(String).slice(0, 8) : [], typed: String(typed ?? ""), get: (url, o) => net.fetch(url, o), signal: mine.signal, tell });
-    return { ok: true, ...done };
-  } catch (err) {
-    return { ok: false, why: err.why ?? "lost" };
-  } finally {
-    if (installing === mine) installing = null;
-  }
-});
-ipcMain.handle("link:stopInstall", () => installing?.abort());
+answerInstalls(ipcMain, net);
 ipcMain.handle("link:list", (_e, host, port, code) => link.list(String(host), Number(port), String(code ?? "")));
 ipcMain.handle("link:get", async (_e, host, port, id, media, code) =>
   new Uint8Array(await link.get(String(host), Number(port), String(id), Number(media), String(code ?? ""))));

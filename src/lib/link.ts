@@ -1,4 +1,5 @@
 import { desktop, type LinkConsole, type LinkSave } from "../desktop";
+import { putSure } from "./put-sure";
 import { connect, remote, status, type Remote } from "./remote-link";
 
 // every eff1gy link call goes through here. a console on the same wifi goes through the desktop app like always, one
@@ -42,9 +43,9 @@ export const links = {
   canUse: (c: Target) => isRemote(c) || !!desktop?.linkGet,
   canLive: (c: Target) => isRemote(c) || !!desktop?.linkScan,
   list: (c: Target): Promise<LinkSave[]> => (isRemote(c) ? remote.list(sessionOf(c)) : desktop!.linkList!(c.host, c.port, c.code)),
-  get: (t: Target & { id: string; media: number }) => (isRemote(t) ? remote.get(sessionOf(t), t.id, t.media) : desktop!.linkGet!(t.host, t.port, t.id, t.media, t.code)),
-  put: (t: Target & { id: string; media: number }, data: Uint8Array) =>
-    isRemote(t) ? remote.put(sessionOf(t), t.id, t.media, data) : desktop!.linkPut!(t.host, t.port, t.id, t.media, data, t.code),
+  get: (t: Target & { id: string; media: number }): Promise<Uint8Array> => (isRemote(t) ? remote.get(sessionOf(t), t.id, t.media) : desktop!.linkGet!(t.host, t.port, t.id, t.media, t.code)),
+  put: (t: Target & { id: string; media: number }, data: Uint8Array): Promise<boolean> =>
+    putSure(() => (isRemote(t) ? remote.put(sessionOf(t), t.id, t.media, data) : desktop!.linkPut!(t.host, t.port, t.id, t.media, data, t.code)), () => links.get(t), data),
   game: (c: Target) => (isRemote(c) ? remote.game(sessionOf(c)) : desktop!.linkGame!(c.host, c.port, c.code)),
   scan: (c: Target, stride: number, end: number, min: number) =>
     isRemote(c) ? remote.scan(sessionOf(c), stride, end, min) : desktop!.linkScan!(c.host, c.port, stride, end, min, c.code),
