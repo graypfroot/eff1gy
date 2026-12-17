@@ -560,6 +560,7 @@
   "{n} go down to {qty}": "{n}種類は{qty}個に減ります",
   "{n} h ago": "{n}時間前",
   "{n} min ago": "{n}分前",
+  "{n} of {total}": "{n} / {total}",
   "{n} of {total} Pokémon have problems": "{total}匹中{n}匹のポケモンに問題があります",
   "{n} of {total} checksums valid": "チェックサム{total}個中{n}個が正常",
   "{n} problems": "問題{n}件",

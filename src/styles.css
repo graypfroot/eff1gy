@@ -632,6 +632,11 @@ button.check { border: 0; background: none; padding: 0; }
 .update-state .good { color: var(--good); }
 .update-state .bad { color: var(--bad); }
 .update-state .bar { flex: none; width: 70%; }
+/* it takes the place of the window that started it, which comes back after a cancel */
+.scrim:has(~ .scrim > .working) { visibility: hidden; }
+.working .bar { flex: none; height: 6px; }
+.working .bar i { transition: width 0.12s linear; }
+.working-at { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .spinner { width: 34px; height: 34px; animation: spin 1.1s linear infinite; }
 .spinner circle { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; animation: dash 1.4s ease-in-out infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

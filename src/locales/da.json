@@ -560,6 +560,7 @@
   "{n} go down to {qty}": "{n} går ned til {qty}",
   "{n} h ago": "{n} t siden",
   "{n} min ago": "{n} min. siden",
+  "{n} of {total}": "{n} af {total}",
   "{n} of {total} Pokémon have problems": "{n} af {total} Pokémon har problemer",
   "{n} of {total} checksums valid": "{n} af {total} checksummer er i orden",
   "{n} problems": "{n} problemer",

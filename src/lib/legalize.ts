@@ -71,6 +71,8 @@ export interface LegalizeOptions {
   shiny?: boolean;
   ball?: boolean;
   trainer?: boolean;
+  // nobody asked for certain ivs, so the first set that works will do
+  anyIvs?: boolean;
 }
 
 // one fix can open up another (changing the game changes what moves and ecs are allowed), so it gets a few goes
@@ -175,7 +177,7 @@ function fixedByEvolving(save: SaveFile, m: Mon) {
 const WURMPLE: Record<number, boolean> = { 266: true, 267: true, 268: false, 269: false };
 
 // keep is the ivs someone asked for. the game ties ivs to the pid, so those can only get as close as it allows
-export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], egg = false) {
+export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[] | null, egg = false) {
   // virtual console, go and switch games all work like gen 6 and up here
   const og = originGen(m.originGame) || (m.originGame >= 34 ? 8 : 0);
   if (["pk8", "pb8", "pa9", "pk9"].includes(save.monExt) && !egg && (soft || seedIssue(save, m))) fixSeed(save, m, keep);
@@ -188,9 +190,9 @@ export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], eg
   // real ones of these can be odd in all kinds of ways, but a new one may as well be normal
   const ticket = m.fateful && (og === 3 ? (save.gen > 3 || m.metLocation < 253) && [249, 250, 386].includes(m.species) : og === 4 && m.species === 492 && m.ball !== 16);
   if (soft && save.gen === 3 && m.species === 201 && m.originGame !== 15) {
-    const shiny = save.isShiny(m), id = m.tid ^ m.sid, goal = keep ?? m.ivs, nature = save.nature(m);
+    const shiny = save.isShiny(m), id = m.tid ^ m.sid, goal = keep === null ? null : keep ?? m.ivs, nature = save.nature(m);
     const hit = rollSwapped((pid) => unownLetter(pid) === m.form && (((id ^ (pid >>> 16) ^ pid) & 0xffff) < 8) === shiny,
-      (pid, ivs) => ivs.reduce((n, v, i) => n + Math.abs(v - goal[i]), 0) + (pid % 25 === nature ? 0 : 400), rand32());
+      (pid, ivs) => (goal ? ivs.reduce((n, v, i) => n + Math.abs(v - goal[i]), 0) : 0) + (pid % 25 === nature ? 0 : 400), rand32());
     if (hit) [m.pid, m.ivs] = [hit.pid, hit.ivs];
     return;
   }
@@ -247,7 +249,7 @@ export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], eg
     }
     return;
   }
-  const score = keep && ((ivs: number[]) => ivs.reduce((n, v, i) => n + Math.abs(v - keep[i]) * weight[i], 0));
+  const score = keep ? (ivs: number[]) => ivs.reduce((n, v, i) => n + Math.abs(v - keep[i]) * weight[i], 0) : undefined;
   const after = m.species === 201 && og === 4 && m.originGame >= 10 ? (s: number) => ruinsLetter(m.form, s) : undefined;
   const hit = m.originGame === 15 ? rollCube(accept, rand32(), score) : score ? bestMethod1(accept, rand32(), score, undefined, after) : rollMethod1(accept, rand32(), after);
   if (!hit) return;

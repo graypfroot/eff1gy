@@ -560,6 +560,7 @@
   "{n} go down to {qty}": "Laskee määrään {qty}: {n}",
   "{n} h ago": "{n} t sitten",
   "{n} min ago": "{n} min sitten",
+  "{n} of {total}": "{n}/{total}",
   "{n} of {total} Pokémon have problems": "Pokémoneja, joilla on ongelmia: {n}/{total}",
   "{n} of {total} checksums valid": "Tarkistussummat kunnossa: {n}/{total}",
   "{n} problems": "{n} ongelmaa",

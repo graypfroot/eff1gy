@@ -18,7 +18,9 @@ import { buildGift, eventPlace, type Gift } from "./lib/giftdb";
 import type { Recovered } from "./lib/recover";
 import { Dialog, useEscape } from "./components/Dialogs";
 import { BatchDialog, CheckDialog, LegalizeDialog, LivingDexDialog, ShowdownDialog, UpdateDialog, type LegalFix, type Stuck } from "./components/Dialogs";
-import { livingDex, placeAll, type DexOptions } from "./lib/livingdex";
+import { dexSteps, placeAll, type DexOptions } from "./lib/livingdex";
+import { paced, type Step } from "./lib/pace";
+import { Working } from "./components/Working";
 import { buildSet } from "./lib/importset";
 import { applyShowdown, parseShowdown, toShowdown } from "./lib/showdown";
 import { NATURES } from "./lib/data";
@@ -352,22 +354,37 @@ export function App() {
     window.open(`https://github.com/graypfroot/eff1gy/issues/new?${q}`, "_blank");
   }, [save, version]);
 
-  const makeLegal = useCallback((mons: [Mon, Loc][]) => {
+  const makeLegal = useCallback(async (mons: [Mon, Loc][]) => {
     if (!save) return;
     const fixes: LegalFix[] = [];
-    for (const [m, loc] of mons) {
+    function* go(save: SaveFile): Generator<Step, true> {
+      let done = false;
+      try {
+        for (const [i, [m, loc]] of mons.entries()) {
+          yield { at: i + 1, total: mons.length, name: save.data.species[m.species]?.n };
+          fixOne(save, m, loc);
+        }
+        done = true;
+        return true;
+      } finally {
+        // cancelled halfway, so everything goes back to how it was
+        if (!done) for (const f of fixes) Object.assign(mons.find(([, l]) => l === f.loc)![0], cloneMon(f.before));
+      }
+    }
+    const fixOne = (save: SaveFile, m: Mon, loc: Loc) => {
       const before = cloneMon(m);
       const was = [...new Set(check(save, m, learn).map((i) => i.text))];
       const s = getSettings();
-      if (!legalize(save, m, learn, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer })) continue;
+      if (!legalize(save, m, learn, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer })) return;
       const now = check(save, m, learn);
       const fixed = was.filter((t) => !now.some((i) => i.text === t));
       if (!fixed.length) {
         Object.assign(m, cloneMon(before));
-        continue;
+        return;
       }
       fixes.push({ loc, before, after: cloneMon(m), fixed, still: [...new Set(now.filter((i) => i.severe).map((i) => i.text))] });
-    }
+    };
+    if (!(await paced(mons.length > 1 ? t("Make All Pokémon Legal") : t("Make Legal"), go(save))) || docRef.current?.save !== save) return;
     const stuck: Stuck[] = [];
     let left = 0;
     for (const [m, loc] of mons) {
@@ -649,7 +666,7 @@ export function App() {
     if (save && loc && m) place(loc, m);
   }, [save, target, place, fresh]);
 
-  const importShowdown = useCallback((text: string, legal: boolean) => {
+  const importShowdown = useCallback(async (text: string, legal: boolean) => {
     if (!save) return;
     const sets = parseShowdown(text);
     if (!sets.length) return toast(t("Nothing to import"), true);
@@ -663,15 +680,25 @@ export function App() {
     const notes: string[] = [];
     let first: Loc | null = null;
     let count = 0;
-    for (const set of sets) {
+    function* build(save: SaveFile) {
+      const out: ReturnType<typeof buildSet>[] = [];
+      for (const [i, set] of sets.entries()) {
+        yield { at: i + 1, total: sets.length, name: set.species };
+        out.push(legal
+          ? buildSet(save, () => fresh()!, set, learn, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer })
+          : applyShowdown(save, fresh()!, set));
+      }
+      return out;
+    }
+    const built = await paced(t("Import Showdown Sets"), build(save));
+    if (!built || docRef.current?.save !== save) return;
+    setDialog(null);
+    for (const r of built) {
       const loc = free();
       if (!loc) {
         notes.push(t("No room left in the boxes"));
         break;
       }
-      const r = legal
-        ? buildSet(save, () => fresh()!, set, learn, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer })
-        : applyShowdown(save, fresh()!, set);
       if ("error" in r) {
         notes.push(r.error);
         continue;
@@ -687,7 +714,6 @@ export function App() {
       first ??= loc;
       count++;
     }
-    setDialog(null);
     if (count && first) {
       changed();
       if (first.box !== PARTY) setBox(first.box);
@@ -696,13 +722,15 @@ export function App() {
     toast([t("Imported {n} Pokémon", { n: count }), ...notes.slice(0, 3)].join(" · "), notes.length > 0);
   }, [save, box, target, fresh, learn, changed, toast]);
 
-  const fillDex = useCallback((opts: DexOptions) => {
+  const fillDex = useCallback(async (opts: DexOptions) => {
     if (!save) return;
     const s = getSettings();
-    const { mons, illegal, plain } = livingDex(save, () => fresh()!, learn, opts, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer });
+    const dex = await paced(t("Fill Living Dex"), dexSteps(save, () => fresh()!, learn, opts, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer }));
+    if (!dex || docRef.current?.save !== save) return;
+    setDialog(null);
+    const { mons, illegal, plain } = dex;
     const order = [box, ...save.boxes.map((_, i) => i).filter((i) => i !== box)].flatMap((b) => save.boxes[b].slots.map((_, index) => ({ box: b, index })));
     const { placed, first } = placeAll(save, mons, order);
-    setDialog(null);
     if (placed && first) {
       changed();
       if (first.box !== PARTY) setBox(first.box);
@@ -1254,6 +1282,7 @@ export function App() {
       {save && dialog === "gifts" && <GiftDialog save={save} learn={learn} make={makeFresh} onAdd={addGift} onClose={() => setDialog(null)} />}
       {save && dialog === "dex" && <LivingDexDialog onRun={fillDex} onClose={() => setDialog(null)} />}
       {save && dialog === "showdown" && <ShowdownDialog onImport={importShowdown} onClose={() => setDialog(null)} />}
+      <Working />
       {dialog === "update" && (
         <UpdateDialog status={update} version={version} onClose={() => setDialog(null)} onInstall={installUpdate}
           onCheck={() => {

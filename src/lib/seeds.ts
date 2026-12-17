@@ -215,14 +215,14 @@ function roamerFits(m: Mon) {
   return (r.pid & 0xffff) === (m.pid & 0xffff) && r.ivs.every((v, i) => v === m.ivs[i]) && (same(r.size) || same(r.synced));
 }
 
-function fixRoamer(save: SaveFile, m: Mon, keep = m.ivs) {
-  const goal = [...keep], shiny = sparkle(m) < 16, nature = save.nature(m), slot = m.abilityNum === 2 ? 1 : 0;
+function fixRoamer(save: SaveFile, m: Mon, keep: number[] | null) {
+  const goal = keep && [...keep], shiny = sparkle(m) < 16, nature = save.nature(m), slot = m.abilityNum === 2 ? 1 : 0;
   let low = Infinity;
   for (let i = 0; i < 40_000 && low > 0; i++) {
     const ec = random();
     const r = rollRoamer(ec);
     if (r.slot !== slot || r.nature !== nature) continue;
-    const far = r.ivs.reduce((n, v, k) => n + Math.abs(v - goal[k]), 0);
+    const far = goal ? r.ivs.reduce((n, v, k) => n + Math.abs(v - goal[k]), 0) : 0;
     if (far >= low || (!shiny && sparkle(m, r.pid) < 16)) continue;
     low = far;
     m.ec = ec;
@@ -234,7 +234,7 @@ function fixRoamer(save: SaveFile, m: Mon, keep = m.ivs) {
 
 // gifts and one-offs in z-a come from a seed too. the ones with a few perfect ivs roll them and then get others anyway
 const FEMALE: Record<number, number> = { 31: 12, 63: 25, 127: 50, 191: 75, 223: 88 };
-function fixGift(save: SaveFile, m: Mon, w: Same, fixedSize: boolean, keep: number[]) {
+function fixGift(save: SaveFile, m: Mon, w: Same, fixedSize: boolean, keep: number[] | null) {
   const ratio = save.info(m)?.g ?? 255, share = w.x === undefined ? FEMALE[ratio] : undefined;
   const nature = save.nature(m), girl = save.gender(m) === "F", shiny = sparkle(m) < 16 && w.s !== 0;
   if (w.a === undefined && m.abilityNum > 2) {
@@ -254,7 +254,7 @@ function fixGift(save: SaveFile, m: Mon, w: Same, fixedSize: boolean, keep: numb
     if (w.a === undefined && 1 << roll(2) !== m.abilityNum) continue;
     if (share !== undefined && roll(100) < share !== girl) continue;
     if (w.n === undefined && roll(25) !== nature) continue;
-    const far = w.iv || w.p ? 0 : ivs.reduce((n, v, k) => n + Math.abs(v - keep[k]), 0);
+    const far = !keep || w.iv || w.p ? 0 : ivs.reduce((n, v, k) => n + Math.abs(v - keep[k]), 0);
     if (far >= low) continue;
     low = far;
     m.ec = ec;
@@ -320,12 +320,12 @@ const RAIDS = rawRaids as unknown as Record<string, Record<string, Raid[]>>;
 const STARS = [15, 25, 35, 45, 55];
 const random = () => Math.floor(Math.random() * 0x100000000);
 
-// a new seed, as close as it gets to the ivs it had (or the ones someone asked for)
-export function fixSeed(save: SaveFile, m: Mon, keep = m.ivs, looks = 1_200_000) {
+// a new seed, as close as it gets to the ivs it had (or the ones someone asked for). null means any will do
+export function fixSeed(save: SaveFile, m: Mon, keep: number[] | null = m.ivs, looks = 1_200_000) {
   if (isRoamer(save, m)) return fixRoamer(save, m, keep);
   if (save.monExt === "pa9") {
     const w = oneOff(m);
-    if (w?.g) fixGift(save, m, w, m.x.scale === 128, [...keep]);
+    if (w?.g) fixGift(save, m, w, m.x.scale === 128, keep && [...keep]);
     return;
   }
   if (isTera(save, m)) {
@@ -337,9 +337,9 @@ export function fixSeed(save: SaveFile, m: Mon, keep = m.ivs, looks = 1_200_000)
   if (!kind) return;
   const raids = family(m.species).flatMap((sp) => (RAIDS[m.originGame]?.[sp] ?? []).map((r) => ({ sp, r })));
   if (kind !== "raid" && m.ball === 4 && !THREE.has(m.species) && !wildThere(m) && !(kind === "either" && raids.length)) return;
-  const goal = [...keep];
+  const goal = keep && [...keep];
   const weight = m.evs.map((v) => (v >= 100 ? 3 : 1));
-  const far = (ivs: number[]) => ivs.reduce((n, v, i) => n + Math.abs(v - goal[i]) * weight[i], 0);
+  const far = (ivs: number[]) => (goal ? ivs.reduce((n, v, i) => n + Math.abs(v - goal[i]) * weight[i], 0) : 0);
   const shiny = sparkle(m) < 16;
   const ivs = [0, 0, 0, 0, 0, 0];
   let best: { ec: number; pid: number; ivs: number[]; height: number; weight: number } | null = null;

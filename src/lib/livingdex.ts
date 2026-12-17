@@ -4,6 +4,7 @@ import { buildGift, gifts } from "./giftdb";
 import { buildSet } from "./importset";
 import type { LegalizeOptions } from "./legalize";
 import type { Loc, Mon, SaveFile } from "./model";
+import { allAtOnce, type Step } from "./pace";
 
 export interface DexOptions {
   forms: boolean;
@@ -13,7 +14,16 @@ export interface DexOptions {
   level: number;
 }
 
-export function livingDex(save: SaveFile, make: () => Mon, learn: Learnsets | null, opts: DexOptions, fix: LegalizeOptions = {}) {
+export interface Dex {
+  mons: Mon[];
+  illegal: number;
+  plain: number;
+}
+
+export const livingDex = (...a: Parameters<typeof dexSteps>): Dex => allAtOnce(dexSteps(...a));
+
+// stops after every pokemon so whoever runs it can take a breath
+export function* dexSteps(save: SaveFile, make: () => Mon, learn: Learnsets | null, opts: DexOptions, fix: LegalizeOptions = {}): Generator<Step, Dex> {
   const tag = (m: Mon) => `${m.species}:${opts.forms ? m.form : 0}`;
   const owned = new Set([...save.all()].filter(([m]) => !m.bad && !m.isEgg).map(([m]) => tag(m)));
   const mons: Mon[] = [];
@@ -25,7 +35,7 @@ export function livingDex(save: SaveFile, make: () => Mon, learn: Learnsets | nu
   const build = (species: number, form: number, level: number) => {
     const roll = rand32();
     const ivs = Object.fromEntries(["HP", "Atk", "Def", "Spe", "SpA", "SpD"].map((k, i) => [k, (roll >>> (i * 5)) & 31]));
-    const r = buildSet(save, make, { species: save.data.species[species]!.n, level, shiny: opts.shiny, moves: [], evs: {}, ivs }, learn, fix, form);
+    const r = buildSet(save, make, { species: save.data.species[species]!.n, level, shiny: opts.shiny, moves: [], evs: {}, ivs }, learn, { ...fix, anyIvs: true }, form);
     if ("error" in r || r.mon.species !== species) return null;
     return { m: r.mon, ok: !r.mon.bad && check(save, r.mon, learn).length === 0 };
   };
@@ -49,6 +59,7 @@ export function livingDex(save: SaveFile, make: () => Mon, learn: Learnsets | nu
     const forms = opts.forms ? save.formOptions(probe).map(([v]) => v) : [];
     for (const form of forms.length ? forms : [probe.form]) {
       if (opts.missingOnly && owned.has(`${species}:${opts.forms ? form : 0}`)) continue;
+      yield { at: species, total: save.data.maxSpecies, name: save.data.species[species]?.n };
       let r = build(species, form, opts.level);
       let legal = !!r?.ok;
       for (let tries = 0; r && !done(r) && tries < 8; tries++) {

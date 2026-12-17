@@ -560,6 +560,7 @@
   "{n} go down to {qty}": "{n}종은 {qty}개로 줄어들어요",
   "{n} h ago": "{n}시간 전",
   "{n} min ago": "{n}분 전",
+  "{n} of {total}": "{total} 중 {n}",
   "{n} of {total} Pokémon have problems": "포켓몬 {total}마리 중 {n}마리에 문제가 있어요",
   "{n} of {total} checksums valid": "체크섬 {total}개 중 {n}개 정상",
   "{n} problems": "문제 {n}개",

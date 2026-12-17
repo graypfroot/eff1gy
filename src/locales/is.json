@@ -560,6 +560,7 @@
   "{n} go down to {qty}": "{n} lækka niður í {qty}",
   "{n} h ago": "fyrir {n} klst.",
   "{n} min ago": "fyrir {n} mín.",
+  "{n} of {total}": "{n} af {total}",
   "{n} of {total} Pokémon have problems": "{n} af {total} Pokémon eru með vandamál",
   "{n} of {total} checksums valid": "{n} af {total} gátsummum í lagi",
   "{n} problems": "{n} vandamál",

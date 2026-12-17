@@ -560,6 +560,7 @@
   "{n} go down to {qty}": "有 {n} 种会减少到 {qty} 个",
   "{n} h ago": "{n} 小时前",
   "{n} min ago": "{n} 分钟前",
+  "{n} of {total}": "{n} / {total}",
   "{n} of {total} Pokémon have problems": "{total} 只宝可梦中有 {n} 只存在问题",
   "{n} of {total} checksums valid": "{total} 个校验和中有 {n} 个正确",
   "{n} problems": "{n} 个问题",

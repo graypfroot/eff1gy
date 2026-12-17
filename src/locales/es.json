@@ -560,6 +560,7 @@
   "{n} go down to {qty}": "{n} bajan a {qty}",
   "{n} h ago": "hace {n} h",
   "{n} min ago": "hace {n} min",
+  "{n} of {total}": "{n} de {total}",
   "{n} of {total} Pokémon have problems": "Pokémon con problemas: {n} de {total}",
   "{n} of {total} checksums valid": "Sumas de verificación correctas: {n} de {total}",
   "{n} problems": "{n} problemas",
