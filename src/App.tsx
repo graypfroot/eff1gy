@@ -18,6 +18,7 @@ import { buildGift, eventPlace, type Gift } from "./lib/giftdb";
 import type { Recovered } from "./lib/recover";
 import { Dialog, Modal } from "./components/Dialog";
 import { Toasts, type Toast } from "./components/Toasts";
+import { UpdateCheck } from "./components/Updates";
 import { BatchDialog, CheckDialog, LegalizeDialog, LivingDexDialog, ShowdownDialog, UpdateDialog, type LegalFix, type Stuck } from "./components/Dialogs";
 import { dexSteps, placeAll, type DexOptions } from "./lib/livingdex";
 import { paced, type Step } from "./lib/pace";
@@ -900,6 +901,11 @@ export function App() {
     document.title = name ? `${unsaved ? "* " : ""}${name} - Eff1gy` : "Eff1gy";
   }, [name, unsaved]);
 
+  const checkNow = useCallback(() => {
+    if (desktop) return void desktop.checkUpdates().then(setUpdate);
+    setUpdate({ state: "checking" });
+    setTimeout(() => setUpdate({ state: "unavailable" }), 1300);
+  }, []);
   const installUpdate = useCallback(() => {
     if (update?.state === "available" || !dirty.current || window.confirm(t("Discard unsaved changes and restart?"))) void desktop?.installUpdate();
   }, [update?.state]);
@@ -1347,12 +1353,7 @@ export function App() {
       {save && dialog === "showdown" && <ShowdownDialog onImport={importShowdown} onClose={() => setDialog(null)} />}
       <Working />
       {dialog === "update" && (
-        <UpdateDialog status={update} version={version} onClose={() => setDialog(null)} onInstall={installUpdate}
-          onCheck={() => {
-            if (desktop) return void desktop.checkUpdates().then(setUpdate);
-            setUpdate({ state: "checking" });
-            setTimeout(() => setUpdate({ state: "unavailable" }), 1300);
-          }} />
+        <UpdateDialog status={update} version={version} onClose={() => setDialog(null)} onInstall={installUpdate} onCheck={checkNow} />
       )}
       <OnceNotices key={noticeKey} notices={NOTICES.map((n) => ({ ...n, title: t(n.title), text: t(n.text) }))} />
       {showSettings && (
@@ -1398,6 +1399,7 @@ export function App() {
           <p className="quote">feast your eyes. my burobu card collection. - louise belcher</p>
           <h2>Eff<i>1</i>gy</h2>
           {version && <p>{t("Version {version}", { version })}</p>}
+          {desktop && <UpdateCheck status={update} onCheck={checkNow} onInstall={installUpdate} quiet />}
           <p>{t(DISCLAIMER)}</p>
           <p>{t("Free and ad-free for life.")}{" "}{t(FREE)}</p>
           <p className="fine">{t("Not affiliated with Nintendo, Game Freak or The Pokémon Company. Pokémon and its sprites belong to their owners.")}</p>
