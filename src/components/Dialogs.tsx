@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useModal } from "../focus";
 import { said, t } from "../lib/i18n";
 import type { UpdateStatus } from "../desktop";
 import { PARTY, type Loc, type Mon, type SaveFile } from "../lib";
@@ -34,12 +35,13 @@ export function useEscape(onClose: () => void) {
 
 export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   useEscape(onClose);
+  const ref = useModal<HTMLDivElement>();
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={"sheet" + (wide ? " wide" : "")} role="dialog" aria-label={title}>
-        <header>
+      <div ref={ref} tabIndex={-1} className={"sheet" + (wide ? " wide" : "")} role="dialog" aria-modal aria-label={title}>
+        <header role="none">
           <h2>{title}</h2>
-          <button className="btn ghost icon sm" onClick={onClose}><Icon name="x" size={15} /></button>
+          <button className="btn ghost icon sm" aria-label={t("Close")} onClick={onClose}><Icon name="x" size={15} /></button>
         </header>
         {children}
       </div>
@@ -88,7 +90,7 @@ export function BatchDialog({ save, box, filter, onApply, onClose }: BatchProps)
   return (
     <Dialog title={t("Batch Edit")} onClose={onClose}>
       <div className="sheet-body">
-        <Seg<Scope> value={scope} onChange={setScope} options={[
+        <Seg<Scope> label={t("Batch Edit")} value={scope} onChange={setScope} options={[
           { id: "box", label: t("This box") }, { id: "boxes", label: t("All boxes") }, { id: "party", label: t("Party") }, { id: "all", label: t("Everything") },
         ]} />
         {filter && <Check value={onlyMatches} onChange={setOnlyMatches}>{t("Only Pokémon matching “{filter}”", { filter })}</Check>}
@@ -98,27 +100,27 @@ export function BatchDialog({ save, box, filter, onApply, onClose }: BatchProps)
           <div className="row">
             <Check value={!!on.level} onChange={flip("level")}>{t("Set level")}</Check>
             <span style={{ flex: 1 }} />
-            <Num className="narrow" value={level} min={1} max={100} disabled={!on.level} onChange={setLevel} />
+            <Num label={t("Level")} className="narrow" value={level} min={1} max={100} disabled={!on.level} onChange={setLevel} />
           </div>
           {save.has("friendship") && (
             <div className="row">
               <Check value={!!on.friendship} onChange={flip("friendship")}>{t("Set friendship")}</Check>
               <span style={{ flex: 1 }} />
-              <Num className="narrow" value={friendship} max={255} disabled={!on.friendship} onChange={setFriendship} />
+              <Num label={t("Friendship")} className="narrow" value={friendship} max={255} disabled={!on.friendship} onChange={setFriendship} />
             </div>
           )}
           {save.gen >= 2 && (
             <div className="row">
               <Check value={!!on.shiny} onChange={flip("shiny")}>{t("Shiny")}</Check>
               <span style={{ flex: 1 }} />
-              <Seg value={shiny} onChange={setShiny} options={[{ id: "on", label: t("Make") }, { id: "off", label: t("Remove") }]} />
+              <Seg label={t("Shiny")} value={shiny} onChange={setShiny} options={[{ id: "on", label: t("Make") }, { id: "off", label: t("Remove") }]} />
             </div>
           )}
           {save.has("pokerus") && (
             <div className="row">
               <Check value={!!on.pokerus} onChange={flip("pokerus")}>{t("Pokérus")}</Check>
               <span style={{ flex: 1 }} />
-              <Seg<PokerusState> value={rus} onChange={setRus} options={[{ id: "infected", label: t("Infect") }, { id: "cured", label: t("Cured") }, { id: "none", label: t("Remove") }]} />
+              <Seg<PokerusState> label={t("Pokérus")} value={rus} onChange={setRus} options={[{ id: "infected", label: t("Infect") }, { id: "cured", label: t("Cured") }, { id: "none", label: t("Remove") }]} />
             </div>
           )}
           <Check value={!!on.maxPP} onChange={flip("maxPP")}>{t("Max PP Ups")}</Check>
@@ -126,7 +128,7 @@ export function BatchDialog({ save, box, filter, onApply, onClose }: BatchProps)
           <Check value={!!on.claim} onChange={flip("claim")}>{t("Make {name} the original trainer", { name: save.trainer.name || t("me") })}</Check>
         </div>
       </div>
-      <footer>
+      <footer role="none">
         <span className="count">{mons.length} {t("Pokémon")}</span>
         <button className="btn" onClick={onClose}>{t("Cancel")}</button>
         <button className="btn primary" disabled={!any || !mons.length} onClick={() => onApply(applyBatch(save, mons, ops))}>{t("Apply")}</button>
@@ -248,7 +250,7 @@ export function LegalizeDialog({ save, fixes, stuck, left, onRevert, onJump, onC
                 {fix.fixed.map((t) => <span key={t}><Icon name="check" size={12} />{t}</span>)}
                 {fix.still.map((t) => <span key={t} className="still"><Icon name="alert" size={12} />{t}</span>)}
               </span>
-              <button className="btn sm" onClick={() => toggle(fix)}>{off ? t("Redo") : t("Undo")}</button>
+              <button className="btn sm" aria-label={`${off ? t("Redo") : t("Undo")}: ${m.nickname || save.data.species[m.species]?.n}`} onClick={() => toggle(fix)}>{off ? t("Redo") : t("Undo")}</button>
             </div>
           );
         })}
@@ -268,7 +270,7 @@ export function LegalizeDialog({ save, fixes, stuck, left, onRevert, onJump, onC
           </div>
         ))}
       </div>
-      <footer>
+      <footer role="none">
         <span className="count">{left > 0 && fixes.length ? t("{n} Pokémon can't be fixed automatically", { n: left }) : ""}</span>
         {undone.size < fixes.length && (
           <button className="btn" onClick={() => fixes.filter((f) => !undone.has(f)).forEach(toggle)}>{t("Undo all")}</button>
@@ -302,13 +304,14 @@ export function UpdateDialog({ status, version, onCheck, onInstall, onClose }: U
   };
 
   useEscape(onClose);
+  const ref = useModal<HTMLDivElement>();
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog updater">
+      <div ref={ref} tabIndex={-1} className="dialog updater" role="dialog" aria-modal aria-label={t("Check for updates")}>
         <img src="./icon.png" alt="" />
         <h2>Eff<i>1</i>gy</h2>
         {version && <p>{t("Version {version}", { version })}</p>}
-        <div className="update-state">
+        <div className="update-state" role="status">
           {state === "checking" && (
             <>
               <svg className="spinner" viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" /></svg>
@@ -351,10 +354,10 @@ export function ShowdownDialog({ onImport, onClose }: { onImport: (text: string,
   return (
     <Dialog title={t("Import Showdown Sets")} onClose={onClose} wide>
       <div className="sheet-body">
-        <textarea className="field showdown" autoFocus spellCheck={false} value={text} placeholder={t("Paste one or more sets")} onChange={(e) => setText(e.target.value)} />
+        <textarea className="field showdown" aria-label={t("Paste one or more sets")} autoFocus spellCheck={false} value={text} placeholder={t("Paste one or more sets")} onChange={(e) => setText(e.target.value)} />
         <Check value={legal} onChange={setLegal}>{t("Make legal after importing")}</Check>
       </div>
-      <footer>
+      <footer role="none">
         <button className="btn" onClick={onClose}>{t("Cancel")}</button>
         <button className="btn primary" disabled={!text.trim()} onClick={() => onImport(text, legal)}>{t("Import")}</button>
       </footer>
@@ -376,11 +379,11 @@ export function LivingDexDialog({ onRun, onClose }: { onRun: (opts: DexOptions) 
         <div className="row">
           <span>{t("Level")}</span>
           <span style={{ flex: 1 }} />
-          <Num className="narrow" value={opts.level} min={1} max={100} onChange={(level) => setOpts((o) => ({ ...o, level }))} />
+          <Num label={t("Level")} className="narrow" value={opts.level} min={1} max={100} onChange={(level) => setOpts((o) => ({ ...o, level }))} />
         </div>
         </div>
       </div>
-      <footer>
+      <footer role="none">
         <button className="btn" onClick={onClose}>{t("Cancel")}</button>
         <button className="btn primary" onClick={() => onRun(opts)}>{t("Fill")}</button>
       </footer>

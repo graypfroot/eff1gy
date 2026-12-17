@@ -1,11 +1,11 @@
-import type { ReactNode } from "react";
 import { t } from "../lib/i18n";
 import { desktop } from "../desktop";
 import { BALL_NAMES } from "../lib/balls";
 import { UI_LANGUAGES } from "../locale";
 import { resetEverything, setSettings, useSettings, type BoxSize, type Theme } from "../settings";
 import { Dialog } from "./Dialogs";
-import { Check, Combo, Num, Seg } from "./controls";
+import { AccessRows } from "./Access";
+import { Check, Combo, Num, Row, Seg } from "./controls";
 import type { LoadedPlugin } from "../plugins";
 import { Flag } from "./Flag";
 
@@ -13,13 +13,6 @@ const LANGUAGES: [number, string][] = [
   [0, "Same as the game"], [1, "Japanese"], [2, "English"], [3, "French"], [4, "Italian"], [5, "German"], [7, "Spanish"], [8, "Korean"], [9, "Chinese (Simplified)"], [10, "Chinese (Traditional)"],
 ];
 const BALLS: [number, string][] = [[0, "Same as the game"], ...BALL_NAMES.map((n, i): [number, string] => [i, n]).filter(([i, n]) => i > 0 && n)];
-
-const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="set-row">
-    <span>{label}</span>
-    <div>{children}</div>
-  </div>
-);
 
 export interface PluginRow {
   id: string;
@@ -111,11 +104,16 @@ export function SettingsDialog({ onClose, onNotices, plugins, onAddPlugin, onTog
         </section>
 
         <section>
+          <h3>{t("Accessibility")}</h3>
+          <AccessRows />
+        </section>
+
+        <section>
           <h3>{t("New Pokémon")}</h3>
           <Row label={t("Level")}>
             <div className="set-pair">
               <Check value={s.newLevel > 0} onChange={(v) => set({ newLevel: v ? 50 : 0 })}>{t("Custom")}</Check>
-              <Num className="narrow" value={s.newLevel || 50} min={1} max={100} disabled={!s.newLevel} onChange={(v) => set({ newLevel: v })} />
+              <Num label={t("Level")} className="narrow" value={s.newLevel || 50} min={1} max={100} disabled={!s.newLevel} onChange={(v) => set({ newLevel: v })} />
             </div>
           </Row>
           <Row label={t("Ball")}>

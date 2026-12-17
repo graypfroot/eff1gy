@@ -1,4 +1,7 @@
 import "@fontsource-variable/nunito";
+import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource/opendyslexic/400.css";
+import "@fontsource/opendyslexic/700.css";
 import "./styles.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

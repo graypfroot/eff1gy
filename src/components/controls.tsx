@@ -1,10 +1,41 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { t } from "../lib/i18n";
 import { createPortal } from "react-dom";
 import type { Option } from "../lib";
 import { Icon } from "./Icon";
 
+// a label and the thing next to it. the first control inside takes the label's name, any others bring their own
+const Labelled = createContext("");
+
+export function Line({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <>
+      <label htmlFor={id} id={`${id}l`}>{label}</label>
+      <Labelled.Provider value={id}>{children}</Labelled.Provider>
+    </>
+  );
+}
+
+export function Row({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <div className="set-row">
+      <label htmlFor={id} id={`${id}l`}>{label}</label>
+      <div><Labelled.Provider value={id}>{children}</Labelled.Provider></div>
+    </div>
+  );
+}
+
+export const useLineId = () => useContext(Labelled) || undefined;
+
+const useName = (own?: string) => {
+  const id = useContext(Labelled);
+  return own ? { "aria-label": own } : id ? { id } : {};
+};
+
 interface NumProps {
+  label?: string;
   value: number;
   min?: number;
   max: number;
@@ -14,7 +45,8 @@ interface NumProps {
   className?: string;
 }
 
-export function Num({ value, min = 0, max, onChange, disabled, hex, className = "" }: NumProps) {
+export function Num({ value, min = 0, max, onChange, disabled, hex, className = "", label }: NumProps) {
+  const name = useName(label);
   const show = (v: number) => (hex ? v.toString(16).toUpperCase().padStart(8, "0") : String(v));
   const [text, setText] = useState(show(value));
   const focused = useRef(false);
@@ -24,6 +56,8 @@ export function Num({ value, min = 0, max, onChange, disabled, hex, className = 
   const parse = (t: string) => (hex ? parseInt(t, 16) : Number(t));
   return (
     <input
+      {...name}
+      {...(hex ? {} : { role: "spinbutton", "aria-valuenow": value, "aria-valuemin": min, "aria-valuemax": max })}
       className={`field num ${className}`}
       inputMode={hex ? "text" : "numeric"}
       value={text}
@@ -60,6 +94,7 @@ export function Num({ value, min = 0, max, onChange, disabled, hex, className = 
 }
 
 interface TextProps {
+  label?: string;
   value: string;
   max: number;
   clean?: (s: string, max: number) => string;
@@ -67,37 +102,62 @@ interface TextProps {
   placeholder?: string;
 }
 
-export function Text({ value, max, clean, onChange, placeholder }: TextProps) {
+export function Text({ value, max, clean, onChange, placeholder, label }: TextProps) {
   return (
-    <input className="field" value={value} maxLength={max} spellCheck={false} placeholder={placeholder}
+    <input {...useName(label)} className="field" value={value} maxLength={max} spellCheck={false} placeholder={placeholder}
       onChange={(e) => onChange(clean ? clean(e.target.value, max) : e.target.value)} />
   );
 }
 
-export function Check({ value, onChange, children }: { value: boolean; onChange: (v: boolean) => void; children?: ReactNode }) {
+export function Check({ value, onChange, children, label }: { value: boolean; onChange: (v: boolean) => void; children?: ReactNode; label?: string }) {
+  const name = useName(label);
   return (
-    <button className={"check" + (value ? " on" : "")} role="checkbox" aria-checked={value} onClick={() => onChange(!value)}>
+    <button {...(children ? {} : name)} className={"check" + (value ? " on" : "")} role="checkbox" aria-checked={value} onClick={() => onChange(!value)}>
       <span className="box"><Icon name="check" size={12} /></span>
       {children}
     </button>
   );
 }
 
-export function Seg<T extends string>({ options, value, onChange }: { options: { id: T; label: ReactNode }[]; value: T; onChange: (v: T) => void }) {
+interface SegProps<T> {
+  options: { id: T; label: ReactNode; name?: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  label?: string;
+}
+
+export function Seg<T extends string>({ options, value, onChange, label }: SegProps<T>) {
+  const id = useContext(Labelled);
   return (
-    <div className="seg">
+    <div className="seg" role="group" {...(label ? { "aria-label": label } : id ? { "aria-labelledby": `${id}l` } : {})}>
       {options.map((o) => (
-        <button key={o.id} className={o.id === value ? "on" : ""} onClick={() => onChange(o.id)}>{o.label}</button>
+        <button key={o.id} type="button" className={o.id === value ? "on" : ""} aria-pressed={o.id === value} aria-label={o.name} onClick={() => onChange(o.id)}>{o.label}</button>
       ))}
     </div>
   );
 }
 
-export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: T[]; value: T; onChange: (tab: T) => void }) {
+const MALE = () => ({ id: "M" as const, name: t("Male"), label: <span className="male">♂</span> });
+const FEMALE = () => ({ id: "F" as const, name: t("Female"), label: <span className="female">♀</span> });
+
+export const GenderSeg = ({ value, onChange }: { value: string; onChange: (v: "M" | "F") => void }) => (
+  <Seg<"M" | "F"> label={t("Gender")} value={value as "M"} onChange={onChange} options={[MALE(), FEMALE()]} />
+);
+
+export function Tabs<T extends string>({ tabs, value, onChange, panel }: { tabs: T[]; value: T; onChange: (tab: T) => void; panel: string }) {
+  const keys = (e: React.KeyboardEvent<HTMLElement>) => {
+    const at = tabs.indexOf(value);
+    const to = { ArrowLeft: (at + tabs.length - 1) % tabs.length, ArrowRight: (at + 1) % tabs.length, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    onChange(tabs[to]);
+    (e.currentTarget.children[to] as HTMLElement).focus();
+  };
   return (
-    <div className="tabs">
+    <div className="tabs" role="tablist" onKeyDown={keys}>
       {tabs.map((tab) => (
-        <button key={tab} className={"tab" + (tab === value ? " on" : "")} onClick={() => onChange(tab)}>{t(tab)}</button>
+        <button key={tab} id={`tab-${tab}`} role="tab" aria-selected={tab === value} aria-controls={panel} tabIndex={tab === value ? 0 : -1}
+          className={"tab" + (tab === value ? " on" : "")} onClick={() => onChange(tab)}>{t(tab)}</button>
       ))}
     </div>
   );
@@ -109,13 +169,18 @@ interface ComboProps {
   onChange: (v: number) => void;
   disabled?: boolean;
   icon?: (value: number) => ReactNode;
+  note?: (value: number) => string | undefined;
+  label?: string;
 }
 
 const ROW = 28;
 // on a phone the keyboard would cover the list, so there it only opens when the search box gets tapped
 const touch = () => window.matchMedia?.("(pointer: coarse)").matches ?? false;
 
-export function Combo({ value, options, onChange, disabled, icon }: ComboProps) {
+export function Combo({ value, options, onChange, disabled, icon, note, label }: ComboProps) {
+  const name = useName(label);
+  const line = useLineId();
+  const pop = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [hi, setHi] = useState(0);
@@ -221,7 +286,9 @@ export function Combo({ value, options, onChange, disabled, icon }: ComboProps) 
 
   return (
     <>
-      <button ref={anchor} type="button" className={"combo" + (open ? " open" : "")} disabled={disabled}
+      <button ref={anchor} {...name} type="button" className={"combo" + (open ? " open" : "")} disabled={disabled}
+        role="combobox" aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? pop : undefined}
+        aria-activedescendant={open && !searchable && shown[hi] ? `${pop}${hi}` : undefined}
         onClick={() => (open ? close() : show())}
         onKeyDown={(e) => {
           if (open) return keys(e);
@@ -236,20 +303,22 @@ export function Combo({ value, options, onChange, disabled, icon }: ComboProps) 
         <div className="combo-pop" style={{ left: box.left, width: box.width, maxHeight: box.height, ...(box.bottom !== undefined ? { bottom: box.bottom } : { top: box.top }) }}>
           {searchable && (
             <div className="combo-search">
-              <input className="field" autoFocus={!touch()} value={query} spellCheck={false} placeholder={t("Search")}
+              <input className="field" autoFocus={!touch()} value={query} spellCheck={false} placeholder={t("Search")} aria-label={t("Search")}
+                role="combobox" aria-expanded aria-autocomplete="list" aria-controls={pop} aria-activedescendant={shown[hi] ? `${pop}${hi}` : undefined}
                 onChange={(e) => { setQuery(e.target.value); setHi(0); }} onKeyDown={keys} />
             </div>
           )}
-          <div className="combo-list" ref={list} tabIndex={-1} onKeyDown={keys}>
+          <div className="combo-list" ref={list} id={pop} role="listbox" {...(label || !line ? { "aria-label": label ?? t("Search") } : { "aria-labelledby": `${line}l` })} tabIndex={-1} onKeyDown={keys}>
             {shown.map((o, i) => (
-              <button key={o[0]} type="button" className={"combo-opt" + (i === hi ? " hi" : "") + (o[0] === value ? " sel" : "")}
+              <button key={o[0]} id={`${pop}${i}`} type="button" role="option" aria-selected={o[0] === value} tabIndex={-1} className={"combo-opt" + (i === hi ? " hi" : "") + (o[0] === value ? " sel" : "")}
                 onMouseMove={() => i !== hi && setHi(i)} onClick={() => choose(o)}>
                 {icon && <span className="opt-icon">{icon(o[0])}</span>}
                 <span>{o[1]}</span>
+                {note?.(o[0]) && <small>{note(o[0])}</small>}
               </button>
             ))}
-            {!shown.length && <div className="combo-empty">{t("No matches")}</div>}
           </div>
+          {!shown.length && <div className="combo-empty" role="status">{t("No matches")}</div>}
         </div>,
         document.body,
       )}

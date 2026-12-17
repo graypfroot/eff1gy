@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { RawBlock, SaveFile } from "../lib";
 import { t } from "../lib/i18n";
 import { Icon } from "./Icon";
@@ -34,11 +34,11 @@ export function BlocksPanel({ save, onEdit, onExport, onImport }: Props) {
       <div className="block-list">
         <div className="block-search">
           <Icon name="search" size={14} />
-          <input className="field" placeholder={t("Filter blocks")} value={filter} spellCheck={false} onChange={(e) => setFilter(e.target.value)} />
+          <input className="field" placeholder={t("Filter blocks")} aria-label={t("Filter blocks")} value={filter} spellCheck={false} onChange={(e) => setFilter(e.target.value)} />
         </div>
         <div className="block-rows">
           {shown.map(([x, i]) => (
-            <button key={x.id} className={"block-row" + (i === sel ? " on" : "")} onClick={() => setSel(i)}>
+            <button key={x.id} aria-pressed={i === sel} className={"block-row" + (i === sel ? " on" : "")} onClick={() => setSel(i)}>
               <b>{t(x.label)}</b>
               <small>{x.flag !== undefined ? (x.flag ? t("On") : t("Off")) : `${x.kind} · ${size(x.data.length)}`}</small>
             </button>
@@ -62,7 +62,7 @@ export function BlocksPanel({ save, onEdit, onExport, onImport }: Props) {
           </div>
           {b.flag !== undefined ? (
             <div className="block-flag">
-              <Seg value={b.flag ? "on" : "off"} onChange={(v) => { save.setRawFlag(b.id, v === "on"); b.flag = v === "on"; edited(); }}
+              <Seg label={t(b.label)} value={b.flag ? "on" : "off"} onChange={(v) => { save.setRawFlag(b.id, v === "on"); b.flag = v === "on"; edited(); }}
                 options={[{ id: "off", label: t("Off") }, { id: "on", label: t("On") }]} />
             </div>
           ) : b.data.length ? (
@@ -75,6 +75,7 @@ export function BlocksPanel({ save, onEdit, onExport, onImport }: Props) {
 }
 
 function HexEditor({ data, onEdit }: { data: Uint8Array; onEdit: () => void }) {
+  const at = useId();
   const box = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
   const [height, setHeight] = useState(480);
@@ -147,8 +148,9 @@ function HexEditor({ data, onEdit }: { data: Uint8Array; onEdit: () => void }) {
 
   return (
     <div className="hexwrap">
-      <div className="hex" ref={box} tabIndex={0} onScroll={(e) => setTop(e.currentTarget.scrollTop)} onKeyDown={keys}>
-        <div style={{ height: rows * ROW, position: "relative" }}>
+      <span className="sr" id={at} aria-live="polite">{`0x${hex(cur, 4)}: ${hex(data[cur])}`}</span>
+      <div className="hex" ref={box} tabIndex={0} role="application" aria-label={t("Hex editor")} aria-describedby={at} onScroll={(e) => setTop(e.currentTarget.scrollTop)} onKeyDown={keys}>
+        <div style={{ height: rows * ROW, position: "relative" }} aria-hidden>
           {Array.from({ length: last - first }, (_, k) => {
             const r = first + k;
             const start = r * COLS;

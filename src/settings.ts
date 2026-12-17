@@ -3,6 +3,7 @@ import type { UiLanguage } from "./lib/i18n";
 
 export type Theme = "dark" | "light" | "system";
 export type BoxSize = "compact" | "normal" | "large";
+export type Font = "normal" | "clear" | "dyslexic";
 
 export interface Settings {
   backups: boolean | null;
@@ -20,6 +21,11 @@ export interface Settings {
   theme: Theme;
   boxSize: BoxSize;
   slotMarks: boolean;
+  zoom: number;
+  font: Font;
+  contrast: boolean;
+  still: boolean;
+  stay: boolean;
   emuList: boolean;
   autoUpdate: boolean;
   newLevel: number;
@@ -43,6 +49,11 @@ export const DEFAULTS: Settings = {
   theme: "dark",
   boxSize: "normal",
   slotMarks: true,
+  zoom: 100,
+  font: "normal",
+  contrast: false,
+  still: false,
+  stay: false,
   emuList: true,
   autoUpdate: true,
   newLevel: 0,

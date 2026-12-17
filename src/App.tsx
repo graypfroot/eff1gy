@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { said, t } from "./lib/i18n";
 import { desktop, download, pickInBrowser, type OpenedFile, type UpdateStatus } from "./desktop";
 import { cloneMon, FORMATS, openSave, PARTY, type GameEvents, type Loc, type Mon, type SaveFile } from "./lib";
@@ -29,8 +29,10 @@ import { Plaque } from "./components/Plaque";
 import { Icon } from "./components/Icon";
 import { MenuPanel, TitleBar, useShortcuts, type MenuDef, type MenuEntry } from "./components/Menu";
 import { BagPanel, TrainerPanel } from "./components/Panels";
-import { Storage } from "./components/Storage";
+import { boxLabel, matches, slotName, Storage } from "./components/Storage";
 import { Seg } from "./components/controls";
+import { readingTime, useAccess, zoomBy } from "./access";
+import { focusPicked, nextPane, useModal } from "./focus";
 import { EmuSaves } from "./components/EmuSaves";
 import { ConsoleSaves, type LinkTarget } from "./components/ConsoleSaves";
 import { links } from "./lib/link";
@@ -93,9 +95,14 @@ interface Toast {
 
 let toastId = 0;
 
-function AboutEscape({ onClose }: { onClose: () => void }) {
+function Card({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   useEscape(onClose);
-  return null;
+  const ref = useModal<HTMLDivElement>();
+  return (
+    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="dialog" ref={ref} tabIndex={-1} role="dialog" aria-modal aria-label={label}>{children}</div>
+    </div>
+  );
 }
 
 export function App() {
@@ -114,7 +121,7 @@ export function App() {
   const narrow = useNarrow();
   const [filter, setFilter] = useState("");
   const [hover, setHover] = useState<Mon | null>(null);
-  const [ctx, setCtx] = useState<{ loc: Loc; x: number; y: number } | null>(null);
+  const [ctx, setCtx] = useState<{ loc: Loc; x: number; y: number; byKeys: boolean } | null>(null);
   const [about, setAbout] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [update, setUpdate] = useState<UpdateStatus | null>(null);
@@ -122,8 +129,11 @@ export function App() {
   const [unofficial, setUnofficial] = useState(false);
   const [fileOver, setFileOver] = useState(false);
   const [clip, setClip] = useState<{ mon: Mon; from: SaveFile } | null>(null);
+  const [cut, setCut] = useState<Mon | null>(null);
+  const [heard, setHeard] = useState("");
   const [learn, setLearn] = useState<Learnsets | null>(null);
   const settings = useSettings();
+  useAccess();
   const [lang, setLang] = useState(() => resolve(settings.language));
   const autoBackup = settings.backups;
   const [showSettings, setShowSettings] = useState(false);
@@ -160,12 +170,15 @@ export function App() {
   const save = doc?.save ?? null;
 
   const mon = save && sel ? save.get(sel) : null;
+  const lifted = cut && save?.find(cut) ? cut : null;
 
+  const drop = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
   const toast = useCallback((text: string, err = false) => {
     const id = ++toastId;
     setToasts((t) => [...t, { id, text, err }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), err ? 5000 : 2400);
-  }, []);
+    const ms = readingTime(text, err ? 5000 : 2400);
+    if (ms < Infinity) setTimeout(() => drop(id), ms);
+  }, [drop]);
 
   useEffect(() => {
     setWork(null);
@@ -239,7 +252,8 @@ export function App() {
   }, [save]);
 
   const step = useCallback((redo: boolean) => {
-    (document.activeElement as HTMLElement | null)?.blur?.();
+    const at = document.activeElement as HTMLElement | null;
+    if (at?.matches("input, textarea")) at.blur();
     const h = history.current;
     if (!h || !(redo ? h.redo() : h.undo())) return;
     edits.current++;
@@ -789,18 +803,43 @@ export function App() {
   const copy = useCallback(() => {
     if (mon && save) {
       setClip({ mon: cloneMon(mon), from: save });
+      setCut(null);
       toast(t("Copied"));
     }
   }, [mon, save, toast]);
 
+  const cutMon = useCallback(() => {
+    if (!mon || !sel || !save) return;
+    setCut(mon);
+    toast(t("Paste it into the slot you want"));
+  }, [mon, sel, save, toast]);
+
+  const move = useCallback((from: Loc, to: Loc, copyIt = false) => {
+    if (!save) return;
+    const kept = sel && save.get(sel);
+    save.move(from, to, copyIt);
+    if (kept) setSel(save.find(kept) ?? sel);
+    changed();
+  }, [save, sel, changed]);
+
   const paste = useCallback(() => {
+    const from = cut && save?.find(cut);
+    if (save && from && sel) {
+      if (from.box === sel.box && from.index === sel.index) return setCut(null);
+      save.move(from, sel);
+      const at = save.find(cut)!;
+      if (at.box === from.box && at.index === from.index) return toast(t("That Pokémon cannot be pasted here"), true);
+      setCut(null);
+      setSel(at);
+      return changed();
+    }
     if (!save || !clip || !sel) return;
     if (sel.box === PARTY && !save.get(sel) && save.party.length >= 6) return;
     const { mon: arrived, reason, dropped } = adopt(clip.from, save, clip.mon);
     if (!arrived) return toast(reason ?? t("That Pokémon cannot be pasted here"), true);
     place(sel, arrived);
     if (dropped.length) toast(t("Left behind: {list}", { list: dropped.join(", ") }));
-  }, [save, clip, sel, place, toast]);
+  }, [save, clip, cut, sel, place, changed, toast]);
 
   const remove = useCallback(() => {
     if (!save || !sel || !save.get(sel) || !save.canClear(sel)) return;
@@ -857,6 +896,24 @@ export function App() {
     (window as unknown as { demo: (k: string) => void }).demo = (kind) =>
       void import("./dev").then(async (m) => load({ path: "", name: `${kind}.sav`, data: await m.demo(kind) }));
   }, [load]);
+
+  // enter in the search box walks through what it found
+  const nextMatch = useCallback((dir: 1 | -1) => {
+    const q = filter.trim();
+    if (!save || !q) return;
+    const hits = [...save.all()].filter(([m]) => matches(save, m, q));
+    if (!hits.length) return setHeard(t("No matches"));
+    const at = hits.findIndex(([m]) => m === mon);
+    const [m, loc] = hits[at < 0 ? (dir > 0 ? 0 : hits.length - 1) : (at + dir + hits.length) % hits.length];
+    if (loc.box !== PARTY) setBox(loc.box);
+    setSel(loc);
+    setHeard(`${slotName(save, m, flagged(m))}, ${t("{box} · slot {n}", { box: loc.box === PARTY ? t("Party") : boxLabel(save, loc.box), n: loc.index + 1 })}`);
+  }, [save, filter, mon, flagged]);
+
+  const name = doc?.link ? doc.link.game : save?.fileName;
+  useEffect(() => {
+    document.title = name ? `${unsaved ? "* " : ""}${name} - Eff1gy` : "Eff1gy";
+  }, [name, unsaved]);
 
   const installUpdate = useCallback(() => {
     if (update?.state === "available" || !dirty.current || window.confirm(t("Discard unsaved changes and restart?"))) void desktop?.installUpdate();
@@ -916,16 +973,17 @@ export function App() {
           null,
           { label: t("New Pokémon"), shortcut: "Ctrl+N", disabled: !has, run: create },
           null,
+          { label: t("Cut"), shortcut: "Ctrl+X", disabled: !mon, run: cutMon },
           { label: t("Copy"), shortcut: "Ctrl+C", disabled: !canMon, run: copy },
           { label: t("Copy as Showdown Set"), shortcut: "Ctrl+Shift+C", disabled: !canMon, run: () => save && mon && copyText(toShowdown(save, mon), t("Copied")) },
-          { label: t("Paste"), shortcut: "Ctrl+V", disabled: !has || !clip || !sel, run: paste },
+          { label: t("Paste"), shortcut: "Ctrl+V", disabled: !has || (!clip && !lifted) || !sel, run: paste },
           { label: t("Delete"), shortcut: "Delete", disabled: !mon || !sel || !save?.canClear(sel), run: remove },
         ],
       },
       {
         label: t("View"),
         items: [
-          { label: t("Boxes"), shortcut: "Ctrl+1", disabled: !has, run: () => setView("Boxes") },
+          { label: t("Boxes"), shortcut: "Ctrl+1", disabled: !has, run: () => { setView("Boxes"); focusPicked(); } },
           { label: t("Trainer"), shortcut: "Ctrl+2", disabled: !has, run: () => setView("Trainer") },
           { label: t("Bag"), shortcut: "Ctrl+3", disabled: !has, run: () => setView("Bag") },
           { label: t("Events"), shortcut: "Ctrl+5", disabled: !has || !save?.hasEvents(), run: () => setView("Events") },
@@ -934,6 +992,14 @@ export function App() {
           { label: t("Find"), shortcut: "Ctrl+F", disabled: !has, run: () => { setView("Boxes"); setTimeout(() => search.current?.focus()); } },
           { label: t("Previous Box"), shortcut: "Ctrl+ArrowLeft", disabled: !has, run: () => save && setBox((b) => (b + save.boxes.length - 1) % save.boxes.length) },
           { label: t("Next Box"), shortcut: "Ctrl+ArrowRight", disabled: !has, run: () => save && setBox((b) => (b + 1) % save.boxes.length) },
+          ...(desktop?.setZoom
+            ? [
+                null,
+                { label: t("Zoom In"), shortcut: "Ctrl+=", anywhere: true, run: () => zoomBy(1) },
+                { label: t("Zoom Out"), shortcut: "Ctrl+-", anywhere: true, run: () => zoomBy(-1) },
+                { label: t("Actual Size"), shortcut: "Ctrl+0", anywhere: true, run: () => zoomBy(0) },
+              ]
+            : []),
         ],
       },
       {
@@ -982,9 +1048,18 @@ export function App() {
         ],
       },
     ];
-  }, [save, doc, ram, ramBusy, goLive, stopLive, saveScript, mon, sel, clip, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, holdEff1gy, write, importMon, exportMon, closeDoc, create, copy, paste, remove, changed, toast, makeLegal, reportIssue, copyText, unlockClothes, lang, pluginRev]);
+  }, [save, doc, ram, ramBusy, goLive, stopLive, saveScript, mon, sel, clip, lifted, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, holdEff1gy, write, importMon, exportMon, closeDoc, create, copy, cutMon, paste, remove, changed, toast, makeLegal, reportIssue, copyText, unlockClothes, lang, pluginRev]);
 
   useShortcuts(menus);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "F6" || document.querySelector(".scrim, .menu, .combo-pop")) return;
+      e.preventDefault();
+      nextPane(e.shiftKey ? -1 : 1);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
 
   // hands the pokemon to eff1gy arca through its inbox, the same shape arca stores it in
   const sendToArca = useCallback(async (m: Mon, loc: Loc) => {
@@ -1012,9 +1087,10 @@ export function App() {
     const pkm = !!save.monExt;
     return m
       ? [
+          { label: t("Cut"), shortcut: "Ctrl+X", run: cutMon },
           { label: t("Copy"), shortcut: "Ctrl+C", disabled: m.bad, run: copy },
           { label: t("Copy as Showdown Set"), disabled: m.bad, run: () => copyText(toShowdown(save, m), t("Copied")) },
-          { label: t("Paste"), shortcut: "Ctrl+V", disabled: !clip, run: paste },
+          { label: t("Paste"), shortcut: "Ctrl+V", disabled: !clip && !lifted, run: paste },
           ...(pkm ? [null, { label: t("Export…"), disabled: m.bad, run: () => void exportMon() }] : []),
           ...(arca && pkm ? [{ label: t("Send to Arca"), disabled: m.bad || !save.canClear(ctx.loc), run: () => void sendToArca(m, ctx.loc) }] : []),
           null,
@@ -1024,11 +1100,11 @@ export function App() {
         ]
       : [
           { label: t("New Pokémon"), shortcut: "Ctrl+N", run: create },
-          { label: t("Paste"), shortcut: "Ctrl+V", disabled: !clip, run: paste },
+          { label: t("Paste"), shortcut: "Ctrl+V", disabled: !clip && !lifted, run: paste },
           ...(pkm ? [null, { label: t("Import…"), run: () => void importMon() }] : []),
           { label: t("Import Showdown Sets…"), run: () => setDialog("showdown") },
         ];
-  }, [save, ctx, clip, copy, paste, exportMon, remove, create, importMon, makeLegal, copyText, lang, arca, sendToArca]);
+  }, [save, ctx, clip, lifted, copy, cutMon, paste, exportMon, remove, create, importMon, makeLegal, copyText, lang, arca, sendToArca]);
 
   const fileDrop = {
     onDragOver: (e: React.DragEvent) => {
@@ -1056,7 +1132,7 @@ export function App() {
 
   return (
     <div className="app" key={lang} {...fileDrop}>
-      <TitleBar menus={menus} title={doc?.link ? doc.link.game : save?.fileName} subtitle={doc?.link ? t("on your {console}", { console: doc.link.console }) : save?.game} unsaved={unsaved} />
+      <TitleBar menus={menus} title={name} subtitle={doc?.link ? t("on your {console}", { console: doc.link.console }) : save?.game} unsaved={unsaved} />
       {unofficial && (
         <div className="unofficial" role="alert">
           <Icon name="alert" size={18} />
@@ -1092,7 +1168,7 @@ export function App() {
       )}
 
       {!save ? (
-        <div className="welcome">
+        <main className="welcome">
           <div className="hero">
             <img src="./icon.png" alt="" />
             <Plaque word="Eff1gy" />
@@ -1114,10 +1190,10 @@ export function App() {
               ))}
             </dl>
           </details>
-        </div>
+        </main>
       ) : (
-        <div className={"work pane-" + pane}>
-          <section className="card">
+        <main className={"work pane-" + pane}>
+          <section className="card" aria-label={t("Pokémon")}>
             <Editor
               checking={settings.legality}
               save={save}
@@ -1134,9 +1210,9 @@ export function App() {
               onMakeLegal={() => mon && sel && makeLegal([[mon, sel]])}
             />
           </section>
-          <section className="card">
+          <section className="card" aria-label={t(view)}>
             <div className="toolbar">
-              <Seg<View> value={view} onChange={setView} options={[
+              <Seg<View> label={t("View")} value={view} onChange={setView} options={[
                 { id: "Boxes", label: <><Icon name="box" size={14} />{t("Boxes")}</> },
                 { id: "Trainer", label: <><Icon name="user" size={14} />{t("Trainer")}</> },
                 { id: "Bag", label: <><Icon name="bag" size={14} />{t("Bag")}</> },
@@ -1147,9 +1223,12 @@ export function App() {
               {view === "Boxes" && (
                 <div className="search">
                   <Icon name="search" size={15} />
-                  <input ref={search} className="field" placeholder={t("Find Pokémon")} value={filter} spellCheck={false}
-                    onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setFilter("")} />
-                  {filter && <button onClick={() => setFilter("")}><Icon name="x" size={13} /></button>}
+                  <input ref={search} className="field" placeholder={t("Find Pokémon")} aria-label={t("Find Pokémon")} value={filter} spellCheck={false}
+                    onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => {
+                      if (e.key === "Escape") setFilter("");
+                      if (e.key === "Enter") nextMatch(e.shiftKey ? -1 : 1);
+                    }} />
+                  {filter && <button aria-label={t("Clear")} onClick={() => setFilter("")}><Icon name="x" size={13} /></button>}
                 </div>
               )}
               {view === "Blocks" && work?.dirty && (
@@ -1172,13 +1251,10 @@ export function App() {
                 onChange={changed}
                 onHover={setHover}
                 flagged={flagged}
-                onContext={(loc, x, y) => setCtx({ loc, x, y })}
-                onMove={(from, to, copyIt) => {
-                  const kept = sel && save.get(sel);
-                  save.move(from, to, copyIt);
-                  if (kept) setSel(save.find(kept) ?? sel);
-                  changed();
-                }}
+                onContext={(loc, x, y, byKeys) => setCtx({ loc, x, y, byKeys })}
+                lifted={lifted}
+                onLetGo={() => setCut(null)}
+                onMove={move}
               />
             )}
             {view === "Trainer" && <TrainerPanel save={save} onChange={changed} />}
@@ -1200,13 +1276,13 @@ export function App() {
                 }} />
             )}
           </section>
-        </div>
+        </main>
       )}
 
       {save && (
         <nav className="mobile-nav">
-          <button className={pane === "boxes" ? "on" : ""} onClick={() => setPane("boxes")}><Icon name="box" size={18} />{t("Boxes")}</button>
-          <button className={pane === "mon" ? "on" : ""} onClick={() => setPane("mon")}><Icon name="sparkle" size={16} />{t("Pokémon")}</button>
+          <button className={pane === "boxes" ? "on" : ""} aria-pressed={pane === "boxes"} onClick={() => setPane("boxes")}><Icon name="box" size={18} />{t("Boxes")}</button>
+          <button className={pane === "mon" ? "on" : ""} aria-pressed={pane === "mon"} onClick={() => setPane("mon")}><Icon name="sparkle" size={16} />{t("Pokémon")}</button>
         </nav>
       )}
 
@@ -1247,6 +1323,7 @@ export function App() {
             setView("Boxes");
             if (loc.box !== PARTY) setBox(loc.box);
             setSel(loc);
+            focusPicked();
           }} />
       )}
       {save && dialog === "check" && (
@@ -1256,6 +1333,7 @@ export function App() {
             setView("Boxes");
             if (loc.box !== PARTY) setBox(loc.box);
             setSel(loc);
+            focusPicked();
           }} />
       )}
       {rescue && (
@@ -1318,52 +1396,51 @@ export function App() {
           }} />
       )}
       {askBackup && (
-        <div className="scrim">
-          <div className="dialog">
-            <img src="./icon.png" alt="" />
-            <p className="question">{t("Eff1gy can auto-backup your save, would you like to enable this option?")}</p>
-            <div className="actions">
-              <button className="btn primary" autoFocus onClick={() => chooseBackup(true)}>{t("Enable")}</button>
-              <button className="btn" onClick={() => chooseBackup(false)}>{t("No thanks")}</button>
-            </div>
+        <Card label="Eff1gy" onClose={() => setAskBackup(false)}>
+          <img src="./icon.png" alt="" />
+          <p className="question">{t("Eff1gy can auto-backup your save, would you like to enable this option?")}</p>
+          <div className="actions">
+            <button className="btn primary" autoFocus onClick={() => chooseBackup(true)}>{t("Enable")}</button>
+            <button className="btn" onClick={() => chooseBackup(false)}>{t("No thanks")}</button>
           </div>
-        </div>
+        </Card>
       )}
-      {ctx && <MenuPanel items={contextItems} x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} />}
+      {ctx && <MenuPanel label={t("Pokémon")} items={contextItems} x={ctx.x} y={ctx.y} byKeys={ctx.byKeys} onClose={() => setCtx(null)} />}
       {fileOver && <div className="dropzone">{t("Drop to open")}</div>}
-      {about && <AboutEscape onClose={() => setAbout(false)} />}
       {about && (
-        <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && setAbout(false)}>
-          <div className="dialog">
-            <img src="./icon.png" alt="" />
-            <p className="quote">feast your eyes. my burobu card collection. - louise belcher</p>
-            <h2>Eff<i>1</i>gy</h2>
-            {version && <p>{t("Version {version}", { version })}</p>}
-            <p>{t(DISCLAIMER)}</p>
-            <p>{t("Free and ad-free for life.")}{" "}{t(FREE)}</p>
-            <p className="fine">{t("Not affiliated with Nintendo, Game Freak or The Pokémon Company. Pokémon and its sprites belong to their owners.")}</p>
-            <p className="credit">
-              {tNodes("made by {who} with {heart}", {
-                who: <a href="https://github.com/graypfroot" target="_blank" rel="noreferrer">graypfroot</a>,
-                heart: (
-                  <svg className="heart" viewBox="0 0 24 24" aria-label={t("love")}>
-                    <path d="M12 21s-7.500-4.600-9.800-9.300C.600 8.200 2.500 4.500 6.200 4.500c2.100 0 3.800 1.100 5.800 3.400 2-2.300 3.700-3.400 5.800-3.400 3.700 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" />
-                  </svg>
-                ),
-              })}
-            </p>
-            <div className="actions">
-              <button className="btn" onClick={reportIssue}>{t("Report an issue")}</button>
-              <button className="btn primary" autoFocus onClick={() => setAbout(false)}>{t("Close")}</button>
-            </div>
+        <Card label={t("About Eff1gy")} onClose={() => setAbout(false)}>
+          <img src="./icon.png" alt="" />
+          <p className="quote">feast your eyes. my burobu card collection. - louise belcher</p>
+          <h2>Eff<i>1</i>gy</h2>
+          {version && <p>{t("Version {version}", { version })}</p>}
+          <p>{t(DISCLAIMER)}</p>
+          <p>{t("Free and ad-free for life.")}{" "}{t(FREE)}</p>
+          <p className="fine">{t("Not affiliated with Nintendo, Game Freak or The Pokémon Company. Pokémon and its sprites belong to their owners.")}</p>
+          <p className="credit">
+            {tNodes("made by {who} with {heart}", {
+              who: <a href="https://github.com/graypfroot" target="_blank" rel="noreferrer">graypfroot</a>,
+              heart: (
+                <svg className="heart" viewBox="0 0 24 24" aria-label={t("love")}>
+                  <path d="M12 21s-7.500-4.600-9.800-9.300C.600 8.200 2.500 4.500 6.200 4.500c2.100 0 3.800 1.100 5.800 3.400 2-2.300 3.700-3.400 5.800-3.400 3.700 0 5.600 3.700 4 7.200C19.500 16.400 12 21 12 21z" />
+                </svg>
+              ),
+            })}
+          </p>
+          <div className="actions">
+            <button className="btn" onClick={reportIssue}>{t("Report an issue")}</button>
+            <button className="btn primary" autoFocus onClick={() => setAbout(false)}>{t("Close")}</button>
           </div>
-        </div>
+        </Card>
       )}
-      <div className="toasts">
-        {toasts.map((t) => (
-          <div key={t.id} className={"toast" + (t.err ? " err" : "")}><Icon name={t.err ? "alert" : "check"} size={15} />{t.text}</div>
+      <div className="toasts" role="log">
+        {toasts.map((x) => (
+          <div key={x.id} className={"toast" + (x.err ? " err" : "")}>
+            <Icon name={x.err ? "alert" : "check"} size={15} />{x.text}
+            {settings.stay && <button className="btn ghost icon sm" aria-label={t("Dismiss")} onClick={() => drop(x.id)}><Icon name="x" size={13} /></button>}
+          </div>
         ))}
       </div>
+      <div className="sr" aria-live="polite">{heard}</div>
     </div>
   );
 }

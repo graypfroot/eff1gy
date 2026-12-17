@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { useModal } from "../focus";
 import { t } from "../lib/i18n";
 import { currentJob, watchJob } from "../lib/pace";
 
@@ -21,20 +22,24 @@ export function Working() {
     return () => window.removeEventListener("keydown", key, true);
   }, [on]);
 
-  if (!job) return null;
+  return job && <Sheet job={job} />;
+}
+
+function Sheet({ job }: { job: NonNullable<ReturnType<typeof currentJob>> }) {
+  const ref = useModal<HTMLDivElement>();
   const part = job.total ? Math.min(1, job.at / job.total) : 0;
   return (
     <div className="scrim">
-      <div className="sheet working" role="dialog" aria-label={job.title} aria-busy>
-        <header><h2>{job.title}</h2></header>
+      <div ref={ref} tabIndex={-1} className="sheet working" role="dialog" aria-modal aria-label={job.title}>
+        <header role="none"><h2>{job.title}</h2></header>
         <div className="sheet-body">
-          <div className="bar" role="progressbar" aria-valuenow={Math.round(part * 100)}><i style={{ width: `${part * 100}%` }} /></div>
+          <div className="bar" role="progressbar" aria-label={job.title} aria-valuetext={t("{n} of {total}", { n: job.at, total: job.total })} aria-valuenow={Math.round(part * 100)}><i style={{ width: `${part * 100}%` }} /></div>
           <div className="working-at">
             <span>{job.name}</span>
             <span>{t("{n} of {total}", { n: job.at, total: job.total })}</span>
           </div>
         </div>
-        <footer><button className="btn" autoFocus onClick={job.cancel}>{t("Cancel")}</button></footer>
+        <footer role="none"><button className="btn" autoFocus onClick={job.cancel}>{t("Cancel")}</button></footer>
       </div>
     </div>
   );

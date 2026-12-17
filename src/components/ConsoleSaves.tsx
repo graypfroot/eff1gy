@@ -113,7 +113,7 @@ function RemoteSaves({ onOpen }: { onOpen: (target: LinkTarget) => void }) {
   }, [go]);
 
   return (
-    <section className="emu">
+    <section className="emu" aria-label={t("Console")}>
       <div className="emu-head">
         <span>{t("Console")}</span>
         {con && (
@@ -138,12 +138,12 @@ function RemoteSaves({ onOpen }: { onOpen: (target: LinkTarget) => void }) {
           e.preventDefault();
           void go(code).then((ok) => ok && setCode(""));
         }}>
-          <input className="field" value={code} spellCheck={false} autoCapitalize="characters" placeholder={t("Code from Eff1gy Link (press Y on the console)")} onChange={(e) => setCode(e.target.value)} />
+          <input className="field" value={code} spellCheck={false} autoCapitalize="characters" placeholder={t("Code from Eff1gy Link (press Y on the console)")} aria-label={t("Code from Eff1gy Link (press Y on the console)")} onChange={(e) => setCode(e.target.value)} />
           <button className="btn sm" disabled={busy || !code.trim()}>{busy ? t("Connecting…") : t("Connect")}</button>
         </form>
       )}
-      {waiting && <div className="emu-empty"><b>{t("Press A on your {console} to let this browser in.", { console: waiting })}</b></div>}
-      {error && <div className="emu-empty" style={{ color: "var(--bad)" }}>{error}</div>}
+      {waiting && <div className="emu-empty" role="status"><b>{t("Press A on your {console} to let this browser in.", { console: waiting })}</b></div>}
+      {error && <div className="emu-empty" role="alert" style={{ color: "var(--bad)" }}>{error}</div>}
     </section>
   );
 }
@@ -182,7 +182,7 @@ function InstallSwitch({ typed, onDone }: { typed: string; onDone: (host: string
       ) : (
         <button className="btn sm" onClick={() => void go()}>{t("Install on Switch")}</button>
       )}
-      <span className={note?.bad ? "bad" : undefined}>{doing ?? note?.text}</span>
+      <span role="status" className={note?.bad ? "bad" : undefined}>{doing ?? note?.text}</span>
     </div>
   );
 }
@@ -254,11 +254,11 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
   const rows = (found ?? []).flatMap(({ console: c, saves }) => saves.map((s) => ({ c, s })));
 
   return (
-    <section className="emu">
+    <section className="emu" aria-label={t("Consoles")}>
       <div className="emu-head">
         <span>{t("Consoles")}</span>
         <span className="emu-actions">
-          <button className="btn ghost sm" onClick={() => setInstall(!install)}>{t("Get Link")}</button>
+          <button className="btn ghost sm" aria-expanded={install} onClick={() => setInstall(!install)}>{t("Get Link")}</button>
           {net.con && <button className="btn ghost sm" disabled={net.busy} onClick={net.drop}>{t("Disconnect")}</button>}
           <button className="btn ghost sm" disabled={busy} onClick={() => {
             void search();
@@ -285,7 +285,7 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
           void search([c.host]);
         }}>
           <input className="field" inputMode="numeric" maxLength={6} value={typed[c.host] ?? ""} spellCheck={false}
-            placeholder={t("Code shown on the {console} at {host}", { console: c.console, host: c.host })} onChange={(e) => setTyped({ ...typed, [c.host]: e.target.value })} />
+            placeholder={t("Code shown on the {console} at {host}", { console: c.console, host: c.host })} aria-label={t("Code shown on the {console} at {host}", { console: c.console, host: c.host })} onChange={(e) => setTyped({ ...typed, [c.host]: e.target.value })} />
           <button className="btn sm" disabled={busy || (typed[c.host] ?? "").trim().length !== 6}>{t("Pair")}</button>
         </form>
       ))}
@@ -309,11 +309,11 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
           ))}
         </div>
       )}
-      {trouble && <div className="emu-empty" style={{ color: "var(--bad)" }}>{trouble}</div>}
-      {net.waiting && <div className="emu-empty"><b>{t("Press A on your {console} to let this PC in.", { console: net.waiting })}</b></div>}
-      {net.error && <div className="emu-empty" style={{ color: "var(--bad)" }}>{net.error}</div>}
+      {trouble && <div className="emu-empty" role="alert" style={{ color: "var(--bad)" }}>{trouble}</div>}
+      {net.waiting && <div className="emu-empty" role="status"><b>{t("Press A on your {console} to let this PC in.", { console: net.waiting })}</b></div>}
+      {net.error && <div className="emu-empty" role="alert" style={{ color: "var(--bad)" }}>{net.error}</div>}
       <form className="link-ip" onSubmit={(e) => { e.preventDefault(); connect(); }}>
-        <input className="field" value={ip} placeholder={t("IP or internet code shown on your 3DS or Switch")} spellCheck={false} onChange={(e) => setIp(e.target.value)} />
+        <input className="field" value={ip} placeholder={t("IP or internet code shown on your 3DS or Switch")} aria-label={t("IP or internet code shown on your 3DS or Switch")} spellCheck={false} onChange={(e) => setIp(e.target.value)} />
         <button className="btn sm" disabled={busy || net.busy || !ip.trim()}>{net.busy ? t("Connecting…") : t("Connect")}</button>
       </form>
     </section>

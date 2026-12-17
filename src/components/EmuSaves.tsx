@@ -73,7 +73,7 @@ export function EmuSaves({ onOpen }: { onOpen: (path: string, emulator: string) 
   const shown = found && !all ? found.slice(0, SHOW) : found ?? [];
 
   return (
-    <section className="emu">
+    <section className="emu" aria-label={t("Emulator saves")}>
       <div className="emu-head">
         <span>{t("Emulator saves")}</span>
         <button className="btn ghost sm" onClick={() => void addFolder()}><Icon name="plus" size={13} />{t("Add folder")}</button>
@@ -104,7 +104,7 @@ export function EmuSaves({ onOpen }: { onOpen: (path: string, emulator: string) 
           {folders.map((d) => (
             <span key={d} title={d}>
               {tail(d)}
-              <button onClick={() => keep(folders.filter((x) => x !== d))} aria-label={t("Remove folder")}><Icon name="x" size={11} /></button>
+              <button onClick={() => keep(folders.filter((x) => x !== d))} aria-label={`${t("Remove folder")}: ${tail(d)}`}><Icon name="x" size={11} /></button>
             </span>
           ))}
         </div>

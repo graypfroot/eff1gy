@@ -1,4 +1,5 @@
 import { useEffect, useRef, type CSSProperties } from "react";
+import { useStill } from "../access";
 
 const DEPTH = 14;
 const REST = [-10, 18];
@@ -6,6 +7,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 
 export function Plaque({ word }: { word: string }) {
   const ref = useRef<HTMLHeadingElement>(null);
+  const still = useStill();
 
   useEffect(() => {
     const el = ref.current;
@@ -16,7 +18,7 @@ export function Plaque({ word }: { word: string }) {
       el.style.setProperty("--lit", (1.05 - Math.abs(y) / 120 - x / 200).toFixed(3));
     };
     set(REST[0], REST[1]);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (still) return;
     const move = (e: PointerEvent) => {
       const r = el.getBoundingClientRect();
       const x = (e.clientX - (r.left + r.width / 2)) / innerWidth;
@@ -32,7 +34,7 @@ export function Plaque({ word }: { word: string }) {
       document.documentElement.removeEventListener("pointerleave", rest);
       window.removeEventListener("blur", rest);
     };
-  }, []);
+  }, [still]);
 
   return (
     <h1 ref={ref} className="plaque" aria-label={word}>

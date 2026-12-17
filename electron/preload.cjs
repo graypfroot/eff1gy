@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer, webUtils } = require("electron");
+const { contextBridge, ipcRenderer, webFrame, webUtils } = require("electron");
 
 const listen = (channel, fn) => {
   const handler = (_e, payload) => fn(payload);
@@ -52,6 +52,10 @@ contextBridge.exposeInMainWorld("desktop", {
   linkKeep: (name, data) => ipcRenderer.invoke("link:keep", name, data),
   setDirty: (value) => ipcRenderer.send("dirty", value),
   setTheme: (theme) => ipcRenderer.send("theme", theme),
+  setZoom: (zoom) => {
+    webFrame.setZoomFactor(zoom);
+    ipcRenderer.send("zoom", zoom);
+  },
   setAutoUpdate: (on) => ipcRenderer.send("update:auto", on),
   quit: () => ipcRenderer.send("quit"),
   reload: () => ipcRenderer.send("reload"),

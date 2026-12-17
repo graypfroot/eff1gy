@@ -29,9 +29,9 @@ export function GiftDialog({ save, learn, make, onAdd, onClose }: Props) {
         <div className="gift-tools">
           <div className="block-search">
             <Icon name="search" size={14} />
-            <input className="field" autoFocus placeholder={t("Search")} value={q} spellCheck={false} onChange={(e) => setQ(e.target.value)} />
+            <input className="field" autoFocus placeholder={t("Search")} aria-label={t("Search")} value={q} spellCheck={false} onChange={(e) => setQ(e.target.value)} />
           </div>
-          <span className="ev-count">{t("{n} events", { n: shown.length })}</span>
+          <span className="ev-count" role="status">{t("{n} events", { n: shown.length })}</span>
         </div>
         <div className="gift-list">
           {shown.map(({ gift, mon }, i) => (
@@ -48,7 +48,7 @@ export function GiftDialog({ save, learn, make, onAdd, onClose }: Props) {
                 </span>
                 {gift.moves?.length ? <small>{gift.moves.join(" · ")}</small> : null}
               </div>
-              <button className="btn sm" onClick={() => onAdd(gift)}><Icon name="plus" size={13} />{t("Add")}</button>
+              <button className="btn sm" aria-label={`${t("Add")}: ${giftName(save, gift)}`} onClick={() => onAdd(gift)}><Icon name="plus" size={13} />{t("Add")}</button>
             </div>
           ))}
         </div>

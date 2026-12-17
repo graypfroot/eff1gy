@@ -78,6 +78,7 @@ export interface Desktop {
   linkWrite?(host: string, port: number, at: string, data: Uint8Array, code?: string): Promise<boolean>;
   setDirty(value: boolean): void;
   setTheme(theme: string): void;
+  setZoom?(zoom: number): void;
   setAutoUpdate?(on: boolean): void;
   quit(): void;
   reload?(): void;

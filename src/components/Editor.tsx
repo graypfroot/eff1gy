@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { ItemIcon } from "./ItemIcon";
 import { t } from "../lib/i18n";
 import type { FieldSpec, Mon, Option, SaveFile } from "../lib";
@@ -7,7 +7,7 @@ import { eventCard } from "../lib/events";
 import { NATURES, STAT_NAMES, TYPE_COLORS, expForLevel, maxPP, type GenData } from "../lib/data";
 import { Icon } from "./Icon";
 import { Sprite } from "./Sprite";
-import { Check, Combo, Num, Seg, Tabs, Text } from "./controls";
+import { Check, Combo, GenderSeg, Line, Num, Seg, Tabs, Text, useLineId } from "./controls";
 import { daysOf, maxDays, pokerusState, setPokerus, strainOf, strains, type PokerusState } from "../lib/pokerus";
 
 const TABS = ["Main", "Stats", "Moves", "Origin"] as const;
@@ -20,10 +20,11 @@ const NATURE_OPTIONS: Option[] = NATURES.map((n, i) => {
   return [i, up === down ? n : `${n}  +${NATURE_STATS[up]} -${NATURE_STATS[down]}`];
 });
 
-function ink(hex: string) {
+// black or white, whichever is easier to read on that color
+export function ink(hex: string) {
   const n = parseInt(hex.slice(1), 16);
-  const lum = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-  return lum > 150 ? "#17171b" : "#ffffff";
+  const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => (v / 255 <= 0.04045 ? v / 3295 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#000000" : "#ffffff";
 }
 
 export function TypeBadge({ type }: { type: string }) {
@@ -59,6 +60,7 @@ interface Props {
 
 export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, checking = true, onChange, onCreate, onPaste, onCopy, onDelete, onMakeLegal }: Props) {
   const [tab, setTab] = useState<Tab>("Main");
+  const panel = useId();
   const d = save.data;
   const lists = useLists(d);
 
@@ -101,6 +103,7 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, chec
   const next = m.level < 100 ? expForLevel(d, m.species, m.level + 1) : floor;
   const progress = next > floor ? Math.min(1, Math.max(0, (m.exp - floor) / (next - floor))) : 1;
   const extras = (t: FieldSpec["tab"]) => save.extraFields.filter((f) => f.tab === t);
+  const moveType = (v: number) => (v ? d.moves[v]?.t : undefined);
   const moveIcon = (v: number) => <i className="dot-type" style={{ background: v ? TYPE_COLORS[d.moves[v]?.t ?? ""] ?? "#666" : "transparent" }} />;
 
   return (
@@ -108,17 +111,17 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, chec
       <div className="pkm-head">
         <div className="stage" style={{ "--tint": TYPE_COLORS[info.t[0]] } as React.CSSProperties}>
           <Sprite species={m.species} form={m.form ? info.n : undefined} shiny={shiny} egg={m.isEgg} />
-          {shiny && <span className="shine"><Icon name="sparkle" size={16} /></span>}
+          {shiny && <span className="shine" role="img" aria-label={t("Shiny")}><Icon name="sparkle" size={16} /></span>}
         </div>
         <div className="pkm-id">
           <div className="pkm-name">
-            <span>{m.isEgg ? t("Egg") : m.nickname || info.n}</span>
-            {gender !== "-" && <span className={gender === "M" ? "male" : "female"}>{gender === "M" ? "♂" : "♀"}</span>}
+            <h2>{m.isEgg ? t("Egg") : m.nickname || info.n}</h2>
+            {gender !== "-" && <span className={gender === "M" ? "male" : "female"} role="img" aria-label={gender === "M" ? t("Male") : t("Female")}>{gender === "M" ? "♂" : "♀"}</span>}
           </div>
           <div className="pkm-sub">{info.n} · №{String(m.species).padStart(3, "0")} · {t("Lv. {level}", { level: m.level })}</div>
           <div className="types">
             {info.t.map((t) => <TypeBadge key={t} type={t} />)}
-            {checking && <span className={"verdict " + (issues.some((i) => i.severe) ? "bad" : issues.length ? "odd" : "ok")}>
+            {checking && <span role="status" className={"verdict " + (issues.some((i) => i.severe) ? "bad" : issues.length ? "odd" : "ok")}>
               <Icon name={issues.length ? "alert" : "check"} size={12} />
               {issues.length ? (issues.length === 1 ? t("1 problem") : t("{n} problems", { n: issues.length })) : t("Passes checks")}
             </span>}
@@ -127,8 +130,8 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, chec
           <div className="exp"><div className="bar"><i style={{ width: `${progress * 100}%` }} /></div></div>
         </div>
         <div className="head-actions">
-          <button className="btn ghost icon sm" title={t("Copy")} onClick={onCopy}><Icon name="copy" size={15} /></button>
-          <button className="btn ghost icon sm" title={t("Delete")} disabled={!canDelete} onClick={onDelete}><Icon name="trash" size={15} /></button>
+          <button className="btn ghost icon sm" title={t("Copy")} aria-label={t("Copy")} onClick={onCopy}><Icon name="copy" size={15} /></button>
+          <button className="btn ghost icon sm" title={t("Delete")} aria-label={t("Delete")} disabled={!canDelete} onClick={onDelete}><Icon name="trash" size={15} /></button>
         </div>
       </div>
       {issues.length > 0 && (
@@ -141,91 +144,84 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, chec
           )}
         </div>
       )}
-      <Tabs tabs={[...TABS]} value={tab} onChange={setTab} />
+      <Tabs tabs={[...TABS]} value={tab} onChange={setTab} panel={panel} />
 
-      <div className="scroll">
+      <div className="scroll" id={panel} role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === "Main" && (
           <div className="form">
-            <label>{t("Species")}</label>
-            <Combo value={m.species} options={lists.species} icon={(v) => <img src={`./sprites/${v}.png`} alt="" loading="lazy" />}
-              onChange={(v) => edit(() => save.setSpecies(m, v))} />
+            <Line label={t("Species")}>
+              <Combo value={m.species} options={lists.species} icon={(v) => <img src={`./sprites/${v}.png`} alt="" loading="lazy" />}
+                onChange={(v) => edit(() => save.setSpecies(m, v))} />
+            </Line>
             {forms.length > 1 && (
-              <>
-                <label>{t("Form")}</label>
+              <Line label={t("Form")}>
                 <Combo value={m.form} options={forms} onChange={(v) => edit(() => (m.form = v))} />
-              </>
+              </Line>
             )}
-            <label>{t("Nickname")}</label>
-            <div className="row">
-              <Text value={m.nickname} max={save.nickLen} clean={save.cleanText}
-                onChange={(s) => edit(() => { m.nickname = s; m.isNicknamed = s !== save.defaultName(m.species, m.language) && s !== info.n; })} />
-            </div>
-            <label>{t("Level")}</label>
-            <div className="row">
-              <Num value={m.level} min={1} max={100} onChange={(v) => edit(() => save.setLevel(m, v))} />
-              <span className="aside">EXP</span>
-              <Num value={m.exp} max={expForLevel(d, m.species, 100)} onChange={(v) => edit(() => save.setExp(m, v))} />
-            </div>
+            <Line label={t("Nickname")}>
+              <div className="row">
+                <Text value={m.nickname} max={save.nickLen} clean={save.cleanText}
+                  onChange={(s) => edit(() => { m.nickname = s; m.isNicknamed = s !== save.defaultName(m.species, m.language) && s !== info.n; })} />
+              </div>
+            </Line>
+            <Line label={t("Level")}>
+              <div className="row">
+                <Num value={m.level} min={1} max={100} onChange={(v) => edit(() => save.setLevel(m, v))} />
+                <span className="aside">EXP</span>
+                <Num label="EXP" value={m.exp} max={expForLevel(d, m.species, 100)} onChange={(v) => edit(() => save.setExp(m, v))} />
+              </div>
+            </Line>
             {nature >= 0 && (
-              <>
-                <label>{t("Nature")}</label>
+              <Line label={t("Nature")}>
                 <Combo value={nature} options={NATURE_OPTIONS} onChange={(v) => edit(() => save.setNature(m, v))} />
-              </>
+              </Line>
             )}
             {save.has("statNature") && (
-              <>
-                <label>{t("Stat nature")}</label>
+              <Line label={t("Stat nature")}>
                 <Combo value={m.statNature} options={NATURE_OPTIONS} onChange={(v) => edit(() => (m.statNature = v))} />
-              </>
+              </Line>
             )}
             {abilities.length > 0 && (
-              <>
-                <label>{t("Ability")}</label>
+              <Line label={t("Ability")}>
                 <Combo value={save.abilityValue(m)} options={abilities} disabled={abilities.length < 2}
                   onChange={(v) => edit(() => save.setAbility(m, v))} />
-              </>
+              </Line>
             )}
             {save.has("item") && (
-              <>
-                <label>{t("Held item")}</label>
+              <Line label={t("Held item")}>
                 <Combo value={m.item} options={lists.items} icon={(v) => <ItemIcon name={save.data.items.get(v)} />} onChange={(v) => edit(() => (m.item = v))} />
-              </>
+              </Line>
             )}
             {save.has("friendship") && (
-              <>
-                <label>{t("Friendship")}</label>
+              <Line label={t("Friendship")}>
                 <Num value={m.friendship} max={255} onChange={(v) => edit(() => (m.friendship = v))} />
-              </>
+              </Line>
             )}
             {save.gen >= 2 && (
-              <>
-                <label>{t("Gender")}</label>
+              <Line label={t("Gender")}>
                 <div className="row">
                   {save.canSetGender(m) ? (
-                    <Seg value={gender} onChange={(g) => edit(() => save.setGender(m, g))}
-                      options={[{ id: "M", label: <span className="male">♂</span> }, { id: "F", label: <span className="female">♀</span> }]} />
+                    <GenderSeg value={gender} onChange={(g) => edit(() => save.setGender(m, g))} />
                   ) : (
                     <span className="aside">{gender === "M" ? t("♂ Male") : gender === "F" ? t("♀ Female") : t("Genderless")}</span>
                   )}
                   <span style={{ flex: 1 }} />
-                  <button className={"btn" + (shiny ? " on" : "")} onClick={() => edit(() => save.setShiny(m, !shiny))}>
+                  <button className={"btn" + (shiny ? " on" : "")} aria-pressed={shiny} onClick={() => edit(() => save.setShiny(m, !shiny))}>
                     <Icon name="sparkle" size={15} />{t("Shiny")}</button>
                 </div>
-              </>
+              </Line>
             )}
             {extras("Main").map((f) => <Extra key={f.key} spec={f} m={m} edit={edit} save={save} />)}
             {(save.has("pid") || save.has("ec")) && <div className="section">{t("Identity")}</div>}
             {save.has("pid") && (
-              <>
-                <label>PID</label>
+              <Line label="PID">
                 <Num hex value={m.pid} max={0xffffffff} onChange={(v) => edit(() => (m.pid = v >>> 0))} />
-              </>
+              </Line>
             )}
             {save.has("ec") && (
-              <>
-                <label>{t("Encryption")}</label>
+              <Line label={t("Encryption")}>
                 <Num hex value={m.ec} max={0xffffffff} onChange={(v) => edit(() => (m.ec = v >>> 0))} />
-              </>
+              </Line>
             )}
           </div>
         )}
@@ -236,14 +232,14 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, chec
           <div className="move-grid">
             <span className="h">{t("Move")}</span><span className="h">PP</span><span className="h">{t("PP Up")}</span>
             {[0, 1, 2, 3].map((i) => (
-              <MoveRow key={i} save={save} m={m} i={i} options={lists.moves} icon={moveIcon} edit={edit} />
+              <MoveRow key={i} save={save} m={m} i={i} options={lists.moves} icon={moveIcon} note={moveType} edit={edit} />
             ))}
             {save.has("relearn") && (
               <>
                 <div className="section" style={{ gridColumn: "1 / -1" }}>{t("Relearn moves")}</div>
                 {[0, 1, 2, 3].map((i) => (
                   <div key={i} style={{ gridColumn: "1 / -1" }}>
-                    <Combo value={m.relearn[i]} options={lists.moves} icon={moveIcon} onChange={(v) => edit(() => (m.relearn[i] = v))} />
+                    <Combo label={`${t("Relearn moves")} ${i + 1}`} value={m.relearn[i]} options={lists.moves} icon={moveIcon} note={moveType} onChange={(v) => edit(() => (m.relearn[i] = v))} />
                   </div>
                 ))}
               </>
@@ -258,97 +254,94 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, chec
 
         {tab === "Origin" && (
           <div className="form">
-            <label>{t("Trainer")}</label>
-            <div className="row">
-              <Text value={m.otName} max={save.otLen} clean={save.cleanText} onChange={(s) => edit(() => (m.otName = s))} />
-              {save.has("otGender") && (
-                <Seg value={m.otGender ? "F" : "M"} onChange={(g) => edit(() => (m.otGender = g === "F" ? 1 : 0))}
-                  options={[{ id: "M", label: <span className="male">♂</span> }, { id: "F", label: <span className="female">♀</span> }]} />
-              )}
-            </div>
-            <label>ID</label>
-            <div className="row">
-              <Num value={m.tid} max={65535} onChange={(v) => edit(() => (m.tid = v))} />
-              {save.has("sid") && (
-                <>
-                  <span className="aside">{t("Secret")}</span>
-                  <Num value={m.sid} max={65535} onChange={(v) => edit(() => (m.sid = v))} />
-                </>
-              )}
-            </div>
+            <Line label={t("Trainer")}>
+              <div className="row">
+                <Text value={m.otName} max={save.otLen} clean={save.cleanText} onChange={(s) => edit(() => (m.otName = s))} />
+                {save.has("otGender") && (
+                  <GenderSeg value={m.otGender ? "F" : "M"} onChange={(g) => edit(() => (m.otGender = g === "F" ? 1 : 0))} />
+                )}
+              </div>
+            </Line>
+            <Line label="ID">
+              <div className="row">
+                <Num value={m.tid} max={65535} onChange={(v) => edit(() => (m.tid = v))} />
+                {save.has("sid") && (
+                  <>
+                    <span className="aside">{t("Secret")}</span>
+                    <Num label={t("Secret")} value={m.sid} max={65535} onChange={(v) => edit(() => (m.sid = v))} />
+                  </>
+                )}
+              </div>
+            </Line>
             {save.has("origin") && save.lists.games.length > 0 && (
-              <>
-                <label>{t("Game")}</label>
+              <Line label={t("Game")}>
                 <Combo value={m.originGame} options={save.lists.games} onChange={(v) => edit(() => (m.originGame = v))} />
-              </>
+              </Line>
             )}
             {save.has("met") && (
               <>
-                <label>{t("Met at")}</label>
-                {save.lists.locations.length ? (
-                  <Combo value={m.metLocation} options={save.lists.locations} onChange={(v) => edit(() => (m.metLocation = v))} />
-                ) : (
-                  <Num value={m.metLocation} max={65535} onChange={(v) => edit(() => (m.metLocation = v))} />
-                )}
-                <label>{t("Met level")}</label>
-                <Num value={m.metLevel} max={100} onChange={(v) => edit(() => (m.metLevel = v))} />
+                <Line label={t("Met at")}>
+                  {save.lists.locations.length ? (
+                    <Combo value={m.metLocation} options={save.lists.locations} onChange={(v) => edit(() => (m.metLocation = v))} />
+                  ) : (
+                    <Num value={m.metLocation} max={65535} onChange={(v) => edit(() => (m.metLocation = v))} />
+                  )}
+                </Line>
+                <Line label={t("Met level")}>
+                  <Num value={m.metLevel} max={100} onChange={(v) => edit(() => (m.metLevel = v))} />
+                </Line>
               </>
             )}
             {save.has("metDate") && (
-              <>
-                <label>{t("Met date")}</label>
+              <Line label={t("Met date")}>
                 <DateField value={m.metDate} onChange={(v) => edit(() => (m.metDate = v))} />
-              </>
+              </Line>
             )}
             {save.has("eggMet") && (
               <>
-                <label>{t("Egg from")}</label>
-                {save.lists.locations.length ? (
-                  <Combo value={m.eggLocation} options={[[0, t("None")], ...save.lists.locations.filter(([v]) => v !== 0)]}
-                    onChange={(v) => edit(() => (m.eggLocation = v))} />
-                ) : (
-                  <Num value={m.eggLocation} max={65535} onChange={(v) => edit(() => (m.eggLocation = v))} />
-                )}
+                <Line label={t("Egg from")}>
+                  {save.lists.locations.length ? (
+                    <Combo value={m.eggLocation} options={[[0, t("None")], ...save.lists.locations.filter(([v]) => v !== 0)]}
+                      onChange={(v) => edit(() => (m.eggLocation = v))} />
+                  ) : (
+                    <Num value={m.eggLocation} max={65535} onChange={(v) => edit(() => (m.eggLocation = v))} />
+                  )}
+                </Line>
                 {save.has("metDate") && (
-                  <>
-                    <label>{t("Egg date")}</label>
+                  <Line label={t("Egg date")}>
                     <DateField value={m.eggDate} onChange={(v) => edit(() => (m.eggDate = v))} />
-                  </>
+                  </Line>
                 )}
               </>
             )}
             {save.has("ball") && save.lists.balls.length > 0 && (
-              <>
-                <label>{t("Ball")}</label>
+              <Line label={t("Ball")}>
                 <Combo value={m.ball} options={save.lists.balls} onChange={(v) => edit(() => (m.ball = v))} />
-              </>
+              </Line>
             )}
             {save.has("language") && save.lists.languages.length > 0 && (
-              <>
-                <label>{t("Language")}</label>
+              <Line label={t("Language")}>
                 <Combo value={m.language} options={save.lists.languages} onChange={(v) => edit(() => (m.language = v))} />
-              </>
+              </Line>
             )}
             {save.has("pokerus") && (
-              <>
-                <label>{t("Pokérus")}</label>
+              <Line label={t("Pokérus")}>
                 <PokerusField save={save} m={m} edit={edit} />
-              </>
+              </Line>
             )}
             {save.has("fateful") && (
               <>
-                <label />
+                <span />
                 <Check value={m.fateful} onChange={(v) => edit(() => (m.fateful = v))}>{t("Fateful encounter")}</Check>
               </>
             )}
             {extras("OT").map((f) => <Extra key={f.key} spec={f} m={m} edit={edit} save={save} />)}
             {save.has("ribbons") && (
-              <>
-                <label>{t("Ribbons")}</label>
+              <Line label={t("Ribbons")}>
                 <div className="ribbons">
                   {m.ribbons.length ? m.ribbons.map((r) => <span key={r}>{r}</span>) : <span className="none">{t("None")}</span>}
                 </div>
-              </>
+              </Line>
             )}
           </div>
         )}
@@ -382,8 +375,8 @@ function Stats({ save, m, edit, extras }: { save: SaveFile; m: Mon; edit: Edit; 
               <span className="n">{gb && save.gen === 2 && i === 4 ? `${info.s[4]}` : base}</span>
               <div className="bar"><i style={{ width: `${Math.min(100, (base / 180) * 100)}%`, background: `hsl(${Math.min(150, base * 0.95)} 62% 55%)` }} /></div>
             </div>
-            <Num value={m.ivs[i]} max={save.maxIv} disabled={gb && i === 0} onChange={(v) => edit(() => (m.ivs[i] = v))} />
-            <Num value={m.evs[i]} max={save.maxEv} onChange={(v) => edit(() => (m.evs[i] = v))} />
+            <Num label={`${label(i)} ${gb ? "DV" : "IV"}`} value={m.ivs[i]} max={save.maxIv} disabled={gb && i === 0} onChange={(v) => edit(() => (m.ivs[i] = v))} />
+            <Num label={`${label(i)} ${gb ? "Stat Exp" : "EV"}`} value={m.evs[i]} max={save.maxEv} onChange={(v) => edit(() => (m.evs[i] = v))} />
             <span className="total">{gb && save.gen === 2 && i === 4 ? `${stats[4]}/${stats[5]}` : stats[i]}</span>
           </Row>
         );
@@ -412,18 +405,20 @@ interface MoveProps {
   i: number;
   options: Option[];
   icon: (v: number) => React.ReactNode;
+  note: (v: number) => string | undefined;
   edit: Edit;
 }
 
-function MoveRow({ save, m, i, options, icon, edit }: MoveProps) {
+function MoveRow({ save, m, i, options, icon, note, edit }: MoveProps) {
   const has = m.moves[i] !== 0;
+  const name = `${t("Move")} ${i + 1}`;
   return (
     <>
-      <Combo value={m.moves[i]} options={options} icon={icon} onChange={(v) => edit(() => save.setMove(m, i, v))} />
-      <Num value={m.pp[i]} max={Math.max(m.pp[i], maxPP(save.data, m.moves[i], m.ppUps[i]))} disabled={!has} onChange={(v) => edit(() => (m.pp[i] = v))} />
+      <Combo label={name} value={m.moves[i]} options={options} icon={icon} note={note} onChange={(v) => edit(() => save.setMove(m, i, v))} />
+      <Num label={`${name} PP`} value={m.pp[i]} max={Math.max(m.pp[i], maxPP(save.data, m.moves[i], m.ppUps[i]))} disabled={!has} onChange={(v) => edit(() => (m.pp[i] = v))} />
       <div className="ups">
         {[1, 2, 3].map((n) => (
-          <button key={n} className={m.ppUps[i] >= n ? "on" : ""} disabled={!has}
+          <button key={n} className={m.ppUps[i] >= n ? "on" : ""} disabled={!has} aria-label={`${name} ${t("PP Up")} ${n}`} aria-pressed={m.ppUps[i] >= n}
             onClick={() => edit(() => save.setPPUps(m, i, m.ppUps[i] === n ? n - 1 : n))}><i /></button>
         ))}
       </div>
@@ -434,8 +429,9 @@ function MoveRow({ save, m, i, options, icon, edit }: MoveProps) {
 function DateField({ value, onChange }: { value: number[]; onChange: (v: number[]) => void }) {
   const [y, mo, d] = value;
   const text = y || mo || d ? `${String(y < 100 ? 2000 + y : y).padStart(4, "0")}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}` : "";
+  const id = useLineId();
   return (
-    <input className="field" type="date" value={text} min="2000-01-01" max="2099-12-31"
+    <input id={id} className="field" type="date" value={text} min="2000-01-01" max="2099-12-31"
       onChange={(e) => {
         const [yy, mm, dd] = e.target.value.split("-").map(Number);
         onChange(e.target.value ? [yy, mm, dd] : [0, 0, 0]);
@@ -447,20 +443,19 @@ function Extra({ spec, m, edit, save }: { spec: FieldSpec; m: Mon; edit: Edit; s
   if (spec.kind === "bool") {
     return (
       <>
-        <label />
+        <span />
         <Check value={!!m.x[spec.key]} onChange={(v) => edit(() => (m.x[spec.key] = v ? 1 : 0))}>{t(spec.label, spec.vars)}</Check>
       </>
     );
   }
   return (
-    <>
-      <label>{t(spec.label, spec.vars)}</label>
+    <Line label={t(spec.label, spec.vars)}>
       {spec.kind === "num" && <Num value={m.x[spec.key] ?? 0} max={spec.max ?? 255} onChange={(v) => edit(() => (m.x[spec.key] = v))} />}
       {spec.kind === "pick" && <Combo value={m.x[spec.key] ?? 0} options={(spec.options ?? []).map(([v, n]): Option => [v, TYPE_COLORS[n] ? n : t(n)])} onChange={(v) => edit(() => (m.x[spec.key] = v))} />}
       {spec.kind === "text" && (
         <Text value={m.xs[spec.key] ?? ""} max={spec.maxLen ?? save.otLen} clean={save.cleanText} onChange={(s) => edit(() => (m.xs[spec.key] = s))} />
       )}
-    </>
+    </Line>
   );
 }
 
@@ -477,10 +472,10 @@ function PokerusField({ save, m, edit }: { save: SaveFile; m: Mon; edit: (fn: ()
         options={[{ id: "none", label: t("None") }, { id: "infected", label: t("Infected") }, { id: "cured", label: t("Cured") }]} />
       {state !== "none" && (
         <>
-          <label />
+          <span />
           <div className="row">
-            <Combo value={strain} options={strainOpts} onChange={(v) => edit(() => setPokerus(save, m, state, v, daysOf(m.pokerus)))} />
-            {state === "infected" && <Combo value={daysOf(m.pokerus)} options={dayOpts} onChange={(v) => edit(() => (m.pokerus = (strain << 4) | v))} />}
+            <Combo label={t("Pokérus")} value={strain} options={strainOpts} onChange={(v) => edit(() => setPokerus(save, m, state, v, daysOf(m.pokerus)))} />
+            {state === "infected" && <Combo label={t("Pokérus")} value={daysOf(m.pokerus)} options={dayOpts} onChange={(v) => edit(() => (m.pokerus = (strain << 4) | v))} />}
           </div>
         </>
       )}

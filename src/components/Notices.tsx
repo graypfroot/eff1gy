@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useModal } from "../focus";
 import { t } from "../lib/i18n";
 import { Icon } from "./Icon";
 
@@ -23,22 +24,26 @@ export function OnceNotices({ notices }: { notices: Notice[] }) {
   }, [at, notices.length]);
 
   if (at >= notices.length) return null;
-  const n = notices[at];
   const close = () => {
     if (left) return;
     if (at + 1 >= notices.length) localStorage.setItem(KEY, "1");
     setAt(at + 1);
   };
+  return <NoticeBox key={at} n={notices[at]} left={left} close={close} />;
+}
+
+function NoticeBox({ n, left, close }: { n: Notice; left: number; close: () => void }) {
+  const ref = useModal<HTMLDivElement>();
 
   return (
     <div className="scrim">
-      <div className={"dialog notice " + n.tone} role="alertdialog" aria-labelledby="notice-title">
+      <div className={"dialog notice " + n.tone} role="alertdialog" aria-modal tabIndex={-1} ref={ref} aria-labelledby="notice-title" aria-describedby="notice-text">
         <Icon name={n.tone === "warn" ? "alert" : "check"} size={30} />
         <h2 id="notice-title">{n.title}</h2>
-        <p>{n.text}</p>
+        <p id="notice-text">{n.text}</p>
         <span className="fine">{t("This will only show one time.")}</span>
         <div className="actions">
-          <button key={at} className="btn primary" disabled={left > 0} onClick={close}>{left ? t("Close ({n})", { n: left }) : t("Close")}</button>
+          <button className="btn primary" disabled={left > 0} onClick={close}>{left ? t("Close ({n})", { n: left }) : t("Close")}</button>
         </div>
       </div>
     </div>

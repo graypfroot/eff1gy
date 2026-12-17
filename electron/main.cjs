@@ -432,9 +432,15 @@ ipcMain.on("update:auto", (_e, on) => setAuto(!!on));
 ipcMain.on("theme", (_e, theme) => {
   if (!["system", "light", "dark"].includes(theme)) return;
   nativeTheme.themeSource = theme;
-  if (win && !MAC) {
-    win.setTitleBarOverlay({ color: "#00000000", symbolColor: nativeTheme.shouldUseDarkColors ? "#d0d0d8" : "#3a3a44", height: 40 });
-  }
+  overlay();
+});
+// the window buttons don't zoom with the page, so their strip has to be told
+let zoom = 1;
+const overlay = () => win && !MAC && win.setTitleBarOverlay({ color: "#00000000", symbolColor: nativeTheme.shouldUseDarkColors ? "#d0d0d8" : "#3a3a44", height: Math.round(40 * zoom) });
+ipcMain.on("zoom", (_e, z) => {
+  if (!(z >= 1 && z <= 3)) return;
+  zoom = z;
+  overlay();
 });
 ipcMain.on("quit", () => win?.close());
 ipcMain.on("reload", () => win?.webContents.reload());
