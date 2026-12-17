@@ -24,7 +24,7 @@ typedef struct { int x; } PadState;
 typedef struct { int x; } Thread;
 typedef void (*ThreadFunc)(void *);
 enum { NsApplicationControlSource_Storage, FsSaveDataSpaceId_User, FsSaveDataType_Account, AccountServiceType_Application, AccountServiceType_System, NifmServiceType_User, HidNpadStyleSet_NpadStandard };
-enum { HidNpadButton_A = 1, HidNpadButton_B = 2, HidNpadButton_Y = 8, HidNpadButton_Plus = 1024, HidNpadButton_AnyLeft = 2048, HidNpadButton_AnyRight = 4096 };
+enum { HidNpadButton_A = 1, HidNpadButton_B = 2, HidNpadButton_X = 4, HidNpadButton_Y = 8, HidNpadButton_Plus = 1024, HidNpadButton_AnyLeft = 2048, HidNpadButton_AnyRight = 4096 };
 
 extern int stubSaves, stubReadOnly, stubHome;
 typedef struct { u64 app; const char *name, *user; } StubSave;
@@ -64,6 +64,9 @@ static inline Result fsdevMountSaveData(const char *n, u64 a, AccountUid u) { (v
 static inline int fsdevUnmountDevice(const char *n) { (void)n; return 0; }
 static inline Result fsdevCommitDevice(const char *n) { (void)n; return stubReadOnly; }
 static inline void svcSleepThread(long long ns) { usleep(ns / 1000); }
+extern char stubNext[600];
+static inline bool envHasNextLoad(void) { return true; }
+static inline Result envSetNextLoad(const char *path, const char *argv) { snprintf(stubNext, sizeof(stubNext), "%s|%s", path, argv); return 0; }
 static inline void randomGet(void *b, size_t n) { memset(b, 7, n); }
 static inline Result threadCreate(Thread *t, ThreadFunc f, void *a, void *s, size_t n, int p, int c) { (void)t, (void)f, (void)a, (void)s, (void)n, (void)p, (void)c; return 0; }
 typedef int Mutex;

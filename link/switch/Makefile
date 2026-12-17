@@ -13,12 +13,14 @@ SOURCES		:=	source ../common
 INCLUDES	:=	include ../common
 APP_TITLE	:=	Eff1gy Link
 APP_AUTHOR	:=	graypfroot
-APP_VERSION	:=	1.0.0
+# releases count the commits that touched link, so nobody has to remember to change this. one without a number never updates
+LINK_VERSION	?=	0.0.0
+APP_VERSION	:=	$(LINK_VERSION)
 ICON		:=	icon.jpg
 
 ARCH	:=	-march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 CFLAGS	:=	-g -Wall -O2 -ffunction-sections $(ARCH) $(DEFINES)
-CFLAGS	+=	$(INCLUDE) -D__SWITCH__ -DART_FILE=\"$(TOPDIR)/data/art.bin\"
+CFLAGS	+=	$(INCLUDE) -D__SWITCH__ -DLINK_VERSION=\"$(LINK_VERSION)\" -DART_FILE=\"$(TOPDIR)/data/art.bin\"
 CFLAGS	+=	-I$(PORTLIBS)/include/freetype2
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)

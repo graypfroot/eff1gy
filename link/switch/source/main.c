@@ -18,6 +18,7 @@
 #include "qr.h"
 #include "remote.h"
 #include "system.h"
+#include "update.h"
 #include "wave.h"
 
 #define TCP_PORT 48230
@@ -505,6 +506,123 @@ static Reply runPieces(const char *cmd, const u8 *body, u32 bodyLen) {
 	return run(cmd, body, bodyLen);
 }
 
+// looks for a newer link once when it opens. x gets it, puts it where this one is and starts it
+enum { UPDATE_NONE, UPDATE_LOOKING, UPDATE_THERE, UPDATE_GETTING, UPDATE_HERE, UPDATE_FAILED };
+static Update update;
+static u8 *updateData;
+static int updateState, updatePercent, updateStop, updateWhy, updateShown = -1;
+static Thread updater;
+static int updating;
+static char self[512];
+
+static int updateIs(void) {
+	return __atomic_load_n(&updateState, __ATOMIC_SEQ_CST);
+}
+
+static void updateWork(void *arg) {
+	(void)arg;
+	int next;
+	if (updateIs() == UPDATE_LOOKING) next = updateLook("switch", LINK_VERSION, &update, &updateStop) ? UPDATE_THERE : UPDATE_NONE;
+	else {
+		updateWhy = updateFetch("nro", &update, updateData, &updatePercent, &updateStop);
+		next = updateWhy ? UPDATE_FAILED : UPDATE_HERE;
+	}
+	__atomic_store_n(&updateState, next, __ATOMIC_SEQ_CST);
+}
+
+static void updateJoin(void) {
+	if (!updating) return;
+	threadWaitForExit(&updater);
+	threadClose(&updater);
+	updating = 0;
+}
+
+static int updateStart(int state) {
+	updateJoin();
+	updateState = state;
+	if (R_FAILED(threadCreate(&updater, updateWork, NULL, NULL, 0x40000, 0x2D, -2))) return 0;
+	if (R_SUCCEEDED(threadStart(&updater))) return updating = 1;
+	threadClose(&updater);
+	return 0;
+}
+
+static void updateBegin(const char *path) {
+	// without its own address there's nowhere to put a new one, and without a number there's nothing to compare
+	if (!path || strncmp(path, "sdmc:/", 6) || strlen(path) > sizeof(self) - 5 || !strcmp(LINK_VERSION, "0.0.0") || !envHasNextLoad()) return;
+	snprintf(self, sizeof(self), "%s", path);
+	if (!updateStart(UPDATE_LOOKING)) updateState = UPDATE_NONE;
+}
+
+static void updateGet(void) {
+	free(updateData);
+	updateData = malloc(update.size);
+	updatePercent = 0;
+	if (!updateData || !updateStart(UPDATE_GETTING)) {
+		updateState = UPDATE_THERE;
+		snprintf(status, sizeof(status), "Not enough memory to update. Close the game and try again.");
+	}
+}
+
+// the old one only goes away once the new one is written down and reads back the same
+static int swapFile(const char *path, const u8 *data, u32 size) {
+	char next[520], was[520];
+	u8 *again = malloc(size);
+	snprintf(next, sizeof(next), "%s.new", path);
+	snprintf(was, sizeof(was), "%s.old", path);
+	FILE *f = again ? fopen(next, "wb") : NULL;
+	int ok = f && fwrite(data, 1, size, f) == size;
+	if (f && fclose(f)) ok = 0;
+	f = ok ? fopen(next, "rb") : NULL;
+	ok = f && fread(again, 1, size, f) == size && !memcmp(again, data, size);
+	if (f) fclose(f);
+	free(again);
+	if (ok) {
+		remove(was);
+		ok = !rename(path, was);
+		if (ok && rename(next, path)) {
+			rename(was, path);
+			ok = 0;
+		}
+	}
+	remove(ok ? was : next);
+	return ok;
+}
+
+// 1 when the new one is in place and link should close, so the homebrew menu can start it
+static int updateTick(int pressed) {
+	int now = updateIs();
+	if (pressed && (now == UPDATE_THERE || now == UPDATE_FAILED)) {
+		updateGet();
+		now = updateIs();
+	}
+	int what = now == UPDATE_GETTING ? 1000 + __atomic_load_n(&updatePercent, __ATOMIC_SEQ_CST) : now;
+	if (what == updateShown) return 0;
+	updateShown = what;
+	if (now == UPDATE_THERE) snprintf(status, sizeof(status), "Eff1gy Link %s is out. Press X to update.", update.version);
+	if (now == UPDATE_GETTING) snprintf(status, sizeof(status), "Getting Eff1gy Link %s... %d%%", update.version, what - 1000);
+	if (now == UPDATE_FAILED) snprintf(status, sizeof(status), "The update didn't arrive (%d). Press X to try again.", updateWhy);
+	if (now != UPDATE_HERE) return 0;
+	if (swapFile(self, updateData, update.size)) {
+		char args[516];
+		snprintf(args, sizeof(args), "\"%s\"", self);
+		if (R_SUCCEEDED(envSetNextLoad(self, args))) return 1;
+		snprintf(status, sizeof(status), "Updated. Open Eff1gy Link again to use it.");
+		updateState = UPDATE_NONE;
+		return 0;
+	}
+	updateWhy = 0;
+	updateState = updateShown = UPDATE_FAILED;
+	snprintf(status, sizeof(status), "Couldn't write the update to the SD card. Is it full? Press X to try again.");
+	return 0;
+}
+
+static void updateEnd(void) {
+	__atomic_store_n(&updateStop, 1, __ATOMIC_SEQ_CST);
+	updateJoin();
+	free(updateData);
+	updateData = NULL;
+}
+
 // internet mode. y turns it on with a new code, a phone has to be allowed with a before it can do anything
 static Remote remote;
 static Thread worker;
@@ -694,7 +812,7 @@ static void drawPanel(u32 ip) {
 	canvasText(FONT_CODE, in - 4, y + 160, C_GOLD, big);
 	canvasText(FONT_NOTE, in, y + 214, C_DIM, at);
 	canvasBox(x + w - 420, y + 44, 1, h - 88, 0, 0xFFFFFF, 24);
-	canvasText(FONT_TITLE, x + w - 372, y + 124, C_TEXT, "Phone or browser?");
+	canvasText(FONT_TITLE, x + w - 372, y + 124, C_TEXT, "Not on this Wi-Fi?");
 	canvasBox(x + w - 372, y + 146, 28, 28, 14, C_TEXT, 255);
 	canvasText(FONT_BOLD, x + w - 358 - canvasTextWidth(FONT_BOLD, "Y") / 2, y + 167, C_BACK, "Y");
 	canvasText(FONT_NOTE, x + w - 334, y + 168, C_DIM, "Connect over the internet");
@@ -705,7 +823,7 @@ static void drawAsk(void) {
 	canvasBox(0, 0, SCREEN_W, SCREEN_H, 0, 0x000000, 165);
 	canvasBox(x, y, w, h, 18, 0x222228, 255);
 	canvasFrame(x, y, w, h, 18, 0xFFFFFF, 34);
-	canvasText(FONT_TITLE, x + 40, y + 66, C_TEXT, "Let this phone or browser in?");
+	canvasText(FONT_TITLE, x + 40, y + 66, C_TEXT, "Let this phone or PC in?");
 	canvasText(FONT_NOTE, x + 40, y + 106, C_DIM, "It can open and save the games on this Switch.");
 	canvasBox(x, y + h - 76, w, 1, 0, 0xFFFFFF, 24);
 	hint(hint(x + w - 40, y + h - 38, "A", "Let it in"), y + h - 38, "B", "No");
@@ -715,6 +833,7 @@ static void draw(u32 ip) {
 	canvasClear();
 	canvasLogo(SIDE, 20);
 	canvasText(FONT_TITLE, SIDE + 64, 53, C_TEXT, "Eff1gy Link");
+	if (strcmp(LINK_VERSION, "0.0.0")) canvasText(FONT_SMALL, SIDE + 76 + canvasTextWidth(FONT_TITLE, "Eff1gy Link"), 53, C_DIM, LINK_VERSION);
 	canvasBox(0, 88, SCREEN_W, 1, 0, 0xFFFFFF, 18);
 	if (remoteOn && ip) {
 		struct in_addr a = {ip};
@@ -734,6 +853,7 @@ static void draw(u32 ip) {
 	canvasBox(SIDE, 655, SCREEN_W - 2 * SIDE, 1, 0, 0xFFFFFF, 34);
 	int right = hint(SCREEN_W - SIDE, 688, "+", "Exit");
 	if (ip) right = hint(right, 688, "Y", remoteOn ? "Internet off" : "Internet on");
+	if (updateIs() == UPDATE_THERE || updateIs() == UPDATE_FAILED) right = hint(right, 688, "X", "Update");
 	canvasTextFit(FONT_TEXT, SIDE, 695, right - SIDE, C_DIM, status);
 	if (asking) drawAsk();
 	if (!screenOn) return;
@@ -798,6 +918,7 @@ int main(int argc, char **argv) {
 	else if (!buf || !old) snprintf(status, sizeof(status), "Only live editing works from the album. Close the game to move saves.");
 	loadCode();
 	scan();
+	if (net && ip) updateBegin(argc ? argv[0] : NULL);
 	char shown[128] = "", shownNote[96] = "";
 	int lastCount = -1, lastAsking = 0, lastOn = 0, lastUp = 0, lastFirst = 0;
 	while (appletMainLoop()) {
@@ -814,10 +935,11 @@ int main(int argc, char **argv) {
 				askedAt = time(NULL);
 			}
 		}
+		if (updateTick((down & HidNpadButton_X) && !asking)) break;
 		if (asking && ((down & (HidNpadButton_A | HidNpadButton_B)) || time(NULL) - askedAt > 60)) {
 			asking = 0;
 			allowed = (down & HidNpadButton_A) != 0;
-			if (!allowed) snprintf(status, sizeof(status), "Said no to a phone or browser");
+			if (!allowed) snprintf(status, sizeof(status), "Said no to a phone or PC");
 			serveRemote(allowed);
 		}
 		if (udp >= 0) answerFind(udp);
@@ -844,6 +966,7 @@ int main(int argc, char **argv) {
 		svcSleepThread(16000000LL);
 	}
 
+	updateEnd();
 	if (remoteOn) remoteToggle();
 	if (tcp >= 0) close(tcp);
 	if (udp >= 0) close(udp);

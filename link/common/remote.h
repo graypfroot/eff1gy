@@ -34,6 +34,8 @@ typedef struct {
 // a fresh code and everything that comes from it. false if there's no memory for the buffers
 int remoteSetup(Remote *r, const char *kind, void (*random)(void *, size_t));
 void remoteFree(Remote *r);
+// a plain download into memory. 0 when it worked, otherwise curl's error, or -1 for anything that isn't a 200
+int webGet(const char *url, void *into, size_t cap, size_t *len, long timeout, volatile int *percent, volatile int *stop);
 // the worker thread. returns after state is set to REMOTE_STOP, then state is REMOTE_DONE
 void remoteRun(Remote *r);
 

@@ -13,6 +13,9 @@ struct curl_blob { void *data; size_t len; unsigned int flags; };
 enum { CURLOPT_URL, CURLOPT_CAINFO_BLOB, CURLOPT_CAINFO, CURLOPT_USERAGENT, CURLOPT_NOSIGNAL, CURLOPT_CONNECTTIMEOUT, CURLOPT_TIMEOUT, CURLOPT_WRITEFUNCTION, CURLOPT_WRITEDATA,
   CURLOPT_HEADERFUNCTION, CURLOPT_HEADERDATA, CURLOPT_NOPROGRESS, CURLOPT_XFERINFOFUNCTION, CURLOPT_XFERINFODATA, CURLOPT_POST, CURLOPT_POSTFIELDS, CURLOPT_POSTFIELDSIZE_LARGE,
   CURLOPT_CUSTOMREQUEST, CURLOPT_HTTPGET, CURLOPT_HTTPHEADER, CURLINFO_RESPONSE_CODE };
+// what the pretend website has
+typedef struct { int on; long status; const char *note, *file; size_t size; char asked[256]; } StubWeb;
+extern StubWeb stubWeb;
 CURL *curl_easy_init(void);
 void curl_easy_reset(CURL *);
 CURLcode curl_easy_setopt(CURL *, int, ...);

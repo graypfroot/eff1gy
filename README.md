@@ -24,6 +24,8 @@ Pokemon save editor for Windows, Mac, Linux and your phone. Opens saves from eve
 
 <img src="public/link-qr.png" width="140" alt="QR code for Eff1gy Link"> On a 3DS with custom firmware: open FBI, Remote Install, Scan QR Code.
 
+On a Switch with custom firmware: open the Homebrew Menu and press Y, then in Eff1gy on your PC click Get Link, Install on Switch. After that it updates itself.
+
 The links always grab the newest version. Older ones are on the [releases](../../releases) page.
 
 Windows and Linux update themselves after you install. Mac tells you when there's a new version (see below).

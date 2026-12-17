@@ -118,12 +118,8 @@ static int onProgress(void *u, curl_off_t a, curl_off_t b, curl_off_t c, curl_of
 	return u && stateIs(u, REMOTE_STOP);
 }
 
-// one call to the relay. returns the http status, or 0 when it couldn't be reached at all
-static long request(CURL *c, Remote *stopper, const char *method, const char *path, const char *token, const void *body, size_t bodyLen, long timeout, Got *got) {
-	char url[160], auth[96];
-	struct curl_slist *head = NULL;
+static void setup(CURL *c, const char *url, long timeout, Got *got) {
 	curl_easy_reset(c);
-	snprintf(url, sizeof(url), RELAY "%s", path);
 	curl_easy_setopt(c, CURLOPT_URL, url);
 #if LIBCURL_VERSION_NUM >= 0x074d00
 	struct curl_blob roots = {(void *)LINK_ROOTS, sizeof(LINK_ROOTS) - 1, CURL_BLOB_NOCOPY};
@@ -148,9 +144,17 @@ static long request(CURL *c, Remote *stopper, const char *method, const char *pa
 	curl_easy_setopt(c, CURLOPT_TIMEOUT, timeout);
 	curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, onBody);
 	curl_easy_setopt(c, CURLOPT_WRITEDATA, got);
+	curl_easy_setopt(c, CURLOPT_NOPROGRESS, 0L);
+}
+
+// one call to the relay. returns the http status, or 0 when it couldn't be reached at all
+static long request(CURL *c, Remote *stopper, const char *method, const char *path, const char *token, const void *body, size_t bodyLen, long timeout, Got *got) {
+	char url[160], auth[96];
+	struct curl_slist *head = NULL;
+	snprintf(url, sizeof(url), RELAY "%s", path);
+	setup(c, url, timeout, got);
 	curl_easy_setopt(c, CURLOPT_HEADERFUNCTION, onHeader);
 	curl_easy_setopt(c, CURLOPT_HEADERDATA, got);
-	curl_easy_setopt(c, CURLOPT_NOPROGRESS, 0L);
 	curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION, onProgress);
 	curl_easy_setopt(c, CURLOPT_XFERINFODATA, stopper);
 	if (token) {
@@ -181,6 +185,45 @@ static long request(CURL *c, Remote *stopper, const char *method, const char *pa
 	}
 #endif
 	return status;
+}
+
+typedef struct {
+	volatile int *percent, *stop;
+} Watch;
+
+static int onDownload(void *u, curl_off_t total, curl_off_t now, curl_off_t c, curl_off_t d) {
+	(void)c, (void)d;
+	Watch *w = u;
+	if (w->percent && total > 0) __atomic_store_n(w->percent, (int)(now * 100 / total), __ATOMIC_SEQ_CST);
+	return w->stop && __atomic_load_n(w->stop, __ATOMIC_SEQ_CST);
+}
+
+int webGet(const char *url, void *into, size_t cap, size_t *len, long timeout, volatile int *percent, volatile int *stop) {
+	CURL *c = curl_easy_init();
+	if (!c) return -1;
+	Watch w = {percent, stop};
+	Got got = {into, cap, 0, 0, "", 0};
+	long status = 0;
+	CURLcode res;
+	for (;;) {
+		got.len = 0;
+		setup(c, url, timeout, &got);
+		curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION, onDownload);
+		curl_easy_setopt(c, CURLOPT_XFERINFODATA, &w);
+		curl_easy_setopt(c, CURLOPT_HTTPGET, 1L);
+		res = curl_easy_perform(c);
+#if LIBCURL_VERSION_NUM < 0x074d00
+		if (res == CURLE_SSL_CACERT_BADFILE && !builtIn) {
+			builtIn = 1;
+			continue;
+		}
+#endif
+		break;
+	}
+	if (res == CURLE_OK) curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &status);
+	curl_easy_cleanup(c);
+	*len = got.len;
+	return res != CURLE_OK ? (int)res : status == 200 ? 0 : -1;
 }
 
 static void aad(Remote *r, const char *dir, char *out, size_t max) {

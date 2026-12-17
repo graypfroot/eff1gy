@@ -5,6 +5,8 @@
 //   switch-check screens DIR 300   writes that many frames of one screen to stdout instead, raw rgba
 //   switch-check serve    answers length prefixed requests on stdin, so a test can put the real relay in front of it
 int stubSaves = 1, stubReadOnly, stubHome = -1;
+char stubNext[600];
+#define LINK_VERSION "1.0.9"
 #define main switch_main
 #include "../switch/source/main.c"
 #undef main
@@ -81,10 +83,11 @@ static void screens(const char *dir, int moving) {
 		return;
 	}
 	remote.up = 0, remoteTrouble(&remote, 60, 1546300800);
-	snprintf(status, sizeof(status), "Said no to a phone or browser");
+	snprintf(status, sizeof(status), "Said no to a phone or PC");
 	picture(dir, "5-clock");
 	remote.up = 1, snprintf(remote.note, sizeof(remote.note), "Waiting for Eff1gy");
 	snprintf(status, sizeof(status), "Writing the save. Don't close Eff1gy Link.");
+	updateState = UPDATE_NONE;
 	stubSaves = 8, firstShown = 1;
 	scan();
 	picture(dir, "6-many");
@@ -93,6 +96,10 @@ static void screens(const char *dir, int moving) {
 	stubSaves = 1;
 	scan();
 	picture(dir, "7-one");
+	updateState = UPDATE_THERE, snprintf(update.version, sizeof(update.version), "1.0.12");
+	updateTick(0);
+	picture(dir, "9-update");
+	updateState = UPDATE_NONE;
 	stubSaves = 0;
 	scan();
 	shownIp = 0;
@@ -127,7 +134,7 @@ static const char *ask(const char *cmd, const void *body, u32 n, const u8 **out,
 
 static void want(const char *what, int ok, const char *got) {
 	if (ok) return;
-	printf("FAIL %s: %s\n", what, got ? got : "");
+	fprintf(stderr, "FAIL %s: %s\n", what, got ? got : "");
 	bad++;
 }
 
@@ -143,6 +150,73 @@ static void sumOf(const u8 *d, u32 n, char *hex) {
 	u8 s[32];
 	sha256(d, n, s);
 	toHex(s, 32, hex);
+}
+
+static void updates(void) {
+	const char *path = "sdmc:/switch/Eff1gy Link.nro";
+	static u8 fresh[300000], now[300001];
+	static char note[200];
+	char hex[65];
+	Update u;
+	for (u32 i = 0; i < sizeof(fresh); i++) fresh[i] = (u8)(i * 7 + (i >> 8));
+	sumOf(fresh, sizeof(fresh), hex);
+
+	static const struct { const char *theirs, *mine; int newer; } V[] = {{"1.0.10", "1.0.9", 1}, {"1.0.9", "1.0.9", 0}, {"1.0.8", "1.0.9", 0}, {"2.0.0", "1.9.9", 1}, {"0.9.99", "1.0.0", 0}, {"1.0", "0.0.1", 0}, {"1.0.10x", "1.0.9", 0}, {"-1.0.0", "0.0.1", 0}};
+	for (size_t i = 0; i < sizeof(V) / sizeof(V[0]); i++) {
+		snprintf(note, sizeof(note), "%s 300000 %s\n", V[i].theirs, hex);
+		want("which one is newer", updateRead(note, strlen(note), V[i].mine, &u) == V[i].newer, V[i].theirs);
+	}
+	static const char *const JUNK[] = {"", "<!DOCTYPE html><html>not found</html>", "1.0.10 300000", "1.0.10 300000 abc", "1.0.10 999999999 %s", "1.0.10 12 %s", "1.0.10 300000 %.63sZ"};
+	for (size_t i = 0; i < sizeof(JUNK) / sizeof(JUNK[0]); i++) {
+		snprintf(note, sizeof(note), JUNK[i], hex);
+		want("junk isn't an update", !updateRead(note, strlen(note), "1.0.9", &u), note);
+	}
+
+	system("mkdir -p sdmc:/switch");
+	FILE *f = fopen(path, "wb");
+	fputs("the old one", f);
+	fclose(f);
+	snprintf(note, sizeof(note), "1.0.10 %zu %s\n", sizeof(fresh), hex);
+	stubWeb.on = 1, stubWeb.status = 200, stubWeb.note = note, stubWeb.file = (const char *)fresh, stubWeb.size = sizeof(fresh);
+
+	updateBegin("ux0:/somewhere.nro");
+	want("needs to know where it is", updateIs() == UPDATE_NONE, NULL);
+	updateBegin(path);
+	updateWork(NULL);
+	want("finds it", updateIs() == UPDATE_THERE && strstr(stubWeb.asked, "/link/switch.txt"), stubWeb.asked);
+	want("says so", !updateTick(0) && strstr(status, "1.0.10 is out"), status);
+
+	// one that isn't what the note says never gets near the sd card
+	fresh[1234] ^= 1;
+	updateTick(1);
+	want("gets it", updateIs() == UPDATE_GETTING && strstr(status, "Getting"), status);
+	updateWork(NULL);
+	updateTick(0);
+	want("a broken one is refused", updateIs() == UPDATE_FAILED && strstr(status, "didn't arrive") && slurp(path, now, sizeof(now)) == 11, status);
+	fresh[1234] ^= 1;
+	stubWeb.status = 404;
+	updateTick(1), updateWork(NULL), updateTick(0);
+	want("so is a missing one", updateIs() == UPDATE_FAILED && slurp(path, now, sizeof(now)) == 11, status);
+	stubWeb.status = 200, stubWeb.size = sizeof(fresh) / 2;
+	updateTick(1), updateWork(NULL), updateTick(0);
+	want("and half of one", updateIs() == UPDATE_FAILED && slurp(path, now, sizeof(now)) == 11, status);
+	stubWeb.size = sizeof(fresh);
+
+	updateTick(1), updateWork(NULL);
+	want("right address", strstr(stubWeb.asked, "/link/Eff1gy-Link-1.0.10.nro") != NULL, stubWeb.asked);
+	system("mkdir 'sdmc:/switch/Eff1gy Link.nro.new'");
+	want("can't write it", !updateTick(0) && strstr(status, "SD card") && slurp(path, now, sizeof(now)) == 11, status);
+	system("rm -rf 'sdmc:/switch/Eff1gy Link.nro.new'");
+	want("keeps saying so", !updateTick(0) && strstr(status, "SD card"), status);
+	updateTick(1), updateWork(NULL);
+	want("takes its place", updateTick(0) == 1 && slurp(path, now, sizeof(now)) == sizeof(fresh) && !memcmp(now, fresh, sizeof(fresh)), status);
+	want("starts again", !strcmp(stubNext, "sdmc:/switch/Eff1gy Link.nro|\"sdmc:/switch/Eff1gy Link.nro\""), stubNext);
+	want("leaves nothing behind", !system("test $(ls sdmc:/switch | wc -l) = 1"), NULL);
+	updateStop = 1;
+	want("stopping cuts it short", updateFetch("nro", &update, now, NULL, &updateStop) == 42, NULL);
+	updateEnd();
+	updateState = UPDATE_NONE, updateStop = 0;
+	stubWeb.on = 0;
 }
 
 int main(int argc, char **argv) {
@@ -270,6 +344,8 @@ int main(int argc, char **argv) {
 	want("broken letters", canvasTextWidth(FONT_TEXT, "a\xC3") > 0 && canvasTextWidth(FONT_TEXT, "\xFF\xE3\x83") > 0, NULL);
 	want("nonsense", !strncmp(ask("HELLO", NULL, 0, NULL, NULL), "ERR", 3), NULL);
 
-	fprintf(stderr, bad ? "%d things wrong\n" : "ok: a 4.4 mb save goes out and back in pieces, broken ones never get written, the old save is backed up\n", bad);
+	updates();
+
+	fprintf(stderr, bad ? "%d things wrong\n" : "ok: a 4.4 mb save goes out and back in pieces, broken ones never get written, the old save is backed up, and link updates itself\n", bad);
 	return bad != 0;
 }

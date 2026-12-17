@@ -161,4 +161,4 @@ async function mgbaSwap(at, before, after) {
   return true;
 }
 
-module.exports = { find, list, get, put, game, scan, read, write, mgbaHello, mgbaRead, mgbaSwap, TCP_PORT, UDP_PORT };
+module.exports = { broadcasts, find, list, get, put, game, scan, read, write, mgbaHello, mgbaRead, mgbaSwap, TCP_PORT, UDP_PORT };

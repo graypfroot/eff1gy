@@ -11,6 +11,12 @@ export interface EmuSave {
   size: number;
 }
 
+export type InstallTrouble = "download" | "nobody" | "lost" | "full" | "refused" | "stopped";
+export interface Installing {
+  stage: "getting" | "waiting" | "sending";
+  percent?: number;
+}
+
 export interface LinkConsole {
   host: string;
   port: number;
@@ -56,6 +62,9 @@ export interface Desktop {
   scanEmulators?(extra: string[]): Promise<EmuSave[]>;
   pickFolder?(): Promise<string | null>;
   linkFind?(hosts?: string[]): Promise<LinkConsole[]>;
+  linkInstall?(hosts: string[], typed: string): Promise<{ ok: true; host: string; version: string } | { ok: false; why: InstallTrouble }>;
+  linkStopInstall?(): Promise<void>;
+  onLinkInstalling?(fn: (s: Installing) => void): () => void;
   linkList?(host: string, port: number, code?: string): Promise<LinkSave[]>;
   linkGet?(host: string, port: number, id: string, media: number, code?: string): Promise<Uint8Array>;
   linkPut?(host: string, port: number, id: string, media: number, data: Uint8Array, code?: string): Promise<boolean>;
