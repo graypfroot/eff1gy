@@ -19,3 +19,5 @@ export function pk4(bytes: Uint8Array) {
   }
   return null;
 }
+export { MODERN } from "../src/lib/ribbons";
+export { toNational9 } from "../src/lib/scblock/species9";

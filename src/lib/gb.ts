@@ -338,7 +338,8 @@ const pack1: Pack = (m, party) => {
     out[5] = TYPE_ID[info.t[0]] ?? 0;
     out[6] = TYPE_ID[info.t[1] ?? info.t[0]] ?? 0;
     // it keeps the catch rate of what it was when it got caught
-    out[7] = D1.species[family(m.species).at(-1)!]?.c ?? info.c;
+    // a cocoon was most likely caught as one, it would know more moves otherwise
+    out[7] = m.species === 11 || m.species === 14 ? info.c : D1.species[family(m.species).filter((sp) => sp <= 151).at(-1)!]?.c ?? info.c;
   }
   const s = statsGB(D1, m);
   out[0] = internal;

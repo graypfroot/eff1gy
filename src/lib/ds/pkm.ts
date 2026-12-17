@@ -289,7 +289,8 @@ export function plainDs(f: DsFormat, m: Mon): Uint8Array {
     putLocation4(p, 0x44, 0x7e, m.eggLocation, later);
     putLocation4(p, 0x46, 0x80, m.metLocation, later);
     if (Math.max(p[0x83], p[0x86]) !== m.ball) {
-      const johto = m.originGame === 7 || m.originGame === 8 || m.ball > 16 || p[0x86] !== 0;
+      // mystery gifts only fill in the old spot, even in heartgold and soulsilver
+      const johto = ((m.originGame === 7 || m.originGame === 8) && !m.fateful) || m.ball > 16 || p[0x86] !== 0;
       p[0x83] = m.ball <= 16 ? m.ball : 4;
       p[0x86] = johto ? m.ball : 0;
     }

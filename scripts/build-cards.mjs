@@ -67,6 +67,8 @@ const SWITCH = {
   "9a": { size: 0x2c8, tid: 0x18, game: 0x1c, pid: 0x24, ot: 0x140, step: 0x1c, names: 10, sp: 0x270, ivs: 0x29a, otg: 0x2a0 },
 };
 const PLACEHOLDER_PID = 4000000002;
+// when real ones got theirs. some were only out for a few weeks
+const DAYS = JSON.parse(readFileSync(join(here, "data", "event-days.json"), "utf8"));
 
 function cardSwitch(b, set) {
   const o = SWITCH[set];
@@ -83,7 +85,8 @@ function cardSwitch(b, set) {
   const ots = recipient ? [] : [...new Set([...Array(o.names).keys()].map((i) => text(b, o.ot + i * o.step, 0x1a)).filter(Boolean))];
   return {
     id: b.readUInt16LE(8),
-    sp: species,
+    // paldea numbers its own species differently on the inside
+    sp: parseInt(set) === 9 ? old.toNational9(species) : species,
     form: b[p + 0x1a],
     lv: b[p + 0x1c],
     met: b[p + 0x21],
@@ -96,7 +99,15 @@ function cardSwitch(b, set) {
     ot: ots,
     otg: b[o.otg],
     shiny,
-    pid: shiny === 0 ? pid : -1,
+    // square ones on purpose
+    square: raw === 3 ? 1 : 0,
+    tera: set === "9" || set === 9 ? b[p + 0x22] : -1,
+    dyn: set === 8 ? b[p + 0x22] : 0,
+    gmax: set === "8" || set === 8 ? b[p + 0x23] & 1 : 0,
+    day: DAYS[set]?.[`${species}-${tid}-${sid}`] ?? DAYS[set]?.[`${species}-${b.readUInt16LE(8)}`] ?? [],
+    pid: shiny === 0 || raw === 3 ? pid : -1,
+    // the ones straight from home have a fixed one, and that's usually just 0
+    ec: raw === 4 && b.readUInt16LE(8) >= 9000 ? b.readUInt32LE(o.pid - 4) : -1,
     nature: b[p + 0x1e] === 0xff ? -1 : b[p + 0x1e],
     gender: b[p + 0x1b],
     ivs: [0, 1, 2, 3, 4, 5].map((i) => b[o.ivs + i]),
@@ -140,6 +151,7 @@ function card5(b) {
     relearn: [0, 0, 0, 0],
     lang: b[0x1d],
     game: 0,
+    moves: [0, 2, 4, 6].map((k) => b.readUInt16LE(0x12 + k)).filter(Boolean),
     rib: Object.entries(RIBBON5).filter(([bit]) => (b.readUInt16LE(0x0c) >> bit) & 1).map(([, r]) => r),
   };
 }
@@ -159,7 +171,8 @@ function cardOld(m, gen, id) {
     form: m.form,
     lv: gen === 3 ? m.metLevel : m.level,
     met: m.metLevel,
-    loc: gen === 4 ? -1 : m.metLocation,
+    // gen 4 cards only write the last bit of the place, the game puts 3000 in front
+    loc: gen === 3 ? m.metLocation : m.isEgg ? -1 : 3000 + m.eggLocation,
     eggLoc: gen === 4 ? -1 : m.eggLocation,
     egg: m.isEgg ? 1 : 0,
     ball: m.ball,
@@ -167,15 +180,20 @@ function cardOld(m, gen, id) {
     sid: recipient ? -1 : m.sid,
     ot: recipient || !m.otName ? [] : [m.otName],
     otg: recipient ? 3 : m.otGender,
-    shiny: 1,
-    pid: -1,
-    nature: -1,
+    // a 1 means the game rolls it when you get it
+    // a 1 there means it gets rerolled until it isn't shiny
+    shiny: gen !== 4 || !m.pid ? 1 : m.pid > 1 ? 0 : 3,
+    pid: gen === 4 && m.pid > 1 ? m.pid : -1,
+    nature: gen === 4 && m.pid > 1 ? m.pid % 25 : -1,
     gender: 3,
     ivs: [255, 255, 255, 255, 255, 255],
     ability: 4,
     relearn: [0, 0, 0, 0],
     lang: gen === 3 ? m.language : 0,
-    game: 0,
+    game: m.isEgg || (gen === 3 && m.metLocation !== 255) ? 0 : m.originGame,
+    moves: m.isEgg ? [] : m.moves.filter(Boolean),
+    rib: gen === 4 ? m.ribbons.map((r) => old.MODERN.indexOf(r)).filter((r) => r >= 0) : [],
+    fateful: gen === 3 && m.fateful ? 1 : 0,
   };
 }
 
@@ -200,6 +218,7 @@ const langsOf = (f) => {
 
 // and which games it was for, like "0159 BWB2W2 - ". real gen 4 and 6 ones turn up outside of these, so only gen 5 and 7 get them
 const GAMES = { BWB2W2: [20, 21, 22, 23], BW: [20, 21], B2W2: [22, 23], B: [21], W: [20], B2: [23], W2: [22],
+  XYORAS: [24, 25, 26, 27], XY: [24, 25], ORAS: [26, 27], X: [24], Y: [25], OR: [27], AS: [26],
   SMUSUM: [30, 31, 32, 33], SM: [30, 31], USUM: [32, 33], S: [30], M: [31], US: [32], UM: [33], SUS: [30, 32], MUM: [31, 33] };
 const gamesOf = (f) => {
   const code = /^(?:\S+\s+)?(\S+)\s+-\s+/.exec(basename(f))?.[1];
@@ -250,13 +269,27 @@ for (const f of walk(root)) {
   const more = (old, add) => [...new Set([...(old ?? []), ...add])].sort((a, b) => a - b);
   const langs = more(had?.langs, gen === 4 || gen === 5 ? langsOf(f) : [0]);
   const games = more(had?.games, set === 5 || set === 7 ? gamesOf(f) : [0]);
-  if (!had || (eng && !had.eng) || (eng === had.eng && name.length < had.title.length)) cards[set].set(key, { ...c, title: name, eng, langs, games });
-  else Object.assign(had, { langs, games });
+  // real gen 6 ones don't stick to theirs, but a new one should
+  const made = more(had?.made, set === 6 ? gamesOf(f) : [0]);
+  if (!had || (eng && !had.eng) || (eng === had.eng && name.length < had.title.length)) cards[set].set(key, { ...c, title: name, eng, langs, games, made });
+  else Object.assign(had, { langs, games, made });
 }
 
-const DEFAULTS = { id: 0, form: 0, eggLoc: 0, egg: 0, tid: -1, sid: -1, ot: [], otg: 3, shiny: 1, pid: -1, nature: -1, gender: 3, ivs: [255, 255, 255, 255, 255, 255], ability: 4, relearn: [0, 0, 0, 0], lang: 0, game: 0, rib: [] };
-const slim = ({ eng, langs, games, ...c }) =>
-  Object.fromEntries(Object.entries({ ...c, ...(!c.lang && !langs.includes(0) ? { langs } : {}), ...(!c.game && !games.includes(0) && games.length < 4 ? { games } : {}) }).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(DEFAULTS[k]) && !(k === "met" && v === c.lv)));
+// some gen 3 ones could have a boy or a girl as their trainer
+const trainers = new Map();
+for (const [key, c] of cards[3]) {
+  const same = JSON.stringify({ ...c, otg: 0, title: "", eng: 0, langs: 0, games: 0, made: 0 });
+  const other = trainers.get(same);
+  if (!other) trainers.set(same, c);
+  else if (other.otg !== c.otg) {
+    other.otg = 3;
+    cards[3].delete(key);
+  }
+}
+
+const DEFAULTS = { id: 0, form: 0, eggLoc: 0, egg: 0, tid: -1, sid: -1, ot: [], otg: 3, shiny: 1, pid: -1, nature: -1, gender: 3, ec: -1, ivs: [255, 255, 255, 255, 255, 255], ability: 4, relearn: [0, 0, 0, 0], lang: 0, game: 0, rib: [], moves: [], fateful: 0, square: 0, tera: -1, dyn: 0, gmax: 0, day: [] };
+const slim = ({ eng, langs, games, made, ...c }) =>
+  Object.fromEntries(Object.entries({ ...c, ...(!c.lang && !langs.includes(0) ? { langs } : {}), ...(!c.game && !games.includes(0) && games.length < 4 ? { games } : {}), ...(!c.game && !made.includes(0) && made.length < 4 ? { made } : {}) }).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(DEFAULTS[k]) && !(k === "met" && v === c.lv)));
 const json = Object.fromEntries(Object.entries(cards).map(([g, m]) => [g, [...m.values()].sort((a, b) => a.sp - b.sp || a.id - b.id).map(slim)]));
 if (strange.size) console.log("game codes nobody knows:", [...strange].join(" "));
 await writeFile(out, JSON.stringify(json));

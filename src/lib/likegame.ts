@@ -46,10 +46,17 @@ export function gameKey(save: SaveFile, m: Mon): number | string {
   return genOf(m.originGame) === save.gen ? m.originGame : save.ownGame;
 }
 
+// these only evolve when they know a certain move
+const EVO_MOVE: Record<number, number> = { 899: 828, 904: 839, 1019: 913 };
+
 // the moves it would have at its level
 export function naturalMoves(save: SaveFile, m: Mon, learn: Learnsets | null) {
   if (!learn?.levels) return;
-  const moves = movesAt(learn.levels, gameKey(save, m), m.species, m.form, m.level, (mv) => !!save.data.moves[mv]);
+  // these never showed up in johto, so theirs are from back in kanto
+  const visitor = save.gen === 2 && (m.species === 150 || (m.species >= 144 && m.species <= 146));
+  const moves = movesAt(learn.levels, visitor ? "rb" : gameKey(save, m), m.species, m.form, m.level, (mv) => !!save.data.moves[mv]);
+  const must = save.monExt === "pk9" ? EVO_MOVE[m.species] : 0;
+  if (must && !moves.includes(must)) moves.splice(Math.min(moves.length, 3), 1, must);
   if (moves.length) for (let i = 0; i < 4; i++) save.setMove(m, i, moves[i] ?? 0);
 }
 
@@ -77,7 +84,7 @@ export function finish(save: SaveFile, m: Mon, learn: Learnsets | null) {
   // with only one ability to pick from, the bit that picks it stays empty. trapinch had two though, and that sticks around
   if (gen === 3 && new Set(save.info(m)?.a ?? []).size < 2) m.abilityNum = m.species === 329 || m.species === 330 ? m.pid & 1 : 0;
   // feebas had to win a lot of beauty contests (or eat the right poffins) first
-  if ((gen === 3 || gen === 4) && m.species === MILOTIC && "beauty" in m.x) m.x.beauty = Math.max(m.x.beauty, 170);
+  if ((gen === 3 || gen === 4 || save.monExt === "pb8") && m.species === MILOTIC && !m.fateful) m.x.beauty = m.x.sheen = 255;
   // fossils from galar always get three perfect ones
   if (save.monExt === "pk8" && m.species >= 880 && m.species <= 883) {
     const best = [0, 1, 2, 3, 4, 5].sort((a, b) => m.ivs[b] - m.ivs[a]).slice(0, 3);
@@ -86,9 +93,12 @@ export function finish(save: SaveFile, m: Mon, learn: Learnsets | null) {
   if (gen < 6) return;
   const og = genOf(m.originGame);
   // evolving these takes doing something a certain number of times, and the game keeps count
-  const count = EVO_COUNT[m.species];
+  // in scarlet and violet those two just have to know the move
+  const count = save.monExt === "pk9" && (m.species === 899 || m.species === 904) ? 0 : EVO_COUNT[m.species];
   if (count && (save.monExt === "pa8" || !caughtEvolved(m)) && !m.fateful && ["pk8", "pa8", "pk9"].includes(save.monExt)) m.x.evoCount = count;
 
+  // gifts in paldea come with your language filled in as their handler's, even without a handler
+  if (save.monExt === "pk9" && m.x.htLanguage === 0 && !m.fateful && (m.metLocation === 80 || m.metLocation === 130)) m.x.htLanguage = m.language;
   // how high a level it obeys at is the level it was met at
   if (m.x.obedience !== undefined) m.x.obedience = m.metLevel;
 

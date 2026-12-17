@@ -484,6 +484,8 @@
   "Undo": "撤销",
   "Undo all": "全部撤销",
   "Unless it was caught like this, its Wurmple would have become Cascoon": "除非它是以这个形态捕获的，否则它的 Wurmple 应该会进化成 Cascoon",
+  "{name} is never shiny there, so this one isn't": "{name} 在那里永远不会是异色，所以这只也不是",
+  "Its encryption constant decides its form, and it should have the other one": "形态由加密常数决定，这只应该是另一种形态",
   "Unless it was caught like this, its Wurmple would have become Silcoon": "除非它是以这个形态捕获的，否则它的 Wurmple 应该会进化成 Silcoon",
   "Unlock Clothing": "解锁服装",
   "Unlocked {n} clothing items": "已解锁 {n} 件服装",

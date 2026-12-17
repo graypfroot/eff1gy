@@ -3,6 +3,10 @@ import { openSave } from "../src/lib";
 import { check, loadLearnsets } from "../src/lib/check";
 import { buildSet } from "../src/lib/importset";
 import { parseShowdown } from "../src/lib/showdown";
+import { cardsFor } from "../src/lib/cards";
+import { eventGirl, ruinsFits } from "../src/lib/rng";
+import { seedIssue } from "../src/lib/seeds";
+import { legalize } from "../src/lib/legalize";
 import { BUILDERS } from "./all-fixtures";
 
 async function bring(kind: string, text: string) {
@@ -96,6 +100,72 @@ describe("showdown sets that get made legal", () => {
     expect([mew.left, mew.m.fateful, mew.moves]).toEqual([[], true, ["Psychic", "Surf"]]);
     const [rock] = await bring("sv", "Regirock\n- Rock Slide");
     expect(rock.warnings.join()).toContain("Regirock couldn't be made legal");
+  });
+
+  it("gets raid bosses from a raid, seed and all", async () => {
+    const [mew2] = await bring("sv", "Mewtwo");
+    expect([mew2.m.metLocation, mew2.m.metLevel, mew2.m.x.teraOrig, mew2.m.fateful]).toEqual([30024, 100, 13, false]);
+    expect(mew2.m.ivs).toEqual([31, 31, 31, 31, 31, 31]);
+    expect(mew2.m.ribbons).toContain("Mightiest Mark");
+    expect(mew2.left).toEqual([]);
+    mew2.m.pid = (mew2.m.pid ^ 0x40000) >>> 0;
+    expect(seedIssue(mew2.s, mew2.m)).toBe(true);
+    expect(legalize(mew2.s, mew2.m, null)).toBeTruthy();
+    expect(seedIssue(mew2.s, mew2.m)).toBe(false);
+  });
+
+  it("gives events the day, size and numbers they really had", async () => {
+    const [mew] = await bring("sv", "Mew");
+    expect([mew.m.metDate, mew.m.x.height, mew.m.x.weight, mew.m.x.scale]).toEqual([[2023, 8, 10], 0, 0, 128]);
+    const [celebi, aura] = await bring("frlg", "Celebi\n\nMew");
+    for (const { m, left } of [celebi, aura]) {
+      expect(left).toEqual([]);
+      expect(eventGirl(m)).toBe(m.otGender);
+    }
+    const [zacian] = await bring("swsh", "Zacian\nShiny: Yes\nLevel: 100");
+    expect(zacian.m.pid & 0xffff).toBe(0x2802);
+    expect((zacian.m.pid >>> 16) ^ (zacian.m.pid & 0xffff) ^ zacian.m.tid ^ zacian.m.sid).toBe(0);
+    zacian.m.pid = (zacian.m.pid ^ 0x10001) >>> 0;
+    expect(check(zacian.s, zacian.m, null).map((i) => i.text).join()).toMatch(/event: PID/);
+    legalize(zacian.s, zacian.m, null);
+    expect(zacian.m.pid & 0xffff).toBe(0x2802);
+  });
+
+  it("has shiny events from gen 5 and paldea's own species right", async () => {
+    const [gene] = await bring("bw", "Genesect\nShiny: Yes\nLevel: 100");
+    expect(gene.s.isShiny(gene.m)).toBe(true);
+    expect(gene.m.pid & 0xff00).toBe(0);
+    expect(gene.left).toEqual([]);
+    gene.m.pid = (gene.m.pid ^ 0x1000_1000) >>> 0;
+    expect(check(gene.s, gene.m, null).map((i) => i.text).join()).toMatch(/event: PID/);
+    legalize(gene.s, gene.m, null);
+    expect(gene.m.pid & 0xff00).toBe(0);
+    const names = cardsFor("9", 935).map((c) => c.title);
+    expect(names.join()).toContain("Charcadet");
+    const [box] = await bring("swsh", "Zacian\nShiny: Yes\nLevel: 100");
+    expect(box.warnings).toEqual([]);
+    const [dull] = await bring("sv", "Koraidon\nShiny: Yes\nLevel: 72");
+    expect(dull.s.isShiny(dull.m) || dull.warnings.join().includes("never shiny")).toBe(true);
+  });
+
+  it("knows what picks an unown's letter, a maushold's family and a mewtwo's level", async () => {
+    const [unown] = await bring("pt", "Unown");
+    expect(ruinsFits(unown.m.form, unown.m.pid, unown.m.ivs)).toBe(true);
+    const others = [0, 1, 2, 6, 7, 9, 10, 11, 12, 14].filter((f) => f !== unown.m.form);
+    expect(others.some((f) => ruinsFits(f, unown.m.pid, unown.m.ivs))).toBe(false);
+    unown.m.form = others[0];
+    expect(unown.left.length).toBe(0);
+    expect(check(unown.s, unown.m, null).some((i) => i.severe && /pattern/.test(i.text))).toBe(true);
+
+    const [three] = await bring("sv", "Maushold");
+    expect(three.m.ec % 100 === 0).toBe(three.m.form === 0);
+    three.m.form ^= 1;
+    expect(check(three.s, three.m, null).map((i) => i.text).join()).toMatch(/decides its form/);
+    legalize(three.s, three.m, null);
+    expect(three.m.ec % 100 === 0).toBe(three.m.form === 0);
+
+    const [old] = await bring("r", "Mewtwo\nLevel: 50");
+    expect(old.m.level).toBe(70);
   });
 
   it("tells you which move it had to drop", async () => {

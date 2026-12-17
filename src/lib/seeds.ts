@@ -264,7 +264,44 @@ function fixGift(save: SaveFile, m: Mon, w: Same, fixedSize: boolean, keep: numb
   }
 }
 
+// tera raids only need 32 bits, so the ec gives away the whole seed
+const CRYSTAL = 30024;
+const isTera = (save: SaveFile, m: Mon) =>
+  save.monExt === "pk9" && (m.originGame === 50 || m.originGame === 51) && m.metLocation === CRYSTAL && !m.eggLocation && !m.isEgg && !m.bad && !m.fateful;
+
+function teraFits(m: Mon) {
+  const shiny = sparkle(m) < 16;
+  for (let perfect = 0; perfect < 6; perfect++) {
+    start(0, (m.ec - KL) >>> 0);
+    next(); next();
+    const pid = next();
+    if (shiny ? (pid & 0xffff) !== (m.pid & 0xffff) : !samePid(pid, m.pid)) return false;
+    // the unrivaled ones are all 31s without any rolls
+    if (m.ivs.filter((v) => v === 31).length >= 5 || sameIvs(perfect, m.ivs)) return true;
+  }
+  return false;
+}
+
+function fixTera(save: SaveFile, m: Mon, w: Same, fixedSize: boolean) {
+  const nature = save.nature(m), ivs = [0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < 100_000; i++) {
+    start(0, random());
+    const ec = next(), id = next(), pid = next();
+    if (((id ^ (id >>> 16) ^ pid ^ (pid >>> 16)) & 0xffff) < 16 || sparkle(m, pid) < 16) continue;
+    if (!w.iv) rollIvs(w.p ?? 0, ivs);
+    if (w.n === undefined && roll(25) !== nature) continue;
+    m.ec = ec;
+    m.pid = pid;
+    m.ivs = w.iv ? [...w.iv] : [...ivs];
+    m.x.height = size();
+    m.x.weight = size();
+    if (!fixedSize) m.x.scale = size();
+    return;
+  }
+}
+
 export function seedIssue(save: SaveFile, m: Mon) {
+  if (isTera(save, m)) return !teraFits(m);
   if (isRoamer(save, m)) return !roamerFits(m);
   const kind = kindOf(save, m);
   if (!kind) return false;
@@ -289,6 +326,11 @@ export function fixSeed(save: SaveFile, m: Mon, keep = m.ivs, looks = 1_200_000)
   if (save.monExt === "pa9") {
     const w = oneOff(m);
     if (w?.g) fixGift(save, m, w, m.x.scale === 128, [...keep]);
+    return;
+  }
+  if (isTera(save, m)) {
+    const w = oneOff(m);
+    if (w?.r) fixTera(save, m, w, m.x.scale === 128);
     return;
   }
   const kind = kindOf(save, m);

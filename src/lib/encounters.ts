@@ -8,7 +8,7 @@ import type { Mon, SaveFile } from "./model";
 type Slot = [number, number, number];
 // a spot can also know what gen 4 says it stood on (or -1 if nobody's seen one there, the game's data just says so), the moves a gift came with, and if it always has the same middle size like one off catches do
 // and for one-offs, everything the game decides for you
-export interface Same { p?: number; iv?: number[]; n?: number; a?: number; t?: number; s?: 0; f?: 1; b?: number; g?: 1; x?: number }
+export interface Same { p?: number; iv?: number[]; n?: number; a?: number; t?: number; s?: 0; f?: 1; b?: number; g?: 1; x?: number; r?: 1 }
 type Spot = [at: number, lo: number, hi: number, ground?: number, relearn?: number[], middle?: number, same?: Same];
 type Table = Record<string, Slot[]>;
 const DATA = raw as unknown as { prevo: Record<string, number>; outbreaks: number[][]; games: Record<string, Table>; dens?: Record<string, number[]>; sv: { regions: Table; places: Record<string, string> } };
@@ -173,7 +173,12 @@ function wrongForm(save: SaveFile, game: number, m: Mon) {
 
 // where one like this really gets caught. the form counts, an alolan vulpix and a normal one live in different places
 function spotOf(game: number, m: Mon): Spot | null {
+  // how high it has to be by now to have evolved from this one
+  let need = 0;
   for (const [i, sp] of family(m.species).entries()) {
+    const before = need;
+    need = Math.max(need, EVOLVE[sp] ?? 0);
+    if (before > m.level) continue;
     const form = formBefore(m, sp);
     const spot = form ? SPOTS[game]?.[`${sp}-${form}`] ?? (i && form === m.form ? SPOTS[game]?.[sp] : undefined) : SPOTS[game]?.[sp];
     // something that still has to evolve needs a level up after it's caught. 1 is for the ones where any will do, like espeon
@@ -215,6 +220,7 @@ export function lowestLevel(save: SaveFile, m: Mon) {
       : games.map((g) => SPOTS[g]?.[form ? `${sp}-${form}` : sp]?.[1] ?? 0).filter(Boolean);
     return all.length ? Math.min(...all) : 0;
   };
+  if (save.gen === 2 && m.species === 150) return GEN1_LEVELS[150];
   let evolved = 0;
   for (const sp of family(m.species)) {
     const lo = caught(sp, sp === m.species ? m.form : 0);
@@ -229,13 +235,16 @@ function options(table: Table, m: Mon, prefer: number | null, game = 0, strict =
   const out: Spot[] = [];
   if (prefer !== null) for (const [sp, lo, hi] of slots(table, prefer, m)) if (sp && lo <= m.level) out.push([prefer, lo, hi]);
   if (out.length) return out;
-  const spot = spotOf(game, m);
-  if (spot) return [spot];
   // only the other version has it
   if (strict && (SPOTS[game]?.[m.species] as unknown) === 0) return out;
+  // and these only ever turn into their alolan form there
+  if (strict && (game === 30 || game === 31) && !m.form && [26, 103, 105].includes(m.species)) return out;
+  const spot = spotOf(game, m);
+  if (spot) return [spot];
   // nobody's ever seen one caught here, but an egg of it is always fine
   if (strict && breeds(m.species) && EGGS.has(game)) return out;
   // too low for the real spot, or only the other version has it
+  if (strict && (!breeds(m.species) || !EGGS.has(game)) && SPOTS[game]?.[m.species]) return out;
   if (strict && game >= 44 && game <= 52 && family(m.species).some((sp) => SPOTS[game][sp] || SPOTS[game ^ 1]?.[sp])) return out;
   if (strict && save && wrongForm(save, game, m)) return out;
   for (const at of Object.keys(table)) {
@@ -266,7 +275,7 @@ function tryGames(save: SaveFile, games: number[], m: Mon, keepPlace: boolean, s
       (m.metLevel < a ? a - m.metLevel : m.metLevel > b ? m.metLevel - b : 0) + (safari.includes(at) !== (m.ball === 5) ? 1000 : 0);
     const [at, lo, hi, ground, relearn, middle, same] = found.reduce((best, o) => (off(o) < off(best) ? o : best));
     if (strict) stoodOn(m, GEN_OF[game] === 4 ? ground ?? 0 : 0);
-    if (strict && middle && "scale" in m.x) m.x.scale = 128;
+    if (strict && middle && "scale" in m.x) m.x.scale = middle > 1 ? middle : 128;
     if (strict && middle && game === 47) m.x.scale = m.x.height = m.x.weight = 127;
     if (strict && relearn?.length && save.has("relearn")) m.relearn = [...relearn];
     if (safari.length && safari.includes(at)) m.ball = 5;
@@ -279,6 +288,11 @@ function tryGames(save: SaveFile, games: number[], m: Mon, keepPlace: boolean, s
     return true;
   }
   return false;
+}
+
+// one in a hundred tandemaus ends up as a family of three, and one in a hundred dunsparce gets a third segment
+export function rareForm(m: Mon): boolean | null {
+  return m.species === 925 ? m.form === 0 : m.species === 982 ? m.form === 1 : null;
 }
 
 // what the game decided for this one, if it's one of those
@@ -308,6 +322,7 @@ function comesWith(save: SaveFile, m: Mon, w: Same) {
   if (w.s === 0 && save.isShiny(m)) save.setShiny(m, false);
   if (w.f) m.fateful = true;
   if (w.b) m.ball = w.b;
+  if (w.r && m.metLevel === 100 && !m.ribbons.includes("Mightiest Mark")) m.ribbons = [...m.ribbons, "Mightiest Mark"];
   // raids hand them over with some dynamax levels already, more the harder it was
   if (save.monExt === "pk8" && (m.metLocation === 244 || m.metLocation === 162)) {
     const star = [15, 25, 35, 45, 55].filter((v) => m.metLevel >= v).length;
@@ -317,9 +332,11 @@ function comesWith(save: SaveFile, m: Mon, w: Same) {
 }
 
 function transfer(games: number[], m: Mon, at: number) {
-  const game = games.find((g) => DATA.games[g] && options(DATA.games[g], m, null, g).length);
-  if (game === undefined) return false;
-  stoodOn(m, options(DATA.games[game], m, null, game)[0][3] ?? 0);
+  const found = games.map((g) => [g, DATA.games[g] ? options(DATA.games[g], m, null, g, !breeds(m.species))[0] : undefined] as const).find(([, s]) => s);
+  if (!found) return false;
+  const [game, spot] = found as [number, Spot];
+  stoodOn(m, spot[3] ?? 0);
+  if (spot[6]?.f) m.fateful = true;
   m.originGame = game;
   m.metLocation = at;
   m.metLevel = m.level;
@@ -349,6 +366,8 @@ function place(save: SaveFile, m: Mon, ownGameOnly: boolean, anew: boolean): boo
   if (ownGameOnly && og === gen && tryGames(save, [m.originGame], m, keep)) return true;
   const own = og === gen ? m.originGame : FIRST[gen];
   if (tryGames(save, ORDER[own], m, keep)) return true;
+  // an egg in this game beats bringing one over from an old one
+  if (anew && breeds(m.species) && EGGS.has(save.ownGame)) return false;
   for (let g = gen - 1; g >= 5; g--) if (tryGames(save, ORDER[FIRST[g]], m, false)) return true;
   if (gen === 4) return transfer(ORDER[3], m, PAL_PARK);
   return gen >= 5 && (transfer(ORDER[12], m, POKE_TRANSFER) || transfer(ORDER[3], m, POKE_TRANSFER));

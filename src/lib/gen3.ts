@@ -1,6 +1,6 @@
 import { clamp, isZero, rand32, u16le, u32le, w16le, w32le } from "./bytes";
 import { DATA, levelForExp } from "./data";
-import { newMon, PARTY, SaveFile, type Box, type Feature, type Gender, type Mon, type Option, type Pocket } from "./model";
+import { newMon, PARTY, SaveFile, type Box, type Feature, type FieldSpec, type Gender, type Mon, type Option, type Pocket } from "./model";
 import type { LiveLayout } from "./liveram";
 import { readGen3, writeGen3 } from "./ribbons";
 import { rollMethod1 } from "./rng";
@@ -37,6 +37,8 @@ function unshuffle(raw: Uint8Array) {
   for (let i = 0; i < 4; i++) plain.set(dec.subarray(i * 12, i * 12 + 12), "GAEM".indexOf(order[i]) * 12);
   return plain;
 }
+
+const CONTEST = ["cool", "beauty", "cute", "smart", "tough", "sheen"];
 
 export function shuffle(plain: Uint8Array, pid: number, otid: number) {
   const order = ORDERS[pid % 24];
@@ -90,6 +92,7 @@ export function decode3(bytes: Uint8Array, party: boolean): Mon | null {
     m.pp[i] = plain[20 + i];
   }
   for (let i = 0; i < 6; i++) m.evs[i] = plain[24 + i];
+  CONTEST.forEach((key, i) => { if (plain[30 + i]) m.x[key] = plain[30 + i]; });
   m.pokerus = plain[36];
   m.metLocation = plain[37];
   const origins = u16le(plain, 38);
@@ -146,6 +149,7 @@ function encodeCore(m: Mon): Uint8Array {
     plain[20 + i] = m.pp[i];
   }
   for (let i = 0; i < 6; i++) plain[24 + i] = m.evs[i];
+  CONTEST.forEach((key, i) => { if (m.x[key] !== undefined) plain[30 + i] = m.x[key]; });
   plain[36] = m.pokerus;
   plain[37] = m.metLocation;
   w16le(plain, 38, (m.metLevel & 0x7f) | ((m.originGame & 0xf) << 7) | ((m.ball & 0xf) << 11) | ((m.otGender & 1) << 15));
@@ -154,7 +158,7 @@ function encodeCore(m: Mon): Uint8Array {
   iv |= (m.isEgg ? 1 : 0) << 30;
   iv = (iv | ((m.abilityNum & 1) << 31)) >>> 0;
   w32le(plain, 40, iv);
-  w32le(plain, 44, writeGen3(u32le(plain, 44), m.ribbons));
+  w32le(plain, 44, ((writeGen3(u32le(plain, 44), m.ribbons) & 0x7fffffff) | (m.fateful ? 0x80000000 : 0)) >>> 0);
 
   w16le(out, 0x1c, sum16(plain));
   out.set(shuffle(plain, m.pid, otid), 32);
@@ -308,6 +312,7 @@ export const isGen3 = (file: Uint8Array) =>
   file.length >= 0x10000 && file.length <= 0x20000 + 0x400 && activeSlot(file) >= 0;
 
 export class SaveGen3 extends SaveFile {
+  override extraFields = CONTEST.map((key): FieldSpec => ({ key, label: key[0].toUpperCase() + key.slice(1), tab: "Stats", kind: "num", max: 255 }));
   readonly gen = 3;
   readonly data = D;
   readonly nickLen: number = 10;

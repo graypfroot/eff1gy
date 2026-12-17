@@ -5,9 +5,9 @@ import { expForLevel, maxPP } from "./data";
 import type { Gender, Mon, SaveFile } from "./model";
 import { ribbonIssues } from "./ribbons";
 import { seedIssue } from "./seeds";
-import { chainedShiny, cubePattern, cuteCharm, gen5PidChecked, gen5PidOk, pidIvMethod } from "./rng";
+import { chainedShiny, cubePattern, cuteCharm, gen5PidChecked, gen5PidOk, pidIvMethod, ruinsFits } from "./rng";
 import { eventIssues } from "./events";
-import { breeds, caughtEvolved, encounterIssue, family, fromOutbreak } from "./encounters";
+import { breeds, caughtEvolved, encounterIssue, family, fromOutbreak, rareForm } from "./encounters";
 import { ballIssues } from "./balls";
 import { transferIssues } from "./transfers";
 import { shinyIssue } from "./shiny";
@@ -159,6 +159,7 @@ const POKE_SPOT = new Set([27, 28, 41, 42, 169, 187, 188, 189, 194, 195, 207, 47
 // the japanese e-card ones in colosseum come with 0 in everything
 const E_CARD = new Set([175, 176, 468, 179, 180, 181, 212]);
 
+const SOLACEON = 53;
 export function rngIssue(save: SaveFile, m: Mon): Issue | null {
   const og = originGen(m.originGame);
   if (m.originGame === 15 && !m.isEgg && !POKE_SPOT.has(m.species)) {
@@ -166,6 +167,8 @@ export function rngIssue(save: SaveFile, m: Mon): Issue | null {
     const pid = save.gen >= 6 ? m.ec : m.pid;
     return cubePattern(pid, m.ivs) ? null : { text: t("PID and IVs don't fit the pattern the game creates Pokémon with"), severe: true };
   }
+  if (m.species === 201 && save.gen === 4 && m.metLocation === SOLACEON && m.originGame >= 10 && !m.isEgg && !ruinsFits(m.form, m.pid, m.ivs))
+    return { text: t("PID and IVs don't fit the pattern the game creates Pokémon with"), severe: true };
   if ((og !== 3 && og !== 4) || m.isEgg || m.fateful || m.originGame === 15 || RNG_SKIP.has(m.species)) return null;
   if ((m.originGame === 7 || m.originGame === 8) && m.metLocation === 233) return null;
   if (og === 4 && m.species === 172) return null;
@@ -363,6 +366,9 @@ export function check(save: SaveFile, m: Mon, learn?: Learnsets | null): Issue[]
     if (SILCOON.has(m.species) && !silcoon && !wild) odd(t("Unless it was caught like this, its Wurmple would have become Cascoon"));
     if (CASCOON.has(m.species) && silcoon && !wild) odd(t("Unless it was caught like this, its Wurmple would have become Silcoon"));
   }
+
+  const rare = rareForm(m);
+  if (rare !== null && rare !== (m.ec % 100 === 0)) bad(t("Its encryption constant decides its form, and it should have the other one"));
 
   if (save.has("origin") && !m.isEgg && save.lists.games.length && !save.lists.games.some(([v]) => v === m.originGame)) {
     if (m.originGame === 0) odd(t("Origin game is blank"));

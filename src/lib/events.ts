@@ -2,7 +2,9 @@ import { t } from "./i18n";
 import raw from "../data/events.json";
 import { NATURES } from "./data";
 import type { Mon, SaveFile } from "./model";
-import { cardGen, hasCards, matchCard, type Card, type CardMatch, type Field } from "./cards";
+import { cardGen, cardPid, hasCards, matchCard, type Card, type CardMatch, type Field } from "./cards";
+import { shinyPid5 } from "./fromcard";
+import { eventGirl } from "./rng";
 
 interface Ev {
   g: number;
@@ -79,6 +81,7 @@ const FIELDS: Record<Field, () => string> = {
   relearn: () => t("Relearn moves"),
   language: () => t("Language"),
   game: () => t("Game"),
+  pid: () => "PID",
 };
 
 export function eventCard(save: SaveFile, m: Mon): Card | null {
@@ -133,8 +136,13 @@ function fitCard(save: SaveFile, m: Mon, hit: CardMatch) {
     if (f === "trainer") {
       m.otName = c.ot[0] ?? m.otName;
       if (c.otg < 2) m.otGender = c.otg;
+      else if (cardGen(m.originGame) === 3) m.otGender = eventGirl(m) ?? m.otGender;
     }
     if (f === "shiny") save.setShiny(m, c.shiny === 0 ? !save.isShiny(m) : c.shiny === 2);
+    if (f === "shiny" || f === "pid") {
+      m.pid = cardPid(c, m) ?? (cardGen(m.originGame) === 5 && c.shiny === 2 ? shinyPid5(m, m.pid & 0xff, c.ability) : m.pid);
+      m.ec = c.ec ?? m.ec;
+    }
     if (f === "nature" && c.nature >= 0) {
       if (m.statNature === m.nature) m.statNature = c.nature;
       m.nature = c.nature;

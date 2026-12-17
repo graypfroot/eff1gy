@@ -151,7 +151,7 @@ export class SaveLGPE extends SwitchSave {
 
     const location = (id: number): Option => [id, D.locations.get(id) ?? `#${id}`];
     this.lists = {
-      balls: [[1, "Master Ball"], [2, "Ultra Ball"], [3, "Great Ball"], [4, "Poké Ball"], [12, "Premier Ball"]],
+      balls: [[1, "Master Ball"], [2, "Ultra Ball"], [3, "Great Ball"], [4, "Poké Ball"], [12, "Premier Ball"], [16, "Cherish Ball"]],
       games: [[42, "Let's Go, Pikachu!"], [43, "Let's Go, Eevee!"], [34, "Pokémon GO"]],
       languages: LANGUAGES,
       locations: [[0, "None"], ...[...range(2, 53), ...range(30001, 30017), ...range(40001, 40077), ...range(60001, 60004)].map(location)],

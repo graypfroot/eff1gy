@@ -36,9 +36,10 @@ function lost(save: SaveFile, want: Mon, m: Mon, set: ShowdownSet) {
   let n = want.moves.filter((mv) => mv && !m.moves.includes(mv)).length * 50;
   n += want.ivs.reduce((a, v, i) => a + Math.abs(v - m.ivs[i]), 0) * (gb ? 2 : 1);
   if (m.species !== want.species || m.form !== want.form) n += 500;
+  if (save.has("language") && m.language !== want.language) n += 100;
   if (set.nature && save.gen >= 3 && save.nature(m) !== save.nature(want)) n += 80;
   if (set.ability && save.abilityValue(m) !== save.abilityValue(want)) n += 80;
-  if (set.shiny && !save.isShiny(m)) n += 120;
+  if (set.shiny && !save.isShiny(m)) n += 400;
   if (set.gender && save.gender(m) !== save.gender(want)) n += 60;
   if (set.ball && m.ball !== want.ball) n += 20;
   return n + Math.abs(m.level - want.level) * 3;
@@ -97,13 +98,19 @@ export function buildSet(save: SaveFile, make: () => Mon, set: ShowdownSet, lear
   if (score() && eggs && !early) build((m) => hatch(save, m));
   // some only come at a higher level than that, and a level 50 mewtwo isn't worth turning it down over
   const floor = lowestLevel(save, want);
+  if (save.gen < 3 && floor > want.level) {
+    best = null;
+    build((m) => { save.setLevel(m, floor); return true; });
+  }
   if (score() >= 1e4 && floor > want.level) {
     if (eggs) build((m) => { save.setLevel(m, floor); return hatch(save, m); });
     if (score() >= 1e4) build((m) => { save.setLevel(m, floor); return placeEncounter(save, m, false, true); });
   }
-  if (score() >= 1e4) {
-    for (const c of cardsOf(save, want.species)) {
-      const m = fromCard(save, make, c, set.moves.length ? want : { ...want, moves: [0, 0, 0, 0] }, learn);
+  // lots of legendaries are never shiny in the game itself, but some were as an event
+  const dull = () => !!set.shiny && !save.isShiny((best as unknown as { mon: Mon }).mon);
+  if (score() >= 1e4 || dull()) {
+    for (const [c, from] of cardsOf(save, want.species)) {
+      const m = fromCard(save, make, c, set.moves.length ? want : { ...want, moves: [0, 0, 0, 0] }, learn, from);
       if (!m) continue;
       finish(save, m, learn);
       judge(m);
@@ -139,6 +146,7 @@ export function buildSet(save: SaveFile, make: () => Mon, set: ShowdownSet, lear
   const name = save.data.species[want.species]?.n ?? set.species;
   for (const mv of want.moves) if (mv && !won.mon.moves.includes(mv)) warnings.push(t("{name} cannot learn {move}", { name, move: save.data.moves[mv]?.n ?? mv }));
   if (won.mon.level > want.level) warnings.push(t("{name} can't be lower than level {level}, so that's what it is now", { name, level: won.mon.level }));
+  if (set.shiny && won.score < 1e6 && !save.isShiny(won.mon)) warnings.push(t("{name} is never shiny there, so this one isn't", { name }));
   if (won.score >= 1e6) warnings.push(t("{n} couldn't be made legal", { n: name }));
   return { mon: won.mon, warnings };
 }

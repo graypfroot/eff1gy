@@ -1,5 +1,6 @@
 import raw from "../data/cards.json";
 import { family } from "./encounters";
+import { eventGirl } from "./rng";
 import type { Mon, SaveFile } from "./model";
 
 export interface Card {
@@ -26,12 +27,22 @@ export interface Card {
   lang: number;
   langs?: number[];
   games?: number[];
+  // gen 6 ones did get around, so this only says where a new one should be from
+  made?: number[];
   game: number;
   title: string;
   rib?: number[];
+  moves?: number[];
+  fateful?: 1;
+  square?: 1;
+  ec?: number;
+  dyn?: number;
+  tera?: number;
+  gmax?: 1;
+  day?: [y: number, m: number, d: number];
 }
 
-export type Field = "form" | "level" | "ball" | "trainer" | "shiny" | "nature" | "gender" | "ivs" | "ability" | "relearn" | "language" | "game";
+export type Field = "form" | "level" | "ball" | "trainer" | "shiny" | "nature" | "gender" | "ivs" | "ability" | "relearn" | "language" | "game" | "pid";
 
 const DEFAULTS = { id: 0, form: 0, eggLoc: 0, egg: 0, tid: -1, sid: -1, ot: [], otg: 3, shiny: 1, pid: -1, nature: -1, gender: 3, ivs: [255, 255, 255, 255, 255, 255], ability: 4, relearn: [0, 0, 0, 0], lang: 0, game: 0 };
 const CARDS = raw as unknown as Record<string, Partial<Card>[]>;
@@ -96,6 +107,16 @@ function keepsMet(save: SaveFile, set: string) {
 
 const hiddenAbility = (save: SaveFile, m: Mon) => (save.gen === 5 ? !!m.x.hiddenAbility : m.abilityNum === 4);
 
+// gen 5 only rolls the last byte of a shiny event's pid and works out the top half from that
+const shinyEvent5 = (m: Mon) => (m.pid & 0xff00) === 0 && (((m.pid >>> 16) ^ m.tid ^ m.sid ^ m.pid) & 0xfffe) === 0;
+
+// the pid a card insists on. square ones only fix the bottom half, the rest is whatever makes it shiny
+export function cardPid(c: Card, m: Mon): number | null {
+  if (c.pid < 0) return null;
+  const low = c.pid & 0xffff;
+  return c.square ? (((m.tid ^ m.sid ^ low) << 16) | low) >>> 0 : c.shiny === 0 ? c.pid >>> 0 : null;
+}
+
 export function misses(save: SaveFile, m: Mon, c: Card): Field[] {
   const out: Field[] = [];
   const set = cardSet(m.originGame);
@@ -108,10 +129,16 @@ export function misses(save: SaveFile, m: Mon, c: Card): Field[] {
   if (c.tid >= 0) {
     if (!c.ot.some((ot) => sameText(m.otName, ot))) out.push("trainer");
     if (c.otg < 2 && m.otGender !== c.otg) out.push("trainer");
+    else if (set === "3" && save.gen === 3 && c.otg > 2 && (eventGirl(m) ?? m.otGender) !== m.otGender) out.push("trainer");
   }
   const shiny = save.isShiny(m);
   const want = c.shiny === 0 ? shinyPid(c.tid >= 0 ? c : m, c.pid) : c.shiny === 2 ? true : c.shiny === 3 ? false : null;
   if (want !== null && want !== shiny) out.push("shiny");
+  // ash-greninja rolled its own in the demo
+  else if (parseInt(set) >= 6 && c.sp !== 658) {
+    const pid = cardPid(c, m);
+    if ((pid !== null && m.pid !== pid) || (c.ec !== undefined && m.ec !== c.ec)) out.push("pid");
+  } else if (set === "5" && c.shiny === 2 && !shinyEvent5(m)) out.push("pid");
   if (c.nature >= 0 && save.nature(m) !== c.nature) out.push("nature");
   if (c.gender < 2 && save.gender(m) !== (c.gender ? "F" : "M")) out.push("gender");
   const fixed = c.ivs.filter((v) => v <= 31);

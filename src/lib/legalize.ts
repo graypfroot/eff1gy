@@ -4,10 +4,10 @@ import {
 import { expForLevel, maxPP } from "./data";
 import type { Mon, SaveFile } from "./model";
 import { fixRibbons } from "./ribbons";
-import { bestMethod1, gen5PidOk, pidIvMethod, rollCube, rollMethod1 } from "./rng";
+import { bestMethod1, gen5PidOk, pidIvMethod, rollCube, rollMethod1, rollSwapped, ruinsFits, ruinsLetter, unownLetter } from "./rng";
 import { fixSeed, seedIssue } from "./seeds";
 import { fixEvents } from "./events";
-import { caughtEvolved, family, fixEncounter } from "./encounters";
+import { caughtEvolved, family, fixEncounter, rareForm } from "./encounters";
 import { fixBalls } from "./balls";
 import { fixTransfers } from "./transfers";
 import { fixShiny } from "./shiny";
@@ -178,9 +178,23 @@ const WURMPLE: Record<number, boolean> = { 266: true, 267: true, 268: false, 269
 export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], egg = false) {
   // virtual console, go and switch games all work like gen 6 and up here
   const og = originGen(m.originGame) || (m.originGame >= 34 ? 8 : 0);
-  if (["pk8", "pb8", "pa9"].includes(save.monExt) && !egg && (soft || seedIssue(save, m))) fixSeed(save, m, keep);
+  if (["pk8", "pb8", "pa9", "pk9"].includes(save.monExt) && !egg && (soft || seedIssue(save, m))) fixSeed(save, m, keep);
+  const rare = rareForm(m);
+  if (rare !== null && rare !== (m.ec % 100 === 0)) {
+    // a raid's whole seed is in there, so it's the looks that have to change
+    if (save.monExt === "pk9" && m.metLocation === 30024) m.form ^= 1;
+    else m.ec = rare ? m.ec - (m.ec % 100) || 100 : m.ec + 1;
+  }
   // real ones of these can be odd in all kinds of ways, but a new one may as well be normal
-  const plain = soft && !egg && !m.fateful && (og === 3 || og === 4) && RNG_SKIP.has(m.species) && m.species !== 201 && !hatched(save, m) && pidIvMethod(save.gen >= 6 ? m.ec : m.pid, m.ivs) !== 1;
+  const ticket = m.fateful && (og === 3 ? (save.gen > 3 || m.metLocation < 253) && [249, 250, 386].includes(m.species) : og === 4 && m.species === 492 && m.ball !== 16);
+  if (soft && save.gen === 3 && m.species === 201 && m.originGame !== 15) {
+    const shiny = save.isShiny(m), id = m.tid ^ m.sid, goal = keep ?? m.ivs, nature = save.nature(m);
+    const hit = rollSwapped((pid) => unownLetter(pid) === m.form && (((id ^ (pid >>> 16) ^ pid) & 0xffff) < 8) === shiny,
+      (pid, ivs) => ivs.reduce((n, v, i) => n + Math.abs(v - goal[i]), 0) + (pid % 25 === nature ? 0 : 400), rand32());
+    if (hit) [m.pid, m.ivs] = [hit.pid, hit.ivs];
+    return;
+  }
+  const plain = soft && !egg && (!m.fateful || ticket) && (og === 3 || og === 4) && (ticket || RNG_SKIP.has(m.species) || m.species === 172) && (m.species !== 201 || og === 4) && !hatched(save, m) && (m.species === 201 ? !ruinsFits(m.form, m.pid, m.ivs) : pidIvMethod(save.gen >= 6 ? m.ec : m.pid, m.ivs) !== 1);
   const issue = egg ? null : rngIssue(save, m) ?? (plain ? { text: "", severe: true } : null);
   const want = save.gen >= 3 ? WURMPLE[m.species] : undefined;
   const branch = (v: number) => ((v >>> 16) % 10) < 5;
@@ -234,7 +248,8 @@ export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], eg
     return;
   }
   const score = keep && ((ivs: number[]) => ivs.reduce((n, v, i) => n + Math.abs(v - keep[i]) * weight[i], 0));
-  const hit = m.originGame === 15 ? rollCube(accept, rand32(), score) : score ? bestMethod1(accept, rand32(), score) : rollMethod1(accept, rand32());
+  const after = m.species === 201 && og === 4 && m.originGame >= 10 ? (s: number) => ruinsLetter(m.form, s) : undefined;
+  const hit = m.originGame === 15 ? rollCube(accept, rand32(), score) : score ? bestMethod1(accept, rand32(), score, undefined, after) : rollMethod1(accept, rand32(), after);
   if (!hit) return;
   m.pid = hit.pid;
   m.ivs = hit.ivs;
