@@ -626,5 +626,6 @@
   "Its nature would have given it the other form": "Sen luonne olisi antanut sille toisen muodon",
   "{name} only evolves at level {level}": "{name} kehittyy vasta tasolla {level}",
   "Roaming Pokémon in this game always have almost no IVs, but this one has them": "Tämän pelin vaeltavilla Pokémoneilla ei ole juuri lainkaan IV-arvoja, mutta tällä on",
-  "{name} can't be lower than level {level}, so that's what it is now": "{name} ei voi olla alle tason {level}, joten se on nyt sillä tasolla"
+  "{name} can't be lower than level {level}, so that's what it is now": "{name} ei voi olla alle tason {level}, joten se on nyt sillä tasolla",
+  "{name} from this game always has its regional form": "Tämän pelin {name} on aina alueellisessa muodossaan"
 }

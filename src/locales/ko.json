@@ -626,5 +626,6 @@
   "Its nature would have given it the other form": "이 성격이라면 다른 모습이 되었어야 해요",
   "{name} only evolves at level {level}": "{name}은(는) 레벨 {level}이 되어야 진화해요",
   "Roaming Pokémon in this game always have almost no IVs, but this one has them": "이 게임의 배회 포켓몬은 개체값이 거의 0인데, 이건 그렇지 않아요",
-  "{name} can't be lower than level {level}, so that's what it is now": "{name}은(는) 레벨 {level}보다 낮을 수 없어서 그 레벨로 맞췄어요"
+  "{name} can't be lower than level {level}, so that's what it is now": "{name}은(는) 레벨 {level}보다 낮을 수 없어서 그 레벨로 맞췄어요",
+  "{name} from this game always has its regional form": "이 게임의 {name}은(는) 항상 리전폼이에요"
 }

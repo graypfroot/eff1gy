@@ -9,10 +9,13 @@ const csv = (name) => {
 };
 const ways = new Map();
 for (const e of csv("pokemon_evolution")) {
-  const level = e.evolution_trigger_id === "1" ? +e.minimum_level || 0 : 0;
+  // friendship and the like still takes a level up, so those count as 1
+  const level = e.evolution_trigger_id === "1" ? +e.minimum_level || 1 : 0;
   (ways.get(+e.evolved_species_id) ?? ways.set(+e.evolved_species_id, []).get(+e.evolved_species_id)).push(level);
 }
 const out = {};
 for (const [sp, levels] of [...ways].sort((a, b) => a[0] - b[0])) if (levels.every(Boolean)) out[sp] = Math.min(...levels);
+// bisharp has to beat the others first, and it's 52 before it even is one
+out[983] = 53;
 writeFileSync(new URL("../src/data/evolve-levels.json", import.meta.url), JSON.stringify(out));
 console.log(Object.keys(out).length, "species", [149, 248, 635, 637, 625, 628, 630, 887, 706].map((s) => `${s}:${out[s]}`).join(" "));

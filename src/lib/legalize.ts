@@ -178,7 +178,7 @@ const WURMPLE: Record<number, boolean> = { 266: true, 267: true, 268: false, 269
 export function fixRng(save: SaveFile, m: Mon, soft = false, keep?: number[], egg = false) {
   // virtual console, go and switch games all work like gen 6 and up here
   const og = originGen(m.originGame) || (m.originGame >= 34 ? 8 : 0);
-  if (save.monExt === "pk8" && !egg && (soft || seedIssue(save, m))) fixSeed(save, m, keep);
+  if ((save.monExt === "pk8" || save.monExt === "pb8") && !egg && (soft || seedIssue(save, m))) fixSeed(save, m, keep);
   const issue = egg ? null : rngIssue(save, m);
   const want = save.gen >= 3 ? WURMPLE[m.species] : undefined;
   const branch = (v: number) => ((v >>> 16) % 10) < 5;

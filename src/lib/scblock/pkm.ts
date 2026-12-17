@@ -457,6 +457,7 @@ export const PK8: PkLayout = {
   read(d, m) {
     m.x.dynamax = d[0x90];
     if (d[0xdf]) m.x.battleVersion = d[0xdf];
+    if (d[0xe4]) m.x.evoCount = u16le(d, 0xe4);
     m.x.gmax = bit(d, 0x16, 4);
     for (const [key, ofs] of MEMORY8) m.x[key] = d[ofs];
     m.x.htTextVar = d[0xcc] | (d[0xcd] << 8);
@@ -465,6 +466,7 @@ export const PK8: PkLayout = {
   write(d, m) {
     d[0x90] = m.x.dynamax ?? 0;
     if (m.x.battleVersion !== undefined) d[0xdf] = m.x.battleVersion;
+    if (m.x.evoCount !== undefined) w16le(d, 0xe4, m.x.evoCount);
     setBit(d, 0x16, 4, m.x.gmax);
     for (const [key, ofs] of MEMORY8) d[ofs] = m.x[key] ?? d[ofs];
     for (const [key, ofs] of [["htTextVar", 0xcc], ["otTextVar", 0x116]] as [string, number][]) {
@@ -502,6 +504,7 @@ export const PA8: PkLayout = {
     m.x.noble = bit(d, 0x16, 6);
     for (let i = 0; i < 6; i++) m.x[GV_KEYS[i]] = d[0xa4 + i];
     m.x.alphaMove = u16le(d, 0x3e);
+    if (d[0xf4] || d[0xf5]) m.x.evoCount = u16le(d, 0xf4);
     m.xs.purchased = hex64(d, 0x155);
     m.xs.mastered = hex64(d, 0x15d);
   },
@@ -510,6 +513,7 @@ export const PA8: PkLayout = {
     setBit(d, 0x16, 6, m.x.noble);
     for (let i = 0; i < 6; i++) d[0xa4 + i] = m.x[GV_KEYS[i]] ?? 0;
     w16le(d, 0x3e, m.x.alphaMove ?? 0);
+    if (m.x.evoCount !== undefined) w16le(d, 0xf4, m.x.evoCount);
     writeHex64(d, 0x155, m.xs.purchased);
     writeHex64(d, 0x15d, m.xs.mastered);
   },
@@ -554,11 +558,13 @@ export const PK9: PkLayout = {
     m.x.teraOrig = d[0x94];
     m.x.teraOver = d[0x95];
     m.x.obedience = d[0x11f];
+    if (d[0xd0] || d[0xd1]) m.x.evoCount = u16le(d, 0xd0);
   },
   write(d, m) {
     d[0x94] = m.x.teraOrig ?? 0;
     d[0x95] = m.x.teraOver ?? TERA_NONE;
     d[0x11f] = m.x.obedience ?? 0;
+    if (m.x.evoCount !== undefined) w16le(d, 0xd0, m.x.evoCount);
   },
   init(m, info) {
     m.x.teraOrig = Math.max(0, TYPE_NAMES.indexOf(info?.t[0] ?? "Normal"));

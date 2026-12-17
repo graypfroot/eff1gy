@@ -626,5 +626,6 @@
   "Its nature would have given it the other form": "Su naturaleza le habría dado la otra forma",
   "{name} only evolves at level {level}": "{name} no evoluciona hasta el nivel {level}",
   "Roaming Pokémon in this game always have almost no IVs, but this one has them": "Los Pokémon errantes de este juego casi no tienen IV, y este sí",
-  "{name} can't be lower than level {level}, so that's what it is now": "{name} no puede estar por debajo del nivel {level}, así que ahora tiene ese nivel"
+  "{name} can't be lower than level {level}, so that's what it is now": "{name} no puede estar por debajo del nivel {level}, así que ahora tiene ese nivel",
+  "{name} from this game always has its regional form": "{name} de este juego siempre tiene su forma regional"
 }

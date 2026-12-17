@@ -626,5 +626,6 @@
   "Its nature would have given it the other form": "按它的性格，应该是另一种样子",
   "{name} only evolves at level {level}": "{name}要到{level}级才会进化",
   "Roaming Pokémon in this game always have almost no IVs, but this one has them": "这款游戏中游走的宝可梦个体值几乎都是0，而它不是",
-  "{name} can't be lower than level {level}, so that's what it is now": "{name}不可能低于{level}级，所以现在就是这个等级"
+  "{name} can't be lower than level {level}, so that's what it is now": "{name}不可能低于{level}级，所以现在就是这个等级",
+  "{name} from this game always has its regional form": "来自这款游戏的{name}总是地区形态"
 }

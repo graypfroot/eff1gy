@@ -72,7 +72,7 @@ for (const { gen, maxSpecies, maxMove, version } of GENS) {
     if (!s || !row) throw new Error(`gen ${gen}: missing species ${n}`);
     const b = s.baseStats;
     const entry = {
-      n: s.name,
+      n: s.name.normalize("NFC"),
       t: s.types,
       s: [b.hp, b.atk, b.def, b.spe, b.spa, b.spd],
       g: genderThreshold[row.gender_rate],

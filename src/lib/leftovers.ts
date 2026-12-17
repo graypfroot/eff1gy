@@ -1,6 +1,6 @@
 import GEN1_LEVELS from "../data/gen1-levels.json";
 import type { Learnsets } from "./check";
-import { caughtEvolved, evolvedAt, family } from "./encounters";
+import { caughtEvolved, evolvedAt, family, localForm } from "./encounters";
 import { t } from "./i18n";
 import type { Mon, SaveFile } from "./model";
 
@@ -32,6 +32,11 @@ export function leftovers(save: SaveFile, m: Mon, learn?: Learnsets | null): Lef
   const evo = evolvedAt(save, m);
   if (m.level < evo.level) {
     out.push({ text: t("{name} only evolves at level {level}", { name: evo.species === m.species ? save.data.species[family(m.species)[1]]?.n ?? "" : save.data.species[family(evo.species)[1]]?.n ?? "", level: evo.level }), fix: () => save.setLevel(m, evo.level) });
+  }
+
+  const local = localForm(save, m);
+  if (local !== null) {
+    out.push({ text: t("{name} from this game always has its regional form", { name: save.data.species[m.species]?.n ?? "" }), fix: () => { m.form = local; save.fixup(m); } });
   }
 
   if (save.gen === 3 && brokenRoamer(m) && (m.ivs[1] > 7 || m.ivs.slice(2).some(Boolean))) {

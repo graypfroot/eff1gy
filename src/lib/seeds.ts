@@ -174,7 +174,66 @@ function kindOf(save: SaveFile, m: Mon): Kind | null {
   return densIn(m.originGame).includes(m.metLocation) ? "either" : "wild";
 }
 
+// mesprit and cresselia run around in brilliant diamond and shining pearl, and their ec is the seed for everything else
+const BIG = (1n << 64n) - 1n;
+const mix = (x: bigint) => {
+  x = ((x ^ (x >> 30n)) * 0xbf58476d1ce4e5b9n) & BIG;
+  x = ((x ^ (x >> 27n)) * 0x94d049bb133111ebn) & BIG;
+  return x ^ (x >> 31n);
+};
+const spin = (x: bigint, k: bigint) => ((x << k) | (x >> (64n - k))) & BIG;
+
+function rollRoamer(ec: number) {
+  let a = mix((BigInt(ec) + 0x9e3779b97f4a7c15n) & BIG), b = mix((BigInt(ec) + 0x3c6ef372fe94f82an) & BIG);
+  const roll = () => {
+    const out = Number(((a + b) & BIG) >> 32n);
+    b ^= a;
+    a = spin(a, 24n) ^ b ^ ((b << 16n) & BIG);
+    b = spin(b, 37n);
+    return out;
+  };
+  roll();
+  const pid = roll();
+  const ivs = [-1, -1, -1, -1, -1, -1];
+  for (let k = 0; k < 3; ) {
+    const i = ORDER[roll() % 6];
+    if (ivs[i] < 0) { ivs[i] = 31; k++; }
+  }
+  for (const i of ORDER) if (ivs[i] < 0) ivs[i] = roll() % 32;
+  const slot = roll() % 2;
+  const rest = [roll(), roll(), roll(), roll(), roll()];
+  const big = (k: number) => [(rest[k] % 129) + (rest[k + 1] % 128), (rest[k + 2] % 129) + (rest[k + 3] % 128)];
+  // a lead with synchronize picks the nature, and then that roll never happens
+  return { pid, ivs, slot, nature: rest[0] % 25, size: big(1), synced: big(0) };
+}
+
+const isRoamer = (save: SaveFile, m: Mon) => save.monExt === "pb8" && (m.originGame === 48 || m.originGame === 49) && (m.species === 481 || m.species === 488) && !m.isEgg && !m.bad && !m.fateful && m.metLocation < 30000;
+
+function roamerFits(m: Mon) {
+  const r = rollRoamer(m.ec);
+  const same = ([h, w]: number[]) => h === m.x.height && w === m.x.weight;
+  return (r.pid & 0xffff) === (m.pid & 0xffff) && r.ivs.every((v, i) => v === m.ivs[i]) && (same(r.size) || same(r.synced));
+}
+
+function fixRoamer(save: SaveFile, m: Mon, keep = m.ivs) {
+  const goal = [...keep], shiny = sparkle(m) < 16, nature = save.nature(m), slot = m.abilityNum === 2 ? 1 : 0;
+  let low = Infinity;
+  for (let i = 0; i < 40_000 && low > 0; i++) {
+    const ec = random();
+    const r = rollRoamer(ec);
+    if (r.slot !== slot || r.nature !== nature) continue;
+    const far = r.ivs.reduce((n, v, k) => n + Math.abs(v - goal[k]), 0);
+    if (far >= low || (!shiny && sparkle(m, r.pid) < 16)) continue;
+    low = far;
+    m.ec = ec;
+    m.pid = shiny ? (((m.tid ^ m.sid ^ r.pid) << 16) | (r.pid & 0xffff)) >>> 0 : r.pid;
+    m.ivs = r.ivs;
+    [m.x.height, m.x.weight] = r.size;
+  }
+}
+
 export function seedIssue(save: SaveFile, m: Mon) {
+  if (isRoamer(save, m)) return !roamerFits(m);
   const kind = kindOf(save, m);
   if (!kind) return false;
   const shiny = sparkle(m) < 16;
@@ -194,6 +253,7 @@ const random = () => Math.floor(Math.random() * 0x100000000);
 
 // a new seed, as close as it gets to the ivs it had (or the ones someone asked for)
 export function fixSeed(save: SaveFile, m: Mon, keep = m.ivs, looks = 1_200_000) {
+  if (isRoamer(save, m)) return fixRoamer(save, m, keep);
   const kind = kindOf(save, m);
   if (!kind) return;
   const raids = family(m.species).flatMap((sp) => (RAIDS[m.originGame]?.[sp] ?? []).map((r) => ({ sp, r })));
@@ -226,10 +286,17 @@ export function fixSeed(save: SaveFile, m: Mon, keep = m.ivs, looks = 1_200_000)
     const lair = m.metLocation === MAX_LAIR;
     const star = STARS.filter((v) => v <= m.metLevel).length - 1;
     const rows = lair ? [] : raids;
-    const slot = m.abilityNum === 4 ? 2 : m.abilityNum === 2 ? 1 : 0;
+    let slot = m.abilityNum === 4 ? 2 : m.abilityNum === 2 ? 1 : 0;
     const able = ({ r }: { r: Raid }) => (r[1] === 2) === (slot === 2) || r[1] === 4;
     const there = rows.filter(({ sp, r }) => star >= 0 && (r[4] >> star) & 1 && (sp !== m.species || r[0] === m.form));
-    const { sp, r } = there.find(able) ?? there[0] ?? { sp: m.species, r: [m.form, slot === 2 ? 4 : 3, 0, 4, 31] as Raid };
+    // if it's in a den like this, that's the one it was, even if it only comes with its hidden ability
+    const own = there.filter((x) => x.sp === m.species);
+    if (own.length && !own.some(able)) {
+      slot = own[0].r[1] === 2 ? 2 : 0;
+      m.abilityNum = 1 << slot;
+      m.ability = save.info(m)?.ai?.[slot] ?? m.ability;
+    }
+    const { sp, r } = own.find(able) ?? there.find(able) ?? there[0] ?? { sp: m.species, r: [m.form, slot === 2 ? 4 : 3, 0, 4, 31] as Raid };
     const hidden = r[1];
     if (sp === 849) return;
     const ratio = save.data.species[sp]?.g ?? 255;
@@ -245,7 +312,8 @@ export function fixSeed(save: SaveFile, m: Mon, keep = m.ivs, looks = 1_200_000)
       if (shiny) pid = (((m.tid ^ m.sid ^ pid ^ 1) << 16) | (pid & 0xffff)) >>> 0;
       else if (sparkle(m, pid) < 16) continue;
       rollIvs(r[3], ivs);
-      const got = hidden === 4 ? roll(3) : hidden === 3 ? roll(2) : 2;
+      // the max lair decides the ability somewhere else
+      const got = lair ? slot : hidden === 4 ? roll(3) : hidden === 3 ? roll(2) : 2;
       if (got !== slot && there.some(able)) continue;
       if (picks && (roll(253) + 1 < ratio ? "F" : "M") !== gender) continue;
       if (roll(25) !== nature) continue;

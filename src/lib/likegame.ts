@@ -2,7 +2,7 @@ import type { Learnsets } from "./check";
 import { rand32 } from "./bytes";
 import flags from "../data/move-flags.json";
 import friendship from "../data/friendship.json";
-import { family } from "./encounters";
+import { caughtAsIs, family, formBefore, oneOff } from "./encounters";
 import { movesAt } from "./levels";
 import type { Mon, SaveFile } from "./model";
 import { TERA_NONE, TYPE_NAMES } from "./scblock/pkm";
@@ -32,6 +32,7 @@ const TRADED = new Set([65, 68, 76, 94, 186, 199, 208, 212, 230, 233, 367, 368, 
 // before gen 5 feebas wants to be pretty, after that it wants a trade
 const MILOTIC = 350;
 const FRIEND = "Eff1gy";
+const EVO_COUNT: Record<number, number> = { 867: 49, 899: 20, 902: 294, 904: 20, 979: 20, 983: 3, 1000: 999 };
 
 // how much it likes you before you've done anything. nearly all of them start the same
 export function firstFriendship(save: SaveFile, species: number) {
@@ -81,6 +82,9 @@ export function finish(save: SaveFile, m: Mon, learn: Learnsets | null) {
   }
   if (gen < 6) return;
   const og = genOf(m.originGame);
+  // evolving these takes doing something a certain number of times, and the game keeps count
+  const count = EVO_COUNT[m.species];
+  if (count && !caughtAsIs(m) && !m.fateful && ["pk8", "pa8", "pk9"].includes(save.monExt)) m.x.evoCount = count;
 
   // how high a level it obeys at is the level it was met at
   if (m.x.obedience !== undefined) m.x.obedience = m.metLevel;
@@ -88,7 +92,7 @@ export function finish(save: SaveFile, m: Mon, learn: Learnsets | null) {
   // its tera type is one it had when it was caught, whatever it got changed to since
   if (save.monExt === "pk9" && m.x.teraOrig !== undefined && !m.fateful && ![1017, 1024].includes(m.species)) {
     const mine = save.info(m)?.t ?? [], first = save.data.species[family(m.species).at(-1)!]?.t ?? mine;
-    m.x.teraOrig = Math.max(0, TYPE_NAMES.indexOf(first.find((x) => mine.includes(x)) ?? first[0] ?? "Normal"));
+    m.x.teraOrig = oneOff(m)?.t ?? Math.max(0, TYPE_NAMES.indexOf(first.find((x) => mine.includes(x)) ?? first[0] ?? "Normal"));
     if (m.x.teraOver === m.x.teraOrig) m.x.teraOver = TERA_NONE;
   }
   // z-a marks every move that's been upgraded, arceus every one that's been mastered
@@ -102,9 +106,10 @@ export function finish(save: SaveFile, m: Mon, learn: Learnsets | null) {
   if (save.monExt === "pb7") for (const k of AV) m.x[k] = Math.max(m.x[k] ?? 0, Math.min(200, m.level - m.metLevel));
 
   if (hatched(m) && learn?.levels) {
-    const root = family(m.species).at(-1)!;
+    // a galarian mr. mime lays galarian mr. mimes, no incense and no mime jr.
+    const root = (m.species === 122 || m.species === 866) && og >= 8 ? 122 : family(m.species).at(-1)!;
     const game = gameKey(save, m);
-    const first = learn.levels.of(game, root, m.form).filter(([, lv]) => lv === 1).map(([mv]) => mv);
+    const first = learn.levels.of(game, root, root === 122 ? 1 : formBefore(m, root)).filter(([, lv]) => lv === 1).map(([mv]) => mv);
     const gens = [og];
     const eggs = m.moves.filter((mv) => mv && learn.eggOnly(m.species, mv, gens));
     const all = [...new Set([...first, ...eggs])].slice(-4);

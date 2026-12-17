@@ -626,5 +626,6 @@
   "Its nature would have given it the other form": "Eðli hans hefði gefið honum hitt formið",
   "{name} only evolves at level {level}": "{name} þróast ekki fyrr en á stigi {level}",
   "Roaming Pokémon in this game always have almost no IVs, but this one has them": "Flökku-Pokémon í þessum leik eru alltaf með næstum engin IV en þessi er með þau",
-  "{name} can't be lower than level {level}, so that's what it is now": "{name} getur ekki verið undir stigi {level}, svo hann er á því stigi núna"
+  "{name} can't be lower than level {level}, so that's what it is now": "{name} getur ekki verið undir stigi {level}, svo hann er á því stigi núna",
+  "{name} from this game always has its regional form": "{name} úr þessum leik er alltaf í svæðisformi sínu"
 }

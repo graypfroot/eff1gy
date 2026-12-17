@@ -70,6 +70,9 @@ export function buildSet(save: SaveFile, make: () => Mon, set: ShowdownSet, lear
     const r = dress();
     if ("error" in r) return;
     const m = r.mon;
+    // every scatterbug egg in paldea has the fancy pattern, and minior's shell only ever comes up in battle
+    if (save.monExt === "pk9" && m.species >= 664 && m.species <= 666 && !m.form) m.form = 18;
+    if (m.species === 774 && m.form < 7) m.form += 7;
     // nobody asked for a nature, so it gets one that goes with the form
     if (m.species === 849 && !set.nature && AMPED.has(m.nature) !== (m.form === 0)) m.nature = m.statNature = m.form ? 1 : 0;
     if (save.has("origin")) m.originGame = save.ownGame;

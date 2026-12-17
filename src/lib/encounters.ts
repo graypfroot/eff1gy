@@ -7,7 +7,9 @@ import type { Mon, SaveFile } from "./model";
 
 type Slot = [number, number, number];
 // a spot can also know what gen 4 says it stood on (or -1 if nobody's seen one there, the game's data just says so), the moves a gift came with, and if it always has the same middle size like one off catches do
-type Spot = [at: number, lo: number, hi: number, ground?: number, relearn?: number[], middle?: number];
+// and for one-offs, everything the game decides for you
+interface Same { p?: number; iv?: number[]; n?: number; a?: number; t?: number; s?: 0; f?: 1; b?: number }
+type Spot = [at: number, lo: number, hi: number, ground?: number, relearn?: number[], middle?: number, same?: Same];
 type Table = Record<string, Slot[]>;
 const DATA = raw as unknown as { prevo: Record<string, number>; outbreaks: number[][]; games: Record<string, Table>; dens?: Record<string, number[]>; sv: { regions: Table; places: Record<string, string> } };
 // scarlet and violet only know the region, every place in it has the same list
@@ -143,6 +145,21 @@ const NO_EGGS: [number, number][] = [
 ];
 export const breeds = (species: number) => !NO_EGGS.some(([a, b]) => species >= a && species <= b);
 
+// these only ever come from the other region's version of what they used to be. the number is that one's form
+const FROM_FORM: Record<number, number> = { 862: 1, 863: 2, 864: 1, 865: 1, 866: 1, 867: 1, 902: 2, 903: 1, 904: 1, 980: 1 };
+export const formBefore = (m: Mon, species: number) => (species === m.species ? m.form : FROM_FORM[m.species] ?? m.form);
+
+// and in galar and hisui these always evolve into the local one. the number is its form
+const LOCAL: Record<string, Record<number, number>> = { pk8: { 110: 1, 122: 1 }, pa8: { 157: 1, 503: 1, 549: 1, 628: 1, 705: 1, 706: 1, 713: 1, 724: 1 } };
+export function localForm(save: SaveFile, m: Mon) {
+  const form = LOCAL[save.monExt]?.[m.species];
+  const home = save.monExt === "pk8" ? m.originGame === 44 || m.originGame === 45 : m.originGame === 47;
+  // someone else could have evolved it somewhere else and sent it back
+  if (form === undefined || m.form === form || !home || m.x.handler || m.xs.htName || m.fateful || caughtEvolved(m) || m.metLocation >= 30000) return null;
+  return form;
+}
+
+const EVOLVE = rawEvolve as Record<string, number>;
 const REGIONAL = /Alola|Galar|Hisui|Paldea/;
 // the tables don't know about forms. if only the other region's one gets caught there, this one doesn't
 function wrongForm(save: SaveFile, game: number, m: Mon) {
@@ -155,24 +172,30 @@ function wrongForm(save: SaveFile, game: number, m: Mon) {
 // where one like this really gets caught. the form counts, an alolan vulpix and a normal one live in different places
 function spotOf(game: number, m: Mon): Spot | null {
   for (const [i, sp] of family(m.species).entries()) {
-    const spot = m.form ? SPOTS[game]?.[`${sp}-${m.form}`] ?? (i ? SPOTS[game]?.[sp] : undefined) : SPOTS[game]?.[sp];
-    if (spot && spot[1] <= m.level) return spot;
+    const form = formBefore(m, sp);
+    const spot = form ? SPOTS[game]?.[`${sp}-${form}`] ?? (i && form === m.form ? SPOTS[game]?.[sp] : undefined) : SPOTS[game]?.[sp];
+    // something that still has to evolve needs a level up after it's caught. 1 is for the ones where any will do, like espeon
+    if (spot && spot[1] + (i && EVOLVE[m.species] ? 1 : 0) <= m.level) return spot;
   }
   return null;
 }
 
+// true when the spot it was put at is one for exactly this pokemon, so it didn't evolve since
+export const caughtAsIs = (m: Mon) => !m.eggLocation && SPOTS[m.originGame]?.[m.form ? `${m.species}-${m.form}` : m.species]?.[0] === m.metLocation;
+
 export const seenCaught = (save: SaveFile, m: Mon) => (ORDER[save.ownGame] ?? [save.ownGame]).some((g) => { const s = spotOf(g, m); return !!s && s[3] !== -1; });
 
-const EVOLVE = rawEvolve as Record<string, number>;
 const WOBBUFFET = 202;
 
 // how high it has to be to have evolved this far, 0 if it was caught like this or nobody can tell
 export function evolvedAt(save: SaveFile, m: Mon) {
   if (save.gen < 3 || m.isEgg || m.fateful) return { level: 0, species: 0 };
   const hatched = (save.gen === 3 && m.metLevel === 0) || (m.eggLocation > 0 && m.eggLocation !== 0xffff);
-  const table = hatched ? null : checked(save, m);
+  const table = hatched ? null : checked(save, m) ?? (save.monExt === "pk8" && m.metLocation === 162 ? DATA.games[m.originGame] : null);
   if ((!hatched && !table) || fromOutbreak(m)) return { level: 0, species: 0 };
-  const here = table ? [...(table[m.metLocation] ?? []), ...(table["*"] ?? [])] : [];
+  // a raid someone else hosted only says it was a den
+  const den = m.metLocation === 162 && save.monExt === "pk8" ? densIn(m.originGame)[0] : m.metLocation;
+  const here = table ? [...(table[den] ?? []), ...(table["*"] ?? [])] : [];
   let level = 0, species = 0;
   for (const sp of family(m.species)) {
     // wynaut only hatches with an incense, without one it's a wobbuffet right away
@@ -196,7 +219,8 @@ export function lowestLevel(save: SaveFile, m: Mon) {
   let evolved = 0;
   for (const sp of family(m.species)) {
     const lo = caught(sp, sp === m.species ? m.form : 0);
-    if (lo) return Math.max(evolved, lo);
+    // it needs at least one level up to evolve
+    if (lo) return Math.max(evolved, sp === m.species ? lo : lo + 1);
     evolved = Math.max(evolved, EVOLVE[sp] ?? 0);
   }
   return evolved;
@@ -209,7 +233,7 @@ function options(table: Table, m: Mon, prefer: number | null, game = 0, strict =
   const spot = spotOf(game, m);
   if (spot) return [spot];
   // too low for the real spot, or only the other version has it
-  if (strict && game >= 48 && game <= 51 && family(m.species).some((sp) => SPOTS[game][sp] || SPOTS[game ^ 1]?.[sp])) return out;
+  if (strict && game >= 44 && game <= 52 && family(m.species).some((sp) => SPOTS[game][sp] || SPOTS[game ^ 1]?.[sp])) return out;
   if (strict && save && wrongForm(save, game, m)) return out;
   for (const at of Object.keys(table)) {
     if (at === "*") continue;
@@ -237,9 +261,10 @@ function tryGames(save: SaveFile, games: number[], m: Mon, keepPlace: boolean, s
     const safari = SAFARI_SPOTS[GEN_OF[game]] ?? [];
     const off = ([at, a, b]: Spot) =>
       (m.metLevel < a ? a - m.metLevel : m.metLevel > b ? m.metLevel - b : 0) + (safari.includes(at) !== (m.ball === 5) ? 1000 : 0);
-    const [at, lo, hi, ground, relearn, middle] = found.reduce((best, o) => (off(o) < off(best) ? o : best));
+    const [at, lo, hi, ground, relearn, middle, same] = found.reduce((best, o) => (off(o) < off(best) ? o : best));
     if (strict) stoodOn(m, GEN_OF[game] === 4 ? ground ?? 0 : 0);
     if (strict && middle && "scale" in m.x) m.x.scale = 128;
+    if (strict && middle && game === 47) m.x.scale = m.x.height = m.x.weight = 127;
     if (strict && relearn?.length && save.has("relearn")) m.relearn = [...relearn];
     if (safari.length && safari.includes(at)) m.ball = 5;
     else if (safari.length && m.ball === 5) m.ball = 4;
@@ -247,9 +272,44 @@ function tryGames(save: SaveFile, games: number[], m: Mon, keepPlace: boolean, s
     m.metLocation = at;
     m.metLevel = Math.max(lo, Math.min(hi, m.metLevel, m.level));
     m.eggLocation = 0;
+    if (strict) comesWith(save, m, same ?? (GEN_OF[game] >= 6 && !breeds(m.species) && m.species !== 132 ? { p: 3 } : {}));
     return true;
   }
   return false;
+}
+
+// what the game decided for this one, if it's one of those
+export function oneOff(m: Mon): Same | null {
+  if (!m.metLocation || m.metLocation >= 30000) return null;
+  for (const sp of family(m.species)) {
+    const s = SPOTS[m.originGame]?.[m.form && sp === m.species ? `${sp}-${m.form}` : sp] ?? SPOTS[m.originGame]?.[sp];
+    if (s?.[6] && s[0] === m.metLocation && s[1] === m.metLevel) return s[6];
+  }
+  return null;
+}
+
+// legendaries get three perfect ivs from gen 6 on, and some have a lot more than that set in stone
+function comesWith(save: SaveFile, m: Mon, w: Same) {
+  if (w.iv) m.ivs = [...w.iv];
+  else if (w.p) {
+    const best = [0, 1, 2, 3, 4, 5].sort((a, b) => m.ivs[b] - m.ivs[a]).slice(0, w.p);
+    m.ivs = m.ivs.map((v, i) => (best.includes(i) ? save.maxIv : v));
+  }
+  if (w.n !== undefined) m.nature = w.n;
+  if (w.a !== undefined) {
+    m.abilityNum = 1 << w.a;
+    m.ability = save.info(m)?.ai?.[w.a] ?? m.ability;
+  }
+  if (w.t !== undefined && m.x.teraOrig !== undefined) m.x.teraOrig = w.t;
+  if (w.s === 0 && save.isShiny(m)) save.setShiny(m, false);
+  if (w.f) m.fateful = true;
+  if (w.b) m.ball = w.b;
+  // raids hand them over with some dynamax levels already, more the harder it was
+  if (save.monExt === "pk8" && (m.metLocation === 244 || m.metLocation === 162)) {
+    const star = [15, 25, 35, 45, 55].filter((v) => m.metLevel >= v).length;
+    m.x.dynamax = Math.max(m.x.dynamax ?? 0, m.metLocation === 244 ? 8 : [0, 1, 2, 3, 4, 6][star]);
+  }
+  if (save.monExt === "pk8" && m.species === 486) m.x.dynamax = 10;
 }
 
 function transfer(games: number[], m: Mon, at: number) {

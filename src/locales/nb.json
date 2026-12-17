@@ -626,5 +626,6 @@
   "Its nature would have given it the other form": "Naturen dens ville gitt den den andre formen",
   "{name} only evolves at level {level}": "{name} utvikler seg først på nivå {level}",
   "Roaming Pokémon in this game always have almost no IVs, but this one has them": "Omstreifende Pokémon i dette spillet har alltid nesten ingen IV-er, men det har denne",
-  "{name} can't be lower than level {level}, so that's what it is now": "{name} kan ikke være under nivå {level}, så det er nivået den har nå"
+  "{name} can't be lower than level {level}, so that's what it is now": "{name} kan ikke være under nivå {level}, så det er nivået den har nå",
+  "{name} from this game always has its regional form": "{name} fra dette spillet har alltid sin regionale form"
 }

@@ -65,7 +65,9 @@ export async function build({ file, dex, itemGen, maxSpecies, maxMove, maxItem, 
   for (const r of expCsv) exp[+r.growth_rate_id - 1][+r.level] = +r.experience;
   const row = new Map(speciesCsv.map((r) => [+r.id, r]));
 
-  const abilityId = (name) => dex.abilities.get(name).num;
+  // the dex has three of the ruin abilities down as 284
+  const RUIN = { "Tablets of Ruin": 286, "Beads of Ruin": 287 };
+  const abilityId = (name) => RUIN[name] ?? dex.abilities.get(name).num;
   const info = (s, national) => {
     const r = row.get(national);
     const b = s.baseStats;
@@ -104,7 +106,7 @@ export async function build({ file, dex, itemGen, maxSpecies, maxMove, maxItem, 
       });
       entry.fn = forms.map((f) => (f === null ? null : f.name === s.name ? "" : f.forme || f.name.slice(s.name.length + 1)));
       entry.fn = entry.fn.map((label, i) => (label !== null && entry.fn.indexOf(label) < i ? `${label || "Normal"} (alt)` : label));
-      const data = forms.map((f) => (f ? { ...info(f, n), n: RENAME[f.name] ?? f.name } : null));
+      const data = forms.map((f) => (f ? { ...info(f, n), n: RENAME[f.name] ?? f.name.normalize("NFC") } : null));
       if (data.some((d) => d && differs(d, entry))) {
         entry.f = data.map((d) => d ?? null);
         formCount += data.filter(Boolean).length - 1;
@@ -160,7 +162,7 @@ export async function build({ file, dex, itemGen, maxSpecies, maxMove, maxItem, 
   }
 
   const abilities = [];
-  for (const a of dex.abilities.all()) if (a.num > 0 && !a.isNonstandard) abilities[a.num] = a.name;
+  for (const a of dex.abilities.all()) if (a.num > 0 && !a.isNonstandard) abilities[abilityId(a.name)] = a.name;
   for (let i = 0; i < abilities.length; i++) abilities[i] ??= "";
 
   await mkdir(outDir, { recursive: true });
