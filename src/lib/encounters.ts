@@ -7,7 +7,9 @@ type Slot = [number, number, number];
 // a spot can also know what gen 4 says it stood on (or -1 if nobody's seen one there, the game's data just says so), the moves a gift came with, and if it always has the same middle size like one off catches do
 type Spot = [at: number, lo: number, hi: number, ground?: number, relearn?: number[], middle?: number];
 type Table = Record<string, Slot[]>;
-const DATA = raw as unknown as { prevo: Record<string, number>; outbreaks: number[][]; games: Record<string, Table>; dens?: Record<string, number[]>; anywhere?: Record<string, number[]> };
+const DATA = raw as unknown as { prevo: Record<string, number>; outbreaks: number[][]; games: Record<string, Table>; dens?: Record<string, number[]>; sv: { regions: Table; places: Record<string, string> } };
+// scarlet and violet only know the region, every place in it has the same list
+for (const g of [50, 51]) DATA.games[g] = Object.fromEntries(Object.entries(DATA.sv.places).map(([at, region]) => [at, DATA.sv.regions[region]]));
 
 // one catch per species and game that real pokemon have had. the tables say what's possible, this says what's normal
 const SPOTS = rawSpots as unknown as Record<string, Record<string, Spot>>;
@@ -83,6 +85,18 @@ export function wildThere(m: Mon) {
   return (DATA.games[m.originGame]?.[m.metLocation] ?? []).some(([sp, lo, hi]) => fam.includes(sp) && !(lo === 15 && hi === 70) && m.metLevel >= lo && m.metLevel <= hi);
 }
 
+// "5, 30-45" when there's a gap, so it doesn't look like it should've been fine
+function rangeOf(fits: Slot[]) {
+  const runs: [number, number][] = [];
+  for (const [, lo, hi] of [...fits].sort((a, b) => a[1] - b[1])) {
+    const last = runs.at(-1);
+    if (last && lo <= last[1] + 1) last[1] = Math.max(last[1], hi);
+    else runs.push([lo, hi]);
+  }
+  const show = runs.length > 4 ? [[runs[0][0], runs.at(-1)![1]]] : runs;
+  return show.map(([lo, hi]) => (lo === hi ? lo : `${lo}-${hi}`)).join(", ");
+}
+
 export interface EncounterIssue {
   text: string;
   severe: boolean;
@@ -109,19 +123,14 @@ export function encounterIssue(save: SaveFile, m: Mon): EncounterIssue | null {
   const name = save.data.species[m.species]?.n ?? "This Pokémon";
   // event raids came over the internet and arent in the game files, so a den spot only gets a soft warning
   const den = !!DATA.dens?.[m.originGame]?.includes(m.metLocation);
-  // sv event outbreaks drop species outside their usual region, so one that lives somewhere else in the game only gets a soft warning
-  const elsewhere = !!DATA.anywhere?.[m.originGame]?.some((sp) => family(m.species).includes(sp));
-  if (!fits.length) return { text: later ? t("{name} can't be found where it was met in {game}", { name, game }) : t("{name} can't be found at {place} in {game}", { name, place, game }), severe: !den && !elsewhere };
-  // scarlet and violet's levels are left open because of outbreaks, but nothing in paldea is ever level 1
-  if ((m.originGame === 50 || m.originGame === 51) && m.metLevel === 1 && m.metLocation < 130) {
-    return { text: t("Met at level {level}, but it's only found there at level {range}", { level: 1, range: "2-100" }), severe: true };
-  }
+  if (!fits.length) return { text: later ? t("{name} can't be found where it was met in {game}", { name, game }) : t("{name} can't be found at {place} in {game}", { name, place, game }), severe: !den };
   // sos chains wander a few levels off the listed range, lanakila and blush mountain both do it. dexnav in oras goes way over, so oras only gets a floor. let's go spawns one over the top of every range
   const [under, over] = m.originGame >= 30 && m.originGame <= 33 ? [3, 5] : m.originGame === 26 || m.originGame === 27 ? [0, 100] : m.originGame === 42 || m.originGame === 43 ? [0, 1] : [0, 0];
   if (fits.some(([, lo, hi]) => m.metLevel >= lo - under && m.metLevel <= hi + over)) return null;
+  const sv = m.originGame === 50 || m.originGame === 51;
   const lo = Math.min(...fits.map((f) => f[1]));
   const hi = Math.max(...fits.map((f) => f[2]));
-  const range = lo === hi ? lo : `${lo}-${hi}`;
+  const range = sv ? rangeOf(fits) : lo === hi ? lo : `${lo}-${hi}`;
   return { text: later ? t("Met at level {level}, but it's only found there at level {range}", { level: m.metLevel, range }) : t("Met at level {level}, but {place} only has it at level {range}", { level: m.metLevel, place, range }), severe: true };
 }
 
@@ -265,6 +274,15 @@ export function fixEncounter(save: SaveFile, m: Mon) {
     return;
   }
   if (!checked(save, m) || !encounterIssue(save, m)?.severe) return;
+  // every place in a region looks fine to us here, so go with one where it's really been caught
+  if (m.originGame === 50 || m.originGame === 51) {
+    const was = { metLocation: m.metLocation, metLevel: m.metLevel, originGame: m.originGame, relearn: [...m.relearn], x: { ...m.x } };
+    if (placeEncounter(save, m, false, true) && !encounterIssue(save, m)) {
+      if (m.x.obedience !== undefined) m.x.obedience = m.metLevel;
+      return;
+    }
+    Object.assign(m, was);
+  }
   placeEncounter(save, m);
   if (!checked(save, m) || !encounterIssue(save, m)?.severe) return;
   const fits = (ORDER[m.originGame] ?? [m.originGame])

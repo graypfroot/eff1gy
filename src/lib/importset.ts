@@ -3,6 +3,7 @@ import { check, type Learnsets } from "./check";
 import { breeds, lowestLevel, placeEncounter, seenCaught, stoodOn } from "./encounters";
 import { cardsOf, fromCard } from "./fromcard";
 import { buildGift, gifts } from "./giftdb";
+import { AMPED } from "./leftovers";
 import { fixRng, legalize, type LegalizeOptions } from "./legalize";
 import { finish, naturalMoves } from "./likegame";
 import type { Mon, SaveFile } from "./model";
@@ -69,6 +70,8 @@ export function buildSet(save: SaveFile, make: () => Mon, set: ShowdownSet, lear
     const r = dress();
     if ("error" in r) return;
     const m = r.mon;
+    // nobody asked for a nature, so it gets one that goes with the form
+    if (m.species === 849 && !set.nature && AMPED.has(m.nature) !== (m.form === 0)) m.nature = m.statNature = m.form ? 1 : 0;
     if (save.has("origin")) m.originGame = save.ownGame;
     if (!start(m)) return;
     if (!set.moves.length) naturalMoves(save, m, learn);

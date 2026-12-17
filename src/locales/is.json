@@ -622,5 +622,6 @@
   "{name} only gets {move} from breeding, but it didn't hatch with it": "{name} fær {move} aðeins úr ræktun en klaktist ekki út með það",
   "Is marked as made ready for battle, but only Pokémon from older games need that": "Er merktur sem tilbúinn í bardaga en aðeins Pokémon úr eldri leikjum þurfa það",
   "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "Shiny úr Max Lair eru alltaf með sams konar glit en þessi er með annað",
-  "{name} can't be lower than level {level} in Gen 1": "{name} getur ekki verið undir stigi {level} í Gen 1"
+  "{name} can't be lower than level {level} in Gen 1": "{name} getur ekki verið undir stigi {level} í Gen 1",
+  "Its nature would have given it the other form": "Eðli hans hefði gefið honum hitt formið"
 }

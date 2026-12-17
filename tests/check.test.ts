@@ -364,6 +364,31 @@ describe("things only tools leave behind", () => {
     expect(leftovers(s, m, learn)).toEqual([]);
   });
 
+  it("knows Toxtricity's nature picks its form", async () => {
+    const s = await open("swsh");
+    const m = make(s, 849, []);
+    for (const [nature, form] of [[0, 0], [1, 1]]) {
+      m.nature = nature;
+      m.form = form;
+      expect(leftovers(s, m)).toEqual([]);
+      m.form = 1 - form;
+      expect(leftovers(s, m)).toHaveLength(1);
+      leftovers(s, m)[0].fix();
+      expect(m.form).toBe(form);
+    }
+  });
+
+  it("won't have a Gen 1 Dragonite at level 7", async () => {
+    const s = await open("r");
+    const m = make(s, 149, [], 7);
+    s.set({ box: PARTY, index: 0 }, m);
+    const there = (await openSave(s.export(), "r.sav")).get({ box: PARTY, index: 0 })!;
+    expect(leftovers(s, there).map((l) => l.text)).toEqual(["Dragonite can't be lower than level 55 in Gen 1"]);
+    leftovers(s, there)[0].fix();
+    expect(there.level).toBe(55);
+    expect(leftovers(s, there)).toEqual([]);
+  });
+
   it("keeps those bytes when it saves", async () => {
     for (const [kind, key] of [["oras", "memoryBits"], ["swsh", "battleVersion"]]) {
       const s = await open(kind);
@@ -603,12 +628,12 @@ describe("event cards", () => {
   it("doesn't hold HOME's wiped relearn moves against it", async () => {
     const c = card(7, 382, "ウルトラ Shiny Kyogre");
     const usum = await open("usum");
-    const m = fromCard(usum, c, 33);
+    const m = fromCard(usum, c, 32);
     expect(eventCard(usum, m)).not.toBeNull();
     m.relearn = [0, 0, 0, 0];
     expect(fits(usum, m)?.severe).toBe(true);
     const sv = await open("sv");
-    const there = fromCard(sv, c, 33);
+    const there = fromCard(sv, c, 32);
     there.relearn = [0, 0, 0, 0];
     expect(fits(sv, there)).toBeUndefined();
     expect(eventCard(sv, there)?.title).toBe(c.title);
@@ -1525,20 +1550,36 @@ describe("crystal catch data", () => {
 });
 
 describe("scarlet/violet encounters", () => {
-  const wildSV = async (species: number, at: number, origin = 50) => {
+  const wildSV = async (species: number, at: number, origin = 50, level = 30) => {
     const s = await open("sv");
     const m = make(s, species, [33], 50);
-    Object.assign(m, { originGame: origin, metLocation: at, metLevel: 30, eggLocation: 0, fateful: false });
+    Object.assign(m, { originGame: origin, metLocation: at, metLevel: level, eggLocation: 0, fateful: false });
     return { s, m };
   };
 
   it("knows paldea, kitakami and blueberry", async () => {
-    for (const [sp, at] of [[906, 70], [25, 6], [1007, 124], [1017, 158], [1024, 124], [999, 20]] as const) {
-      const { s, m } = await wildSV(sp, at);
+    for (const [sp, at, level] of [[906, 80, 5], [25, 6, 12], [1007, 124, 68], [1017, 158, 70], [1024, 124, 85], [999, 20, 10]] as const) {
+      const { s, m } = await wildSV(sp, at, 50, level);
       expect(encounterIssue(s, m), `${sp}@${at}`).toBeNull();
     }
     const raid = await wildSV(6, 30024);
     expect(encounterIssue(raid.s, raid.m)).toBeNull();
+  });
+
+  it("knows how high they get", async () => {
+    const odd = await wildSV(132, 28, 51, 39);
+    expect(encounterIssue(odd.s, odd.m)).toMatchObject({ text: "Met at level 39, but West Province (Area Three) only has it at level 28-35", severe: true });
+    const one = await wildSV(48, 30, 50, 1);
+    expect(encounterIssue(one.s, one.m)).toMatchObject({ severe: true });
+    const starter = await wildSV(912, 12, 51, 12);
+    expect(encounterIssue(starter.s, starter.m)?.text).toBe("Met at level 12, but South Province (Area Two) only has it at level 5");
+  });
+
+  it("puts one somewhere real when asked to", async () => {
+    const { s, m } = await wildSV(912, 12, 51, 12);
+    legalize(s, m, await loadLearnsets(s));
+    expect([m.metLocation, m.metLevel, m.originGame]).toEqual([80, 5, 51]);
+    expect(encounterIssue(s, m)).toBeNull();
   });
 
   it("lets version exclusives through since events swapped them", async () => {
@@ -1546,9 +1587,9 @@ describe("scarlet/violet encounters", () => {
     expect(encounterIssue(s, m)).toBeNull();
   });
 
-  it("only warns when the species lives in another region", async () => {
+  it("flags species from another region", async () => {
     const { s, m } = await wildSV(4, 20);
-    expect(encounterIssue(s, m)).toMatchObject({ severe: false });
+    expect(encounterIssue(s, m)).toMatchObject({ severe: true });
   });
 
   it("flags species sv never has outside raids and gifts", async () => {

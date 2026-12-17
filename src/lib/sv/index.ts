@@ -38,7 +38,9 @@ const CONFIG: SCConfig = {
   maxGame: 51,
   features: ["ribbons", "item", "friendship", "pid", "ec", "sid", "trainerGender", "met", "metDate", "eggMet",
     "relearn", "egg", "fateful", "nicknamed", "statNature", "otGender", "language", "origin", "ball", "markings"],
-  metLocation: 6,
+  starter: 906,
+  firstMove: 10,
+  metLocation: 80,
 };
 
 const POUCHES: IndexedPouch[] = [

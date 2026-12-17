@@ -622,5 +622,6 @@
   "{name} only gets {move} from breeding, but it didn't hatch with it": "{name}只能通过培育学会{move}，但它孵化时并不会",
   "Is marked as made ready for battle, but only Pokémon from older games need that": "被标记为已做好对战准备，但只有来自旧作的宝可梦才需要",
   "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "极巨巢穴的异色宝可梦闪光类型总是相同，而它的不一样",
-  "{name} can't be lower than level {level} in Gen 1": "在第一世代中，{name}的等级不可能低于{level}"
+  "{name} can't be lower than level {level} in Gen 1": "在第一世代中，{name}的等级不可能低于{level}",
+  "Its nature would have given it the other form": "按它的性格，应该是另一种样子"
 }

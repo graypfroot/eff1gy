@@ -440,7 +440,6 @@ const heartgold = repo("pokeheartgold", [
 }
 
 const denSpots = {};
-const anywhere = {};
 {
   const csv = async (name) => {
     const res = await fetch(`https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/${name}.csv`);
@@ -529,15 +528,16 @@ const anywhere = {};
 }
 
 {
-  for (const file of ["gen5-encounters.json", "gen6-encounters.json", "lgpe-encounters.json", "za-encounters.json", "pla-encounters.json", "sv-encounters.json"]) {
+  for (const file of ["gen5-encounters.json", "gen6-encounters.json", "lgpe-encounters.json", "za-encounters.json", "pla-encounters.json"]) {
     const dumped = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "data", file), "utf8"));
-    const { anywhere: elsewhere, ...rest } = dumped;
-    if (elsewhere) for (const g of Object.keys(rest)) anywhere[g] = elsewhere;
-    for (const [g, places] of Object.entries(rest)) {
+    for (const [g, places] of Object.entries(dumped)) {
       for (const [at, list] of Object.entries(places)) for (const [sp, lo, hi] of list) add(Number(g), at === "*" ? "*" : Number(at), sp, lo, hi);
     }
   }
 }
+
+// scarlet and violet share one list per region, so that's how it's kept
+const sv = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "data", "sv-encounters.json"), "utf8"));
 
 {
   const L5 = JSON.parse(readFileSync(join(dirname(out), "gen5.json"), "utf8")).locations;
@@ -717,7 +717,7 @@ for (const [g, at] of [[3, 210], [4, 183], [5, 183]]) if (games[g]?.[at]) games[
 for (const g of [10, 11, 12]) if (games[g]?.[86]) delete games[g][86];
 
 for (const t of Object.values(games)) for (const list of Object.values(t)) list.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-await writeFile(out, JSON.stringify({ prevo, outbreaks: outbreakList, games, dens: denSpots, anywhere }));
+await writeFile(out, JSON.stringify({ prevo, outbreaks: outbreakList, games, dens: denSpots, sv }));
 const count = Object.values(games).reduce((n, t) => n + Object.values(t).reduce((k, l) => k + l.length, 0), 0);
 console.log(`${count} encounter entries for games ${Object.keys(games).join(", ")}`);
 if (missing.size) console.log("unknown species:", [...missing].join(" "));

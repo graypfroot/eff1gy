@@ -11,6 +11,8 @@ export interface Leftover {
   fix: () => void;
 }
 
+// toxel turns into the loud one with these natures and the quiet one with the rest
+export const AMPED = new Set([0, 2, 3, 4, 6, 8, 9, 11, 13, 14, 19, 22, 24]);
 const MAX_LAIR = 244;
 // nothing feels like this about being met, hatched or traded for
 const NO_FEELING = new Set([1, 10, 12, 13, 16, 17, 19, 20, 21, 22]);
@@ -56,6 +58,10 @@ export function leftovers(save: SaveFile, m: Mon, learn?: Learnsets | null): Lef
         });
       }
     }
+  }
+
+  if (m.species === 849 && (m.form === 0) !== AMPED.has(save.nature(m)) && m.form < 2) {
+    out.push({ text: t("Its nature would have given it the other form"), fix: () => { m.form = 1 - m.form; save.fixup(m); } });
   }
 
   if (save.monExt === "pk8" && own(44, 45)) {

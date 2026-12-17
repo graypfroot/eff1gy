@@ -622,5 +622,6 @@
   "{name} only gets {move} from breeding, but it didn't hatch with it": "{name} saa liikkeen {move} vain kasvattamalla, mutta se ei kuoriutunut sen kanssa",
   "Is marked as made ready for battle, but only Pokémon from older games need that": "Merkitty taisteluvalmiiksi, mutta vain vanhempien pelien Pokémon tarvitsevat sitä",
   "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "Max Lairin shinyillä on aina samanlainen kimallus, ja tällä on erilainen",
-  "{name} can't be lower than level {level} in Gen 1": "{name} ei voi olla alle tason {level} Gen 1:ssä"
+  "{name} can't be lower than level {level} in Gen 1": "{name} ei voi olla alle tason {level} Gen 1:ssä",
+  "Its nature would have given it the other form": "Sen luonne olisi antanut sille toisen muodon"
 }

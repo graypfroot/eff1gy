@@ -32,6 +32,7 @@ export interface SCConfig {
   metLocation: number;
   languages?: Option[];
   starter?: number;
+  firstMove?: number;
 }
 
 export const PER_BOX = 30;
@@ -452,7 +453,7 @@ export abstract class SCSave extends SaveFile {
     m.ability = info?.ai?.[0] ?? 0;
     this.fixup(m);
     if (this.canSetGender(m)) m.genderId = (rand32() & 0xff) < (info?.g ?? 127) ? 1 : 0;
-    this.setMove(m, 0, 33);
+    this.setMove(m, 0, this.cfg.firstMove ?? 33);
     placeEncounter(this, m, true);
     if (m.x.obedience !== undefined) m.x.obedience = m.metLevel;
     return m;
