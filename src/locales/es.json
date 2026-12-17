@@ -623,5 +623,8 @@
   "Is marked as made ready for battle, but only Pokémon from older games need that": "Está marcado como preparado para combatir, pero solo lo necesitan los Pokémon de juegos anteriores",
   "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "Los shiny de la Dinaguarida siempre tienen el mismo tipo de brillo, y el de este es distinto",
   "{name} can't be lower than level {level} in Gen 1": "{name} no puede estar por debajo del nivel {level} en la Gen 1",
-  "Its nature would have given it the other form": "Su naturaleza le habría dado la otra forma"
+  "Its nature would have given it the other form": "Su naturaleza le habría dado la otra forma",
+  "{name} only evolves at level {level}": "{name} no evoluciona hasta el nivel {level}",
+  "Roaming Pokémon in this game always have almost no IVs, but this one has them": "Los Pokémon errantes de este juego casi no tienen IV, y este sí",
+  "{name} can't be lower than level {level}, so that's what it is now": "{name} no puede estar por debajo del nivel {level}, así que ahora tiene ese nivel"
 }

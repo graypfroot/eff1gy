@@ -1,6 +1,6 @@
 import GEN1_LEVELS from "../data/gen1-levels.json";
 import type { Learnsets } from "./check";
-import { caughtEvolved, family } from "./encounters";
+import { caughtEvolved, evolvedAt, family } from "./encounters";
 import { t } from "./i18n";
 import type { Mon, SaveFile } from "./model";
 
@@ -27,6 +27,15 @@ export function leftovers(save: SaveFile, m: Mon, learn?: Learnsets | null): Lef
   const lowest = save.gen === 1 ? GEN1_LEVELS[m.species] ?? 0 : 0;
   if (m.level < lowest && m.raw && m.exp > 0 && family(m.species).some((sp) => save.data.species[sp]?.c === m.raw![7])) {
     out.push({ text: t("{name} can't be lower than level {level} in Gen 1", { name: save.data.species[m.species]?.n ?? "", level: lowest }), fix: () => save.setLevel(m, lowest) });
+  }
+
+  const evo = evolvedAt(save, m);
+  if (m.level < evo.level) {
+    out.push({ text: t("{name} only evolves at level {level}", { name: evo.species === m.species ? save.data.species[family(m.species)[1]]?.n ?? "" : save.data.species[family(evo.species)[1]]?.n ?? "", level: evo.level }), fix: () => save.setLevel(m, evo.level) });
+  }
+
+  if (save.gen === 3 && brokenRoamer(m) && (m.ivs[1] > 7 || m.ivs.slice(2).some(Boolean))) {
+    out.push({ text: t("Roaming Pokémon in this game always have almost no IVs, but this one has them"), fix: () => breakRoamer(m) });
   }
 
   if (save.gen === 2) {
@@ -74,6 +83,13 @@ export function leftovers(save: SaveFile, m: Mon, learn?: Learnsets | null): Lef
     }
   }
   return out;
+}
+
+// ruby, sapphire, firered and leafgreen only remember the first 8 bits of a roamer's ivs, the rest turns into 0
+export const brokenRoamer = (m: Mon) => !m.fateful && ((m.originGame <= 2 && m.metLevel === 40 && (m.species === 380 || m.species === 381)) ||
+  ((m.originGame === 4 || m.originGame === 5) && m.metLevel === 50 && m.species >= 243 && m.species <= 245));
+export function breakRoamer(m: Mon) {
+  m.ivs = [m.ivs[0], m.ivs[1] & 7, 0, 0, 0, 0];
 }
 
 // wormadam is always a girl, but what it evolved from could have been either and that's still in its pid

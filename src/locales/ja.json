@@ -623,5 +623,8 @@
   "Is marked as made ready for battle, but only Pokémon from older games need that": "バトル用に調整済みになっていますが、それが必要なのは昔のゲームのポケモンだけです",
   "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "マックスダイ巣穴の色違いは必ず同じ種類の光り方をしますが、これは違います",
   "{name} can't be lower than level {level} in Gen 1": "第1世代の{name}はレベル{level}より低くなりません",
-  "Its nature would have given it the other form": "この性格なら、もう一方のすがたになるはずです"
+  "Its nature would have given it the other form": "この性格なら、もう一方のすがたになるはずです",
+  "{name} only evolves at level {level}": "{name}はレベル{level}にならないと進化しません",
+  "Roaming Pokémon in this game always have almost no IVs, but this one has them": "このゲームの徘徊ポケモンは個体値がほとんど0になりますが、これは違います",
+  "{name} can't be lower than level {level}, so that's what it is now": "{name}はレベル{level}より低くならないので、そのレベルにしました"
 }

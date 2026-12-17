@@ -1,6 +1,8 @@
 import { t } from "./i18n";
 import raw from "../data/encounters.json";
 import rawSpots from "../data/spots.json";
+import GEN1_LEVELS from "../data/gen1-levels.json";
+import rawEvolve from "../data/evolve-levels.json";
 import type { Mon, SaveFile } from "./model";
 
 type Slot = [number, number, number];
@@ -14,7 +16,7 @@ for (const g of [50, 51]) DATA.games[g] = Object.fromEntries(Object.entries(DATA
 // one catch per species and game that real pokemon have had. the tables say what's possible, this says what's normal
 const SPOTS = rawSpots as unknown as Record<string, Record<string, Spot>>;
 // the ones that roam the whole map can be met on any route, so they get one
-const ROAM: Record<number, number> = { 1: 25, 2: 25, 3: 25, 4: 101, 5: 101, 7: 177, 8: 177, 10: 20, 11: 20, 12: 20, 20: 18, 21: 18 };
+export const ROAM: Record<number, number> = { 1: 25, 2: 25, 3: 25, 4: 101, 5: 101, 7: 177, 8: 177, 10: 20, 11: 20, 12: 20, 20: 18, 21: 18 };
 const FLOCCESY = 122;
 
 const PAL_PARK = 55;
@@ -161,10 +163,43 @@ function spotOf(game: number, m: Mon): Spot | null {
 
 export const seenCaught = (save: SaveFile, m: Mon) => (ORDER[save.ownGame] ?? [save.ownGame]).some((g) => { const s = spotOf(g, m); return !!s && s[3] !== -1; });
 
-// the lowest level this exact pokemon is ever caught at, 0 if nobody knows
+const EVOLVE = rawEvolve as Record<string, number>;
+const WOBBUFFET = 202;
+
+// how high it has to be to have evolved this far, 0 if it was caught like this or nobody can tell
+export function evolvedAt(save: SaveFile, m: Mon) {
+  if (save.gen < 3 || m.isEgg || m.fateful) return { level: 0, species: 0 };
+  const hatched = (save.gen === 3 && m.metLevel === 0) || (m.eggLocation > 0 && m.eggLocation !== 0xffff);
+  const table = hatched ? null : checked(save, m);
+  if ((!hatched && !table) || fromOutbreak(m)) return { level: 0, species: 0 };
+  const here = table ? [...(table[m.metLocation] ?? []), ...(table["*"] ?? [])] : [];
+  let level = 0, species = 0;
+  for (const sp of family(m.species)) {
+    // wynaut only hatches with an incense, without one it's a wobbuffet right away
+    if (hatched && sp === WOBBUFFET) break;
+    if (here.some(([x, lo, hi]) => (x === sp || x === 0) && m.metLevel >= lo && m.metLevel <= hi + 5)) break;
+    if ((EVOLVE[sp] ?? 0) > level) [level, species] = [EVOLVE[sp], sp];
+  }
+  return { level, species };
+}
+
+// the lowest level this exact pokemon ever is in the game, caught or evolved. 0 if nobody knows
 export function lowestLevel(save: SaveFile, m: Mon) {
-  const all = (ORDER[save.ownGame] ?? [save.ownGame]).map((g) => SPOTS[g]?.[m.form ? `${m.species}-${m.form}` : m.species]?.[1] ?? 0).filter(Boolean);
-  return all.length ? Math.min(...all) : 0;
+  if (save.gen === 1) return GEN1_LEVELS[m.species] ?? 0;
+  const games = save.gen === 2 ? ["c2"] : ORDER[save.ownGame] ?? [save.ownGame];
+  const caught = (sp: number, form = 0) => {
+    const all = save.gen === 2
+      ? Object.values(DATA.games.c2 ?? {}).flat().filter(([x]) => x === sp).map(([, lo]) => lo)
+      : games.map((g) => SPOTS[g]?.[form ? `${sp}-${form}` : sp]?.[1] ?? 0).filter(Boolean);
+    return all.length ? Math.min(...all) : 0;
+  };
+  let evolved = 0;
+  for (const sp of family(m.species)) {
+    const lo = caught(sp, sp === m.species ? m.form : 0);
+    if (lo) return Math.max(evolved, lo);
+    evolved = Math.max(evolved, EVOLVE[sp] ?? 0);
+  }
+  return evolved;
 }
 
 function options(table: Table, m: Mon, prefer: number | null, game = 0, strict = false, save?: SaveFile) {

@@ -92,7 +92,10 @@ export function buildSet(save: SaveFile, make: () => Mon, set: ShowdownSet, lear
   if (score() && eggs && !early) build((m) => hatch(save, m));
   // some only come at a higher level than that, and a level 50 mewtwo isn't worth turning it down over
   const floor = lowestLevel(save, want);
-  if (score() >= 1e4 && floor > want.level) build((m) => { save.setLevel(m, floor); return placeEncounter(save, m, false, true); });
+  if (score() >= 1e4 && floor > want.level) {
+    if (eggs) build((m) => { save.setLevel(m, floor); return hatch(save, m); });
+    if (score() >= 1e4) build((m) => { save.setLevel(m, floor); return placeEncounter(save, m, false, true); });
+  }
   if (score() >= 1e4) {
     for (const c of cardsOf(save, want.species)) {
       const m = fromCard(save, make, c, set.moves.length ? want : { ...want, moves: [0, 0, 0, 0] }, learn);
@@ -130,6 +133,7 @@ export function buildSet(save: SaveFile, make: () => Mon, set: ShowdownSet, lear
   const warnings = [...plain.warnings];
   const name = save.data.species[want.species]?.n ?? set.species;
   for (const mv of want.moves) if (mv && !won.mon.moves.includes(mv)) warnings.push(t("{name} cannot learn {move}", { name, move: save.data.moves[mv]?.n ?? mv }));
+  if (won.mon.level > want.level) warnings.push(t("{name} can't be lower than level {level}, so that's what it is now", { name, level: won.mon.level }));
   if (won.score >= 1e6) warnings.push(t("{n} couldn't be made legal", { n: name }));
   return { mon: won.mon, warnings };
 }

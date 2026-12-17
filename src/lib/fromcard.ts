@@ -76,7 +76,7 @@ export function fromCard(save: SaveFile, make: () => Mon, c: Card, want: Mon | n
     m.friendship = m.x.htFriendship = firstFriendship(save, c.sp);
     if ("otFriendship" in m.x || save.gen >= 8) m.x.otFriendship = m.friendship;
   }
-  if (save.gen >= 6 && c.rib?.length) m.ribbons = c.rib.map((r) => MODERN[r]).filter(Boolean);
+  if (save.gen >= 5 && c.rib?.length) m.ribbons = c.rib.map((r) => MODERN[r]).filter(Boolean);
   save.fixup(m);
   m.dirty = true;
   return m;

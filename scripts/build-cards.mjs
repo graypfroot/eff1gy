@@ -108,6 +108,9 @@ function cardSwitch(b, set) {
   };
 }
 
+// gen 5 cards list theirs in another order, matched against real event pokemon the same way
+const RIBBON5 = { 0: 22, 1: 23, 2: 24, 3: 25, 4: 26, 5: 27, 6: 28, 7: 29, 8: 30, 9: 31, 10: 32, 11: 36 };
+
 function card5(b) {
   const species = b.readUInt16LE(0x1a);
   if (b[0xb3] !== 1 || !species) return null;
@@ -137,7 +140,7 @@ function card5(b) {
     relearn: [0, 0, 0, 0],
     lang: b[0x1d],
     game: 0,
-    rib: [],
+    rib: Object.entries(RIBBON5).filter(([bit]) => (b.readUInt16LE(0x0c) >> bit) & 1).map(([, r]) => r),
   };
 }
 

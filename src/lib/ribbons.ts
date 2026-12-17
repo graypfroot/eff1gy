@@ -16,7 +16,7 @@ export const GEN3_OTHER = [
 export const DS_SINNOH = [
   "Sinnoh Champion", "Ability", "Great Ability", "Double Ability", "Multi Ability", "Pair Ability", "World Ability",
   "Alert", "Shock", "Downcast", "Careless", "Relax", "Snooze", "Smile", "Gorgeous", "Royal", "Gorgeous Royal",
-  "Footprint", "Record", "Event", "Legend", "Birthday", "Special", "Souvenir", "Wishing", "World Champion", "Classic", "Premier",
+  "Footprint", "Record", "Event", "Legend", "World Champion", "Birthday", "Special", "Souvenir", "Wishing", "Classic", "Premier",
 ];
 export const DS_HOENN = [...HOENN_CONTEST, ...GEN3_OTHER];
 

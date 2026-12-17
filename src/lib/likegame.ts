@@ -28,7 +28,9 @@ const HATCHED = 2;
 const BANKED = 4;
 
 // these only evolve by being traded, so someone else always had them for a moment
-const TRADED = new Set([65, 68, 76, 94, 186, 199, 208, 212, 230, 233, 367, 368, 464, 466, 467, 474, 475, 477, 526, 534, 589, 617, 683, 685]);
+const TRADED = new Set([65, 68, 76, 94, 186, 199, 208, 212, 230, 233, 367, 368, 464, 466, 467, 474, 475, 477, 526, 534, 589, 617, 683, 685, 709, 711]);
+// before gen 5 feebas wants to be pretty, after that it wants a trade
+const MILOTIC = 350;
 const FRIEND = "Eff1gy";
 
 // how much it likes you before you've done anything. nearly all of them start the same
@@ -116,7 +118,7 @@ export function finish(save: SaveFile, m: Mon, learn: Learnsets | null) {
     m.x.htGender = save.trainer.gender & 1;
     m.x.htFriendship = m.friendship;
     remember(m, "ht", BANKED, 0);
-  } else if (TRADED.has(m.species) && m.x.handler !== undefined && !m.xs.htName && save.monExt !== "pa8") {
+  } else if ((TRADED.has(m.species) || m.species === MILOTIC) && m.x.handler !== undefined && !m.xs.htName && save.monExt !== "pa8") {
     m.xs.htName = FRIEND;
     m.x.htGender = 0;
     m.x.htFriendship = 70;

@@ -623,5 +623,8 @@
   "Is marked as made ready for battle, but only Pokémon from older games need that": "Merkitty taisteluvalmiiksi, mutta vain vanhempien pelien Pokémon tarvitsevat sitä",
   "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "Max Lairin shinyillä on aina samanlainen kimallus, ja tällä on erilainen",
   "{name} can't be lower than level {level} in Gen 1": "{name} ei voi olla alle tason {level} Gen 1:ssä",
-  "Its nature would have given it the other form": "Sen luonne olisi antanut sille toisen muodon"
+  "Its nature would have given it the other form": "Sen luonne olisi antanut sille toisen muodon",
+  "{name} only evolves at level {level}": "{name} kehittyy vasta tasolla {level}",
+  "Roaming Pokémon in this game always have almost no IVs, but this one has them": "Tämän pelin vaeltavilla Pokémoneilla ei ole juuri lainkaan IV-arvoja, mutta tällä on",
+  "{name} can't be lower than level {level}, so that's what it is now": "{name} ei voi olla alle tason {level}, joten se on nyt sillä tasolla"
 }

@@ -623,5 +623,8 @@
   "Is marked as made ready for battle, but only Pokémon from older games need that": "Er merktur sem tilbúinn í bardaga en aðeins Pokémon úr eldri leikjum þurfa það",
   "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "Shiny úr Max Lair eru alltaf með sams konar glit en þessi er með annað",
   "{name} can't be lower than level {level} in Gen 1": "{name} getur ekki verið undir stigi {level} í Gen 1",
-  "Its nature would have given it the other form": "Eðli hans hefði gefið honum hitt formið"
+  "Its nature would have given it the other form": "Eðli hans hefði gefið honum hitt formið",
+  "{name} only evolves at level {level}": "{name} þróast ekki fyrr en á stigi {level}",
+  "Roaming Pokémon in this game always have almost no IVs, but this one has them": "Flökku-Pokémon í þessum leik eru alltaf með næstum engin IV en þessi er með þau",
+  "{name} can't be lower than level {level}, so that's what it is now": "{name} getur ekki verið undir stigi {level}, svo hann er á því stigi núna"
 }

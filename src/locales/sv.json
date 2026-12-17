@@ -623,5 +623,8 @@
   "Is marked as made ready for battle, but only Pokémon from older games need that": "Är märkt som gjord redo för strid, men bara Pokémon från äldre spel behöver det",
   "Shinies from the Max Lair always have the same kind of sparkle, and this one's is different": "Shinies från Max Lair har alltid samma sorts glitter, och den här har ett annat",
   "{name} can't be lower than level {level} in Gen 1": "{name} kan inte vara under nivå {level} i Gen 1",
-  "Its nature would have given it the other form": "Dess natur skulle ha gett den den andra formen"
+  "Its nature would have given it the other form": "Dess natur skulle ha gett den den andra formen",
+  "{name} only evolves at level {level}": "{name} utvecklas först på nivå {level}",
+  "Roaming Pokémon in this game always have almost no IVs, but this one has them": "Kringströvande Pokémon i det här spelet har alltid nästan inga IV:n, men det har den här",
+  "{name} can't be lower than level {level}, so that's what it is now": "{name} kan inte vara under nivå {level}, så det är nivån den har nu"
 }
