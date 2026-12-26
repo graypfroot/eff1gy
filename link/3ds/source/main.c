@@ -484,14 +484,14 @@ static Reply run(const char *cmd, const u8 *body, u32 bodyLen) {
 				snprintf(status, sizeof(status), lost ? "Cartridge write failed. Backup is on the SD card." : "Cartridge write failed, old save put back.");
 				return nope(lost ? "the cartridge write failed, the old save is in sd:/eff1gy/backups" : "the cartridge write failed, the old save was put back");
 			}
-			snprintf(status, sizeof(status), "Saved %s. Old save backed up.", f->name);
+			snprintf(status, sizeof(status), "Saved %s", f->name);
 			return fine(NULL, 0);
 		}
 		if (readSave(f->id, f->media, old, &now)) return nope("can't read the current save");
 		if (now != size) return nope("that save is the wrong size for this game");
 		backup(f, old, now);
 		if (writeSave(f->id, f->media, body, size)) return nope("couldn't write the save");
-		snprintf(status, sizeof(status), "Saved %s. Old save backed up.", f->name);
+		snprintf(status, sizeof(status), "Saved %s", f->name);
 		return fine(NULL, 0);
 	}
 
@@ -622,24 +622,23 @@ static void draw(u32 ip) {
 	consoleClear();
 	printf("\x1b[1;1HEff1gy Link\n\n");
 	if (!ip) {
-		printf("Connect this 3DS to Wi-Fi,\nthen open Eff1gy Link again.\n");
+		printf("Not connected to Wi-Fi\n");
 	} else {
 		struct in_addr a = {ip};
-		printf("Open Eff1gy on your PC, it finds\nthis 3DS on its own.\n\n");
 		printf("This 3DS: %s\n", inet_ntoa(a));
 		printf("Code: %s\n\n", code);
 		if (remoteOn) {
-			printf("Phone or browser: scan the QR code,\nor type this code in Eff1gy\n");
+			printf("Internet code:\n");
 			printf("  \x1b[1m%.4s-%.4s\x1b[0m\n", remote.code, remote.code + 4);
 			printf("%s\n\n", remote.note);
-		} else printf("Y: use Eff1gy from a phone or browser\n\n");
+		} else printf("Y: internet mode on\n\n");
 	}
 	printf("Saves:\n");
 	if (!foundCount) printf("  none found\n");
 	for (int i = 0; i < foundCount; i++)
 		printf("  %s%s\n", found[i].name, (int)found[i].media == DS_CARD ? " (DS card)" : found[i].media == MEDIATYPE_GAME_CARD ? " (card)" : "");
 	printf("\n%s\n", status);
-	if (asking) printf("\n\x1b[1mA phone or browser wants to connect.\nA: allow   B: refuse\x1b[0m\n");
+	if (asking) printf("\n\x1b[1mLet a phone or browser in?\nA: yes   B: no\x1b[0m\n");
 	printf("\x1b[29;1HSTART: exit%s", remoteOn ? "   Y: internet mode off" : "");
 }
 

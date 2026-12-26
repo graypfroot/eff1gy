@@ -50,6 +50,8 @@ export interface Desktop {
   backup(path: string, keep?: number): Promise<boolean>;
   pathFor(file: File): string;
   info(): Promise<{ version: string; platform: string; packaged: boolean }>;
+  accent?(): Promise<string>;
+  onAccent?(fn: (color: string) => void): () => void;
   official?(): Promise<boolean>;
   openBackups(): Promise<string>;
   checkUpdates(): Promise<UpdateStatus>;

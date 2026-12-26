@@ -6,8 +6,11 @@ import "./styles.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { followAccent } from "./accent";
 import { loadLanguage, resolve } from "./locale";
 import { getSettings } from "./settings";
+
+followAccent();
 
 void loadLanguage(resolve(getSettings().language))
   .catch(() => {})

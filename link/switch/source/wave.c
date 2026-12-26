@@ -14,8 +14,8 @@
 #define TAU 6.28318530718
 
 static const int BACK[3] = {18, 18, 21};
-// a quarter of the gold, so the math below fits in 16 bits and the switch can do 8 spots at a time
-static const int TINT[3] = {38, 28, 12};
+// a quarter of the blue, so the math below fits in 16 bits and the switch can do 8 spots at a time
+static const int TINT[3] = {20, 31, 44};
 // hides the steps between dark shades, they're easy to see on a big tv
 static const uint8_t DITHER[8][8] = {
 	{0, 128, 32, 160, 8, 136, 40, 168}, {192, 64, 224, 96, 200, 72, 232, 104}, {48, 176, 16, 144, 56, 184, 24, 152}, {240, 112, 208, 80, 248, 120, 216, 88},
@@ -98,7 +98,7 @@ static void sparks(double t, uint8_t *out, size_t stride, const uint8_t *layer) 
 				if (a < 0.01f || !through) continue;
 				uint8_t *p = out + j * stride + k * 4;
 				int much = (int)(a * through);
-				p[0] += (255 - p[0]) * much / 255, p[1] += (238 - p[1] > 0 ? 238 - p[1] : 0) * much / 255, p[2] += (190 - p[2] > 0 ? 190 - p[2] : 0) * much / 255;
+				p[0] += (225 - p[0] > 0 ? 225 - p[0] : 0) * much / 255, p[1] += (238 - p[1] > 0 ? 238 - p[1] : 0) * much / 255, p[2] += (255 - p[2]) * much / 255;
 			}
 	}
 }

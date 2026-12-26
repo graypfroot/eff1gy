@@ -266,7 +266,7 @@ export function App() {
     const l = doc?.link;
     const s = doc?.save;
     if (!s || !canLive(s) || (!l && !desktop)) return;
-    if (unsaved && !window.confirm(t("Going live swaps your boxes for what's in the game right now. Box edits you haven't saved will be lost."))) return;
+    if (unsaved && !window.confirm(t("Box edits you haven't saved will be lost."))) return;
     setRamBusy(true);
     try {
       const { stride, end, slots } = s.liveLayout();
@@ -440,7 +440,7 @@ export function App() {
       }
       if (!next.checksOk) toast(t("This save has checksum errors"), true);
     } catch (e) {
-      toast(`${said(e)} · ${t("Try File > Holding an Eff1gy")}`, true);
+      toast(said(e), true);
     }
   }, [toast]);
 
@@ -480,7 +480,7 @@ export function App() {
           if (edits.current === at) setDoc({ save: sent, path: "", link: l });
           setUnsaved(edits.current !== at);
         }
-        toast(t("Saved to your {console}. Start the game to see your changes.", { console: l.console }));
+        toast(t("Saved to your {console}.", { console: l.console }));
         return;
       }
       let path = doc.path;
@@ -758,7 +758,7 @@ export function App() {
   const unlockClothes = useCallback(() => {
     if (!save) return;
     const n = save.clothesLeft();
-    if (n === null) return toast(t("This save is from an older version of the game. Update the game, save in it, then try again."), true);
+    if (n === null) return toast(t("This save is from an older version of the game."), true);
     if (!n) return toast(t("Nothing new to unlock"));
     save.allClothes = true;
     changed();
@@ -797,8 +797,7 @@ export function App() {
   const cutMon = useCallback(() => {
     if (!mon || !sel || !save) return;
     setCut(mon);
-    toast(t("Paste it into the slot you want"));
-  }, [mon, sel, save, toast]);
+  }, [mon, sel, save]);
 
   const move = useCallback((from: Loc, to: Loc, copyIt = false) => {
     if (!save) return;
@@ -1127,7 +1126,7 @@ export function App() {
       {unofficial && (
         <div className="unofficial" role="alert">
           <Icon name="alert" size={18} />
-          <span><b>{t("This isn't the official Eff1gy.")}</b> {t("Someone changed or rebuilt this copy, so it might not be safe. The real one is free at github.com/graypfroot/eff1gy.")}</span>
+          <span><b>{t("This isn't the official Eff1gy.")}</b></span>
           <button className="btn sm" onClick={() => window.open(OFFICIAL_URL, "_blank")}>{t("Get the official version")}</button>
         </div>
       )}
@@ -1135,7 +1134,7 @@ export function App() {
       {save && (ram || ramBusy) && (
         <div className="livebar" role="status">
           <Icon name={ram ? "check" : "box"} size={16} />
-          {ram ? <span><b>{t("Live in {game}.", { game: ram.game })}</b> {t("Box edits go straight into the game. Save in the game when you're done.")}</span>
+          {ram ? <span><b>{t("Live in {game}.", { game: ram.game })}</b></span>
             : <span>{t("Looking for the boxes in the game...")}</span>}
           {ram && <button className="btn sm ghost" onClick={stopLive}>{t("Stop")}</button>}
         </div>
@@ -1144,8 +1143,8 @@ export function App() {
       {save && liveNote && (
         <div className={"livebar" + (liveNote === "restart" ? "" : " warn")} role="status">
           <Icon name={liveNote === "restart" ? "check" : "alert"} size={16} />
-          {liveNote === "restart" && <span><b>{t("Saved.")}</b> {t("Restart the game in {emulator} so it loads your changes. If it saves before that, it'll overwrite them.", { emulator: doc?.emulator || t("your emulator") })}</span>}
-          {liveNote === "overwrote" && <span><b>{t("The game overwrote your changes.")}</b> {t("It saved before it was restarted.")}</span>}
+          {liveNote === "restart" && <span><b>{t("Saved.")}</b> {t("Restart the game in {emulator} so it loads your changes.", { emulator: doc?.emulator || t("your emulator") })}</span>}
+          {liveNote === "overwrote" && <span><b>{t("The game overwrote your changes.")}</b></span>}
           {liveNote === "conflict" && <span><b>{t("The game just saved this file")}</b> {t("while you had unsaved edits.")}</span>}
           {liveNote === "overwrote" && <button className="btn sm" onClick={() => void putBack()}>{t("Put my changes back")}</button>}
           {liveNote === "conflict" && (
@@ -1164,7 +1163,6 @@ export function App() {
             <img src="./icon.png" alt="" />
             <Plaque word="Eff1gy" />
             <button className="btn primary lg" onClick={() => void openDialog()}><Icon name="folder" size={17} />{t("Open save file")}</button>
-            <span className="hint">{t("or drop one anywhere")}</span>
           </div>
           <ConsoleSaves onOpen={(t) => void links.get(t)
             .then(async (data) => {

@@ -42,7 +42,7 @@ typedef struct {
 static const char *FILES[] = {"main", "SaveData.bin", "savedata.bin"};
 static Found found[MAX_FOUND];
 static int foundCount;
-static char status[128] = "To edit a game live, start it, press HOME and open Link from the album.";
+static char status[128] = "";
 static u8 *buf;
 static u8 *old;
 static u32 shownIp;
@@ -378,13 +378,13 @@ static Reply run(const char *cmd, const u8 *body, u64 bodyLen) {
 	}
 
 	if (sscanf(cmd, "SCAN %x %x %u", &stride, &end, &min) == 3) {
-		show("Looking for the boxes in the game...");
+		show("Finding the boxes...");
 		int found = liveScan(stride, end, min, json, 64 * MAX_FOUND * 4);
 		if (found < 0) {
 			snprintf(status, sizeof(status), "Couldn't look inside the game");
 			return nope(found == -2 ? "not enough memory to look inside the game" : "couldn't look inside the game, is Atmosphere running?");
 		}
-		snprintf(status, sizeof(status), found ? "Live editing. Go back to the game and save when you're done." : "Couldn't find the boxes in the game");
+		snprintf(status, sizeof(status), found ? "Live editing" : "Couldn't find the boxes in the game");
 		return fine(json, strlen(json));
 	}
 
@@ -399,7 +399,7 @@ static Reply run(const char *cmd, const u8 *body, u64 bodyLen) {
 		int rc = liveWrite(addr, body, size, liveCheck);
 		if (rc == -2) return nope("that slot didn't pass its checksum, nothing was written");
 		if (rc) return nope("couldn't write to the game");
-		snprintf(status, sizeof(status), "Live editing. Go back to the game and save when you're done.");
+		snprintf(status, sizeof(status), "Live editing");
 		return fine(NULL, 0);
 	}
 
@@ -430,7 +430,7 @@ static Reply run(const char *cmd, const u8 *body, u64 bodyLen) {
 			snprintf(status, sizeof(status), "%s didn't check out. Backup is on the SD card.", f->name);
 			return nope("the save didn't check out after writing, the old one is in sd:/eff1gy/backups");
 		}
-		snprintf(status, sizeof(status), "Saved %s. Old save backed up.", f->name);
+		snprintf(status, sizeof(status), "Saved %s", f->name);
 		return fine(NULL, 0);
 	}
 
@@ -598,21 +598,21 @@ static int updateTick(int pressed) {
 	int what = now == UPDATE_GETTING ? 1000 + __atomic_load_n(&updatePercent, __ATOMIC_SEQ_CST) : now;
 	if (what == updateShown) return 0;
 	updateShown = what;
-	if (now == UPDATE_THERE) snprintf(status, sizeof(status), "Eff1gy Link %s is out. Press X to update.", update.version);
+	if (now == UPDATE_THERE) snprintf(status, sizeof(status), "Eff1gy Link %s is out", update.version);
 	if (now == UPDATE_GETTING) snprintf(status, sizeof(status), "Getting Eff1gy Link %s... %d%%", update.version, what - 1000);
-	if (now == UPDATE_FAILED) snprintf(status, sizeof(status), "The update didn't arrive (%d). Press X to try again.", updateWhy);
+	if (now == UPDATE_FAILED) snprintf(status, sizeof(status), "Update failed (%d)", updateWhy);
 	if (now != UPDATE_HERE) return 0;
 	if (swapFile(self, updateData, update.size)) {
 		char args[516];
 		snprintf(args, sizeof(args), "\"%s\"", self);
 		if (R_SUCCEEDED(envSetNextLoad(self, args))) return 1;
-		snprintf(status, sizeof(status), "Updated. Open Eff1gy Link again to use it.");
+		snprintf(status, sizeof(status), "Updated, reopen Eff1gy Link");
 		updateState = UPDATE_NONE;
 		return 0;
 	}
 	updateWhy = 0;
 	updateState = updateShown = UPDATE_FAILED;
-	snprintf(status, sizeof(status), "Couldn't write the update to the SD card. Is it full? Press X to try again.");
+	snprintf(status, sizeof(status), "Couldn't write the update to the SD card");
 	return 0;
 }
 
@@ -699,7 +699,7 @@ static void answerFind(int udp) {
 #define C_PANEL 0x1A1A1F
 #define C_TEXT 0xEDEDF2
 #define C_DIM 0xA5A5B3
-#define C_GOLD 0xF5C451
+#define C_ACCENT 0x7FBCFF
 #define C_GOOD 0x4CC38A
 #define C_BAD 0xF2555A
 #define SIDE 48
@@ -791,40 +791,34 @@ static void drawPanel(u32 ip) {
 	canvasBox(x, y, w, h, 16, C_PANEL, 135);
 	canvasFrame(x, y, w, h, 16, 0xFFFFFF, 18);
 	if (!ip) {
-		canvasText(FONT_NOTE, in, y + 140, C_TEXT, "Connect this Switch to Wi-Fi, then open Eff1gy Link again.");
+		canvasText(FONT_NOTE, in, y + 140, C_TEXT, "Not connected to Wi-Fi");
 		return;
 	}
 	struct in_addr a = {ip};
 	if (remoteOn) {
 		char big[16];
 		snprintf(big, sizeof(big), "%.4s %.4s", remote.code, remote.code + 4);
-		canvasBox(in, y + 51, 12, 12, 6, remote.up ? C_GOOD : C_GOLD, 255);
+		canvasBox(in, y + 51, 12, 12, 6, remote.up ? C_GOOD : C_ACCENT, 255);
 		canvasTextFit(FONT_NOTE, in + 24, y + 65, w - 232 - 130, C_DIM, remote.note);
-		canvasText(FONT_CODE, in - 4, y + 160, C_GOLD, big);
+		canvasText(FONT_CODE, in - 4, y + 160, C_ACCENT, big);
 		canvasText(FONT_NOTE, in, y + 214, C_DIM, "graypfroot.github.io/eff1gy");
 		if (qrSize) drawQr(x + w - 9, y + 9);
 		return;
 	}
 	char big[16], at[48];
 	snprintf(big, sizeof(big), "%.3s %.3s", code, code + 3);
-	snprintf(at, sizeof(at), "This Switch is at %s", inet_ntoa(a));
-	canvasText(FONT_NOTE, in, y + 65, C_DIM, "Open Eff1gy on your PC and type this code");
-	canvasText(FONT_CODE, in - 4, y + 160, C_GOLD, big);
+	snprintf(at, sizeof(at), "IP %s", inet_ntoa(a));
+	canvasText(FONT_NOTE, in, y + 65, C_DIM, "Type this code in Eff1gy");
+	canvasText(FONT_CODE, in - 4, y + 160, C_ACCENT, big);
 	canvasText(FONT_NOTE, in, y + 214, C_DIM, at);
-	canvasBox(x + w - 420, y + 44, 1, h - 88, 0, 0xFFFFFF, 24);
-	canvasText(FONT_TITLE, x + w - 372, y + 124, C_TEXT, "Not on this Wi-Fi?");
-	canvasBox(x + w - 372, y + 146, 28, 28, 14, C_TEXT, 255);
-	canvasText(FONT_BOLD, x + w - 358 - canvasTextWidth(FONT_BOLD, "Y") / 2, y + 167, C_BACK, "Y");
-	canvasText(FONT_NOTE, x + w - 334, y + 168, C_DIM, "Connect over the internet");
 }
 
 static void drawAsk(void) {
-	const int w = 640, h = 236, x = (SCREEN_W - w) / 2, y = (SCREEN_H - h) / 2;
+	const int w = 640, h = 200, x = (SCREEN_W - w) / 2, y = (SCREEN_H - h) / 2;
 	canvasBox(0, 0, SCREEN_W, SCREEN_H, 0, 0x000000, 165);
 	canvasBox(x, y, w, h, 18, 0x222228, 255);
 	canvasFrame(x, y, w, h, 18, 0xFFFFFF, 34);
 	canvasText(FONT_TITLE, x + 40, y + 66, C_TEXT, "Let this phone or PC in?");
-	canvasText(FONT_NOTE, x + 40, y + 106, C_DIM, "It can open and save the games on this Switch.");
 	canvasBox(x, y + h - 76, w, 1, 0, 0xFFFFFF, 24);
 	hint(hint(x + w - 40, y + h - 38, "A", "Let it in"), y + h - 38, "B", "No");
 }
@@ -915,7 +909,7 @@ int main(int argc, char **argv) {
 	}
 
 	if (!json) snprintf(status, sizeof(status), "Not enough memory to start");
-	else if (!buf || !old) snprintf(status, sizeof(status), "Only live editing works from the album. Close the game to move saves.");
+	else if (!buf || !old) snprintf(status, sizeof(status), "Opened from the album, live editing only");
 	loadCode();
 	scan();
 	if (net && ip) updateBegin(argc ? argv[0] : NULL);

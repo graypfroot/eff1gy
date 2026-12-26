@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, net, shell, nativeTheme, Menu } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, net, shell, nativeTheme, Menu, systemPreferences } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 const { official } = require("./official.cjs");
@@ -395,6 +395,12 @@ ipcMain.handle("link:keep", async (_e, name, data) => {
   return keepCopy(`${safe}.link.`, Buffer.from(data), KEEP_BACKUPS);
 });
 ipcMain.handle("app:info", () => ({ version: app.getVersion(), platform: process.platform, packaged: app.isPackaged }));
+const accent = () => {
+  try { return systemPreferences.getAccentColor(); } catch { return ""; }
+};
+ipcMain.handle("accent", accent);
+systemPreferences.on("accent-color-changed", () => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("accent", accent())));
+
 let stamp = null;
 ipcMain.handle("app:official", () => (stamp ??= app.isPackaged ? official(path.join(__dirname, ".."), app.getVersion()) : Promise.resolve(true)));
 ipcMain.handle("backups:open", async () => {

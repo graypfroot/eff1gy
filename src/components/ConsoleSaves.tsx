@@ -138,7 +138,7 @@ function RemoteSaves({ onOpen }: { onOpen: (target: LinkTarget) => void }) {
           e.preventDefault();
           void go(code).then((ok) => ok && setCode(""));
         }}>
-          <input className="field" value={code} spellCheck={false} autoCapitalize="characters" placeholder={t("Code from Eff1gy Link (press Y on the console)")} aria-label={t("Code from Eff1gy Link (press Y on the console)")} onChange={(e) => setCode(e.target.value)} />
+          <input className="field" value={code} spellCheck={false} autoCapitalize="characters" placeholder={t("Code from Eff1gy Link")} aria-label={t("Code from Eff1gy Link")} onChange={(e) => setCode(e.target.value)} />
           <button className="btn sm" disabled={busy || !code.trim()}>{busy ? t("Connecting…") : t("Connect")}</button>
         </form>
       )}
@@ -149,7 +149,7 @@ function RemoteSaves({ onOpen }: { onOpen: (target: LinkTarget) => void }) {
 }
 
 const TROUBLE: Record<InstallTrouble, () => string> = {
-  download: () => t("Couldn't download Eff1gy Link. Are you online?"),
+  download: () => t("Couldn't download Eff1gy Link."),
   nobody: () => t("Couldn't find your Switch. Press Y in the Homebrew Menu, or type its IP below."),
   lost: () => t("The Switch stopped answering. Press Y there again, then try once more."),
   full: () => t("The Switch's SD card is full."),
@@ -170,7 +170,7 @@ function InstallSwitch({ typed, onDone }: { typed: string; onDone: (host: string
     setAt({ stage: "getting" });
     const r = await desktop!.linkInstall!(JSON.parse(localStorage.getItem(KEY) ?? "[]") as string[], typed);
     setAt(null);
-    setNote(r.ok ? { text: t("Installed. It's opening on your Switch."), bad: false } : { text: TROUBLE[r.why](), bad: true });
+    setNote(r.ok ? { text: t("Installed."), bad: false } : { text: TROUBLE[r.why](), bad: true });
     if (r.ok) onDone(r.host);
   };
   const doing = at && (at.stage === "getting" ? t("Downloading…") : at.stage === "waiting" ? t("Waiting for your Switch…") : t("Sending… {percent}%", { percent: at.percent ?? 0 }));
@@ -219,7 +219,7 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
         const saves = await desktop.linkList!(c.host, c.port, codes()[c.host]).catch((e: unknown) => {
           if (String(e).includes("wrong code")) needCode.push(c);
           if (String(e).includes("too many")) wrong = t("Too many wrong codes. Wait 5 minutes, then try again.");
-          if (String(e).includes("too old")) wrong = t("The Eff1gy Link on your {console} is too old. Click Get Link to install the new one.", { console: c.console });
+          if (String(e).includes("too old")) wrong = t("The Eff1gy Link on your {console} is too old.", { console: c.console });
           return null;
         });
         if (saves) out.push({ console: c, saves });
@@ -274,7 +274,6 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
             <p>{t("3DS: open FBI, then Remote Install, then Scan QR Code.")}</p>
             <p>{t("Switch: open the Homebrew Menu and press Y, then click Install on Switch.")}</p>
             {desktop.linkInstall && <InstallSwitch typed={ip.includes(".") ? ip.trim() : ""} onDone={(host) => setTimeout(() => void search([host]), 6000)} />}
-            <p className="muted">{t("Needs custom firmware on the console.")}</p>
           </div>
         </div>
       )}
@@ -301,7 +300,7 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
       {found === null ? (
         <div className="emu-empty">{t("Looking…")}</div>
       ) : !rows.length ? (
-        locked.length || net.con || trouble ? null : <div className="emu-empty">{t("None found. Open Eff1gy Link on your 3DS or Switch.")}</div>
+        locked.length || net.con || trouble ? null : <div className="emu-empty">{t("None found")}</div>
       ) : (
         <div className="emu-list">
           {rows.map(({ c, s }) => (

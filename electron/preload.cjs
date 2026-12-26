@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld("desktop", {
     return p;
   },
   info: () => ipcRenderer.invoke("app:info"),
+  accent: () => ipcRenderer.invoke("accent"),
+  onAccent: (fn) => listen("accent", fn),
   official: () => ipcRenderer.invoke("app:official"),
   openBackups: () => ipcRenderer.invoke("backups:open"),
   checkUpdates: () => ipcRenderer.invoke("update:check"),
