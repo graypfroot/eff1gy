@@ -137,7 +137,6 @@ async function scan(host, port, stride, end, min, code = "") {
 }
 
 const addr = (a) => String(a).replace(/[^0-9a-fA-F]/g, "").slice(0, 16) || "0";
-// the sum of what should be on the console now. older consoles just ignore it
 const was = (s) => (/^[0-9a-f]{64}$/.test(String(s ?? "")) ? ` ${s}` : "");
 
 function read(host, port, at, size, code = "") {

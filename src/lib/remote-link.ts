@@ -118,7 +118,6 @@ async function ask(r: Remote, cmd: string, body?: Uint8Array, wait = 10 * 60_000
 const addr = (a: string) => String(a).replace(/[^0-9a-fA-F]/g, "").slice(0, 16) || "0";
 const sum = async (data: Uint8Array) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", data as Uint8Array<ArrayBuffer>)));
 const json = <T>(b: Uint8Array) => JSON.parse(dec.decode(b)) as T;
-// the sum of what should be on the console now. older consoles just ignore it
 const was = (sum?: string) => (sum && /^[0-9a-f]{64}$/.test(sum) ? ` ${sum}` : "");
 
 // switch saves can be bigger than the relay passes along at once, so they go in pieces. the console only writes once it

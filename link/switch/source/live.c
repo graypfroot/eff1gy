@@ -189,7 +189,6 @@ static int sameSum(const u8 *data, u64 size, const char *want) {
 	return strlen(want) == 64 && sameHex(hex, want, 64);
 }
 
-// was is the sum of what should be there now. it gets checked with the game paused, so nothing moves in between
 int liveWrite(u64 addr, const u8 *data, u64 size, const char *was, u8 *check) {
 	if (!inside(addr, size) || size % runStride) return -1;
 	for (u64 o = 0; o < size; o += runStride) if (!valid(data + o, runEnd)) return -2;

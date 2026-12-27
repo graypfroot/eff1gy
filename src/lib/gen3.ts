@@ -273,7 +273,6 @@ function pocketOf(id: number) {
 
 const SIG = 0x08012025;
 
-// the game only sums the bytes its data uses in each section, the rest is padding
 const SPANS: Record<Kind, number[]> = {
   RS: [0x890, USED, USED, USED, 0xc40, ...Array<number>(8).fill(USED), 0x7d0],
   E: [0xf2c, USED, USED, USED, 0xf08, ...Array<number>(8).fill(USED), 0x7d0],
@@ -291,7 +290,6 @@ const kindOf = (small: Uint8Array): Kind => {
   return code === 1 ? "FRLG" : code === 0 || isZero(small.subarray(0x890, 0xf2c)) ? "RS" : "E";
 };
 
-// if the stored sum only fits another game's size, the guess was off, so use that one
 function span(sector: Uint8Array, kind: Kind) {
   const id = u16le(sector, 0xff4);
   const own = SPANS[kind][id];
@@ -300,7 +298,6 @@ function span(sector: Uint8Array, kind: Kind) {
   return [SPANS.RS[id], SPANS.FRLG[id], SPANS.E[id]].find((n) => checksum3(sector, n) === sum) ?? own;
 }
 
-// some tools never sign anything, so a slot with no signatures at all only gets its checksums checked
 const valid = (sector: Uint8Array, kind: Kind, signed: boolean) =>
   u16le(sector, 0xff4) < SECTORS && (!signed || u32le(sector, 0xff8) === SIG) && checksum3(sector, span(sector, kind)) === u16le(sector, 0xff6);
 
@@ -323,7 +320,6 @@ function slotKind(file: Uint8Array, slot: number) {
   return "E";
 }
 
-// like the game: a slot only counts if every section has its signature and a matching checksum
 function slotValid(file: Uint8Array, slot: number) {
   if (!slotPresent(file, slot)) return false;
   const kind = slotKind(file, slot);
@@ -343,7 +339,6 @@ function counter(file: Uint8Array, slot: number) {
   return 0;
 }
 
-// the counter most of a slot's sections agree on
 function usual(file: Uint8Array, slot: number) {
   const seen = new Map<number, number>();
   for (let i = 0; i < SECTORS; i++) {
@@ -356,7 +351,6 @@ function usual(file: Uint8Array, slot: number) {
 const later = (a: number, b: number) =>
   a === 0xffffffff ? b === 0xfffffffe : b === 0xffffffff ? a !== 0xfffffffe : a > b;
 
-// newest counter on any signed section, even in a slot that's broken
 function newest(file: Uint8Array, slot: number) {
   let top: number | null = null;
   for (let i = 0; i < SECTORS && file.length >= (slot + 1) * MAIN; i++) {
@@ -424,7 +418,6 @@ export class SaveGen3 extends SaveFile {
       this.spans[id] = span(sector, this.kind);
       this.checks[id] = { name: `Sector ${id}`, ok: valid(sector, this.kind, signed) && u32le(sector, 0xffc) === saved };
     }
-    // the game skips a newer slot that's broken, so this is older than the last save
     const other = newest(file, 1 - this.slot);
     if (other !== null && later(other, saved)) this.checks.push({ name: "Newer save", ok: false });
     this.L = LAYOUT[this.kind];
@@ -499,7 +492,6 @@ export class SaveGen3 extends SaveFile {
     this.remember();
   }
 
-  // what the buffers hold, so export only touches what changed
   private remember() {
     this.loaded = {
       name: this.trainer.name,
@@ -516,7 +508,6 @@ export class SaveGen3 extends SaveFile {
     return this.small;
   }
 
-  // export only borrows the buffers, so a preview can't change what undo or the next save starts from
   export(): Uint8Array {
     const bufs = [this.small, this.large, this.storage];
     const kept = bufs.map((b) => b.slice());
@@ -651,7 +642,6 @@ export class SaveGen3 extends SaveFile {
     return true;
   }
 
-  // the event editor writes straight into these
   override sideState(prev?: unknown) {
     const was = prev as Uint8Array[] | undefined;
     const now = [this.small, this.large];

@@ -42,7 +42,6 @@ function variants(file: Uint8Array) {
 
 const OLDER = "Some of it is from an older save, so recent progress may be missing";
 
-// forced counts checksums a repair rewrote without having a good copy to go by
 function repairs(bytes: Uint8Array) {
   const out: { bytes: Uint8Array; notes: RecoveryNote[]; forced: number }[] = [{ bytes, notes: [], forced: 0 }];
   const g3 = rebuild3(bytes);
@@ -78,7 +77,6 @@ interface Candidate {
   padded: boolean;
 }
 
-// a copy that was already intact beats one that only passes because its checksum got rewritten
 const broke = (c: Candidate) => c.before + c.forced;
 const better = (a: Candidate, b: Candidate) =>
   a.failed !== b.failed ? a.failed < b.failed : broke(a) !== broke(b) ? broke(a) < broke(b) : a.good !== b.good ? a.good > b.good : a.bad !== b.bad ? a.bad < b.bad : !a.padded && b.padded;

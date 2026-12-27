@@ -3,7 +3,6 @@ import type { RawBlock, SaveFile } from "./model";
 
 export const snapshotBlocks = (save: SaveFile) => new Map(save.rawBlocks().map((b): [string, RawBlock] => [b.id, { ...b, data: b.data.slice() }]));
 
-// puts only the blocks changed in the draft on top of the save as it is now. gives back the labels that changed on both sides, and then touches nothing
 export function mergeBlocks(now: SaveFile, draft: SaveFile, base: Map<string, RawBlock>): string[] {
   const mine = new Map(draft.rawBlocks().map((b) => [b.id, b]));
   const both: string[] = [];

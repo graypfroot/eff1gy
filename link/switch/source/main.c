@@ -168,7 +168,6 @@ static int writeFile(Found *f, const u8 *data, u32 size) {
 	return bad ? -1 : 0;
 }
 
-// reads a file back a piece at a time, 1 if it holds exactly these bytes
 static int fileIs(const char *path, const u8 *want, u32 size) {
 	static u8 part[0x10000];
 	FILE *in = fopen(path, "rb");
@@ -273,8 +272,6 @@ static Found *lookup(const char *id) {
 	return NULL;
 }
 
-// 0 once the copy on the sd card reads back the same. the profile is in the name and nothing older gets replaced,
-// even when the clock went back
 static int backup(Found *f, const u8 *data, u32 size) {
 	char dir[64], at[192], path[256];
 	struct stat st;
@@ -427,7 +424,6 @@ static Reply run(const char *cmd, const u8 *body, u64 bodyLen) {
 		return fine(liveBuf, size);
 	}
 
-	// was is the sum of what the pc thinks is there right now. older pcs leave it off
 	if (sscanf(cmd, "WRITE %lx %lu %64s %64s", &addr, &size, sum, was) >= 3) {
 		if (!liveCheck || size == 0 || size > LIVE_MAX) return nope("that write is too big");
 		if (!body || bodyLen != size || !sameSum(body, size, sum)) return nope("the upload got changed on the way, nothing was written");
@@ -455,13 +451,11 @@ static Reply run(const char *cmd, const u8 *body, u64 bodyLen) {
 		if (!body || bodyLen != size || !sameSum(body, size, sum)) return nope("the upload got changed on the way, nothing was written");
 		if (readFile(f, old, &now)) return nope("can't read the current save, close the game first");
 		if (now != size) return nope("that save is the wrong size for this game");
-		// was is the sum of the save the pc opened, so newer progress from the game doesn't get written over
 		if (was[0] && !sameSum(old, now, was)) return nope("the save changed since Eff1gy opened it, nothing was written");
 		if (backup(f, old, now)) {
 			snprintf(status, sizeof(status), "Couldn't back up %s. Nothing was written.", f->name);
 			return nope("couldn't back up the save to the SD card, nothing was written");
 		}
-		// it gets committed in parts so a big save fits the journal, so from here only the backup is sure
 		show("Writing the save. Don't close Eff1gy Link.");
 		if (writeFile(f, body, size) || !saveIs(f, body, size)) {
 			int back = saveIs(f, old, now) || (!writeFile(f, old, now) && saveIs(f, old, now));

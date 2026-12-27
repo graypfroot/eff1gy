@@ -45,7 +45,6 @@ const CONFIG: SCConfig = {
   features: ["ribbons", "item", "friendship", "pid", "ec", "sid", "trainerGender", "met", "metDate", "eggMet",
     "relearn", "fateful", "nicknamed", "statNature", "otGender", "language", "origin", "ball", "markings"],
   metLocation: 6,
-  // bulbasaur is only ever a gift here, pidgey is out in vert district from the start
   starter: 16,
   languages: [[1, "JPN"], [2, "ENG"], [3, "FRE"], [4, "ITA"], [5, "GER"], [7, "SPA"], [8, "KOR"], [9, "CHS"],
     [10, "CHT"], [11, "SPA (Latin America)"]],

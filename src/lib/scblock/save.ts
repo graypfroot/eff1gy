@@ -188,7 +188,6 @@ export abstract class SCSave extends SaveFile {
   protected sealBoxSlot(_slot: Uint8Array): void {}
   protected sealPartySlot(_slot: Uint8Array): void {}
 
-  // export only borrows the blocks, so a preview can't change what undo or the next save starts from
   export(): Uint8Array {
     const kept = this.blocks.map((b) => b.data.slice());
     try {

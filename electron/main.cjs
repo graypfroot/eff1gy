@@ -96,7 +96,6 @@ function createWindow() {
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.on("close", (e) => {
     if (closing) return;
-    // a save still being written gets to finish first
     if (files.busy()) {
       e.preventDefault();
       void files.idle().then(() => win?.close());
@@ -197,7 +196,6 @@ ipcMain.handle("file:saveAs", async (_e, name, data, ext, keepBackup, opts) => {
   const r = await dialog.showSaveDialog(win, { defaultPath: String(name), filters });
   if (r.canceled || !r.filePath) return null;
   allowed().file(r.filePath);
-  // pokemon, blocks and scripts are the ones that pass an extension
   const exporting = typeof opts?.export === "boolean" ? opts.export : !!ext;
   const current = typeof opts?.current === "string" ? opts.current : undefined;
   const version = await writeSave(r.filePath, Buffer.from(data), keepBackup, { as: exporting ? "export" : "saveAs", current });
@@ -324,7 +322,6 @@ ipcMain.handle("update:install", async () => {
   updater.quitAndInstall(true, true);
   return true;
 });
-// true/false, or flags like { edits, draft } where any of them counts
 ipcMain.on("dirty", (_e, value) => (dirty = value && typeof value === "object" ? Object.values(value).some(Boolean) : !!value));
 ipcMain.on("update:auto", (_e, on) => setAuto(!!on));
 ipcMain.on("theme", (_e, theme) => {

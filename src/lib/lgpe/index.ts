@@ -178,7 +178,6 @@ export class SaveLGPE extends SwitchSave {
     for (const box of this.boxes) box.slots = box.slots.map(() => mons[k++] ?? null);
   }
 
-  // nobody knows what the game does without its partner, so the partner can move around but never leave
   private moving = false;
 
   override set(loc: Loc, m: Mon | null) {

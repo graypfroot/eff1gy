@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-// the console gets told what the pc thinks is there, so it can turn down a write over something newer
 const sha = (b: Uint8Array) => createHash("sha256").update(b).digest("hex");
 const calls: { put: (string | undefined)[]; write: (string | undefined)[] } = { put: [], write: [] };
 let onConsole = new Uint8Array([1, 2, 3, 4]);

@@ -69,7 +69,6 @@ interface Doc {
   emulator?: string;
   live?: boolean;
   link?: LinkTarget;
-  // which copy of the file this is, so a save can tell when something else wrote it since
   version?: string;
 }
 
@@ -77,7 +76,6 @@ type LiveNote = "restart" | "overwrote" | "conflict";
 
 const print = (m: Mon) => JSON.stringify([m.species, m.form, m.pid, m.level, m.ivs, m.evs, m.moves, m.nickname, m.item, m.ability, m.nature, m.ball, m.otName, m.pokerus]);
 const PLAYED = new Set(["hours", "minutes", "seconds"]);
-// what someone could have edited, keyed so the same thing lines up across versions of the save
 const fields = (s: SaveFile) => new Map<string, string>([
   ...[...s.all()].map(([m, loc]): [string, string] => [`${loc.box}:${loc.index}`, print(m)]),
   ...Object.entries(s.trainer).filter(([k]) => !PLAYED.has(k)).map(([k, v]): [string, string] => [`trainer:${k}`, JSON.stringify(v)]),
@@ -173,7 +171,6 @@ export function App() {
   const save = doc?.save ?? null;
 
   const mon = save && sel ? save.get(sel) : null;
-  // a selection in a box you can't see anymore would be what delete and paste act on
   useEffect(() => {
     setSel((s) => (s && s.box !== PARTY && s.box !== box ? null : s));
   }, [box]);
@@ -215,7 +212,6 @@ export function App() {
   const applyBlocks = useCallback(async (): Promise<SaveFile | boolean> => {
     if (!work?.dirty || !save) return true;
     try {
-      // only the blocks edited here go on top of the save as it is now, so other edits made meanwhile stay
       const now = await openSave(save.export(), save.fileName || "main");
       const both = mergeBlocks(now, work.save, work.base);
       if (both.length) {
@@ -366,7 +362,6 @@ export function App() {
     return () => clearTimeout(timer);
   }, [rev, ram, save, toast, findInMgba]);
 
-  // a pokemon, a block or a script. these can't land on top of a save
   const exportFile = useCallback(async (name: string, bytes: Uint8Array, ext: string) => {
     try {
       await desktop?.saveAs(name, bytes, ext, undefined, { export: true, current: docRef.current?.path || undefined });
@@ -647,7 +642,6 @@ export function App() {
       void (async () => {
         const w = written.current;
         const lost = !!w && (await clobbered(w.before, w.bytes, f.data, f.name));
-        // someone could have started editing while that was being worked out
         if (docRef.current !== d) return;
         if (dirty.current) return clash();
         try {
@@ -688,7 +682,6 @@ export function App() {
   const keepMine = useCallback(() => {
     const f = incoming.current;
     incoming.current = null;
-    // you chose your edits over the game's save, so that's the copy a save can now replace
     if (f?.version) setDoc((d) => d && { ...d, version: f.version });
     setLiveNote(null);
   }, []);
@@ -1013,7 +1006,6 @@ export function App() {
     const has = !!save;
     const canMon = !!mon && !mon.bad;
     const pkm = !!save?.monExt;
-    // the selection goes with the pokemon, not the slot it was in
     const sorted = (run: () => void) => {
       run();
       const at = mon && save!.find(mon);
@@ -1167,7 +1159,6 @@ export function App() {
     } catch (e) {
       return toast(said(e), true);
     }
-    // only take out the one that was sent, wherever it is by now, and only if it's still the same
     const at = docRef.current?.save === save ? save.find(m) : null;
     const now = at && save.exportMon(m);
     if (!at || !now || !same(now, bytes)) return toast(t("Sent to Arca, but it changed here meanwhile, so it's still in this save too"), true);

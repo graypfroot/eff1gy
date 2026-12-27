@@ -259,7 +259,6 @@ export abstract class SaveFile {
   async events(): Promise<GameEvents | null> {
     return null;
   }
-  // edits that skip the model, like event flags. undo keeps one per step, so return prev if nothing changed
   sideState(prev?: unknown): unknown {
     return prev ?? null;
   }

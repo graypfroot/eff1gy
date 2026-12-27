@@ -297,7 +297,6 @@ export function rareForm(m: Mon): boolean | null {
 }
 
 // what the game decided for this one, if it's one of those
-// z-a's gifts always come out with the same few things set, whatever else rolls
 export function giftMismatch(save: SaveFile, m: Mon) {
   if (m.originGame !== 52 || m.isEgg || m.bad) return false;
   const w = oneOff(m);

@@ -43,11 +43,9 @@ type SaveTarget = Target & { id: string; media: number };
 
 const sumOf = (d: Uint8Array) => Array.from(sha256(d), (x) => x.toString(16).padStart(2, "0")).join("");
 
-// the sum of each save as it was opened, so the console can turn down a write over progress made since
 const opened = new Map<string, string>();
 const saveKey = (t: SaveTarget) => `${t.host} ${t.port} ${t.id} ${t.media}`;
 
-// what the game held where link last read or wrote, so a live write can say what it expects to replace
 const seen = new Map<string, { at: bigint; bytes: Uint8Array }[]>();
 const gameKey = (c: Target) => `${c.host} ${c.port}`;
 const where = (at: string) => BigInt(`0x${String(at).replace(/[^0-9a-fA-F]/g, "").slice(0, 16) || "0"}`);

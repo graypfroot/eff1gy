@@ -45,7 +45,6 @@ const backupPrefix = (file) => {
   return `${path.basename(file)}.${id}.`;
 };
 
-// a game or emulator can be halfway through writing, so only trust two reads that agree
 async function readStable(file, { gap = 200, tries = 5 } = {}) {
   let reason = "unreadable";
   for (let i = 0; i < tries; i++) {
@@ -111,7 +110,6 @@ function createFiles({ backupDir, send = () => {} }) {
     mine.sort((a, b) => a.n - b.n || (a.f < b.f ? -1 : 1));
     if (skipIfSame && mine.length && (await fs.readFile(path.join(dir, mine[mine.length - 1].f))).equals(data)) return false;
     const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 23);
-    // written under a name the rotation ignores, read back, and only then given its real name
     const tmp = path.join(dir, `${prefix}${rand()}.tmp`);
     try {
       await fs.writeFile(tmp, data, { flag: "wx" });
@@ -125,7 +123,6 @@ function createFiles({ backupDir, send = () => {} }) {
       await fs.rm(tmp, { force: true }).catch(() => {});
       throw e;
     }
-    // a copy taken on open never pushes out the newest one from before
     const limit = spare ? Math.max(keep, 2) : keep;
     for (const old of mine.slice(0, Math.max(0, mine.length - limit))) await fs.rm(path.join(dir, old.f), { force: true }).catch(() => {});
     return true;
@@ -150,7 +147,6 @@ function createFiles({ backupDir, send = () => {} }) {
     return run;
   }
 
-  // as: "save" puts the open save back where it was, "saveAs" goes where the user picked, "export" is a pokemon or block
   async function writeNow(file, data, keepBackup, { as = "save", expect, current } = {}) {
     if (as === "export" && isSave(file, current)) throw new Error(OVER_A_SAVE);
     const before = await readOrNull(file);

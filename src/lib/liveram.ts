@@ -57,7 +57,6 @@ export function lineUp(mine: Uint8Array, found: Found[], stride: number, slots: 
   const best = good[0];
   const copies = good.filter((p) => same(p.ram, 0, best.ram, 0, size));
   if (good.some((p) => p.score === best.score && !copies.includes(p))) return { error: "The game has more than one set of boxes in memory and they don't agree, so nothing was touched." };
-  // two spots that overlap can't both be the boxes, and writing to both would hit the wrong slots
   const span = BigInt(size);
   const targets = [...new Map(copies.map((p) => [p.at, p])).values()];
   if (good.some((p) => targets.some((t) => p.at !== t.at && p.at < t.at + span && t.at < p.at + span))) {

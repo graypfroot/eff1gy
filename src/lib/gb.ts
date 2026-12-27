@@ -374,7 +374,6 @@ const pack1: Pack = (m, party) => {
 
 const listOk = (d: Uint8Array, ofs: number, max: number) => d[ofs] <= max && d[ofs + 1 + d[ofs]] === 0xff;
 
-// a broken box list still holds pokemon, so keep whatever the count or the end marker points at
 function boxCount(d: Uint8Array, ofs: number, max: number) {
   const end = d.subarray(ofs + 1, ofs + 2 + max).indexOf(0xff);
   const n = Math.max(d[ofs] <= max ? d[ofs] : -1, end);

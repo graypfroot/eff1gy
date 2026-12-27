@@ -315,7 +315,6 @@ int main(int argc, char **argv) {
 	sumOf(was, N, hex);
 	want("the old save got backed up", !strcmp(backupSum, hex), backupSum);
 
-	// the console can't write and can't put the old one back either: it has to say where the backup is
 	stubReadOnly = 1;
 	sumOf(was, N, hex);
 	ask("STAGE 4435308", NULL, 0, NULL, NULL);

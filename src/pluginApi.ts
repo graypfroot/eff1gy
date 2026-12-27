@@ -133,7 +133,6 @@ export function makePluginApi(ctx: () => PluginContext): PluginApi {
       if (!at || !m) throw new Error("no room left in the boxes");
       if (patch !== undefined) apply(c.save, m, patch);
       c.save.set(at, m);
-      // let's go packs its boxes and shares one limit with the party, so look where it really went
       const landed = c.save.find(m);
       if (!landed) throw new Error("no room left in the boxes");
       c.changed();

@@ -169,7 +169,6 @@ describe("desktop watcher", () => {
     for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 20));
   };
   const quick = { interval: 20, settle: 20, gap: 20, tries: 3 };
-  // the watcher takes its first look on its own time, so a change made before that never shows up
   const started = () => new Promise((r) => setTimeout(r, 150));
 
   it("waits until the game is done writing before passing the save on", async () => {

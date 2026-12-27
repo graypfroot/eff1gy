@@ -112,7 +112,6 @@ static int writeSave(u64 id, FS_MediaType media, const u8 *data, u32 size) {
 
 static u8 part[0x4000];
 
-// opens the save again and compares it a piece at a time, 1 if it holds exactly these bytes
 static int saveIs(u64 id, FS_MediaType media, const u8 *want, u32 size) {
 	FS_Archive archive;
 	Handle file;
@@ -345,7 +344,6 @@ static Found *lookup(const char *hex, int media) {
 	return NULL;
 }
 
-// 0 once the copy on the sd card reads back the same. nothing older gets replaced, even when the clock went back
 static int backup(Found *f, const u8 *data, u32 size) {
 	char dir[64], at[160], path[192];
 	struct stat st;
@@ -497,7 +495,6 @@ static Reply run(const char *cmd, const u8 *body, u32 bodyLen) {
 		return fine(buf, got);
 	}
 
-	// was is the sum of the save the pc opened, so newer progress or another cartridge doesn't get written over
 	if (sscanf(cmd, "PUT %20s %d %lu %64s %64s", hex, &media, &size, sum, was) >= 4) {
 		Found *f = lookup(hex, media);
 		u32 now = 0;
@@ -528,7 +525,6 @@ static Reply run(const char *cmd, const u8 *body, u32 bodyLen) {
 			if (!bad) bad = !check || cardRead(check) || memcmp(check, body, DS_SAVE);
 			free(check);
 			if (bad) {
-				// the old save only counts as back once the chip reads back the same
 				u8 *again = malloc(DS_SAVE);
 				int lost = !again || cardRead(again) || cardWrite(old, again) || cardRead(again) || memcmp(again, old, DS_SAVE);
 				free(again);
