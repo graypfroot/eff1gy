@@ -91,7 +91,7 @@ export class SaveSV extends SCSave {
     t.minutes = u32le(time, 4);
     t.seconds = u32le(time, 8);
     this.loadedGame = { money: t.money, hours: t.hours, minutes: t.minutes, seconds: t.seconds };
-    this.pockets = readIndexedBag(this.blk(K.items).data, POUCHES);
+    this.pockets = readIndexedBag(this.blk(K.items).data, POUCHES, (id) => this.lacks(id));
     this.snapshot();
   }
 

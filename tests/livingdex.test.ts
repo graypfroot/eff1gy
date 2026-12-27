@@ -19,6 +19,15 @@ describe("living dex", () => {
     expect(illegal).toBeLessThan(mons.length);
   }, 120000);
 
+  it("makes every one in z-a legal, feebas included, and names any it can't", async () => {
+    const s = await open("za");
+    const learn = await loadLearnsets(s);
+    const { mons, failed } = livingDex(s, () => s.blank(), learn, base);
+    expect(mons.length).toBeGreaterThan(300);
+    expect(failed).toEqual([]);
+    for (const m of mons) expect(check(s, m, learn).map((i) => `${m.species}: ${i.text}`)).toEqual([]);
+  }, 120000);
+
   it("keeps a shiny dex shiny and counts the ones that can't be", async () => {
     const s = await open("e");
     const learn = await loadLearnsets(s);

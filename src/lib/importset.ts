@@ -148,6 +148,7 @@ export function buildSet(save: SaveFile, make: () => Mon, set: ShowdownSet, lear
   for (const mv of want.moves) if (mv && !won.mon.moves.includes(mv)) warnings.push(t("{name} cannot learn {move}", { name, move: save.data.moves[mv]?.n ?? mv }));
   if (won.mon.level > want.level) warnings.push(t("{name} can't be lower than level {level}, so that's what it is now", { name, level: won.mon.level }));
   if (set.shiny && won.score < 1e6 && !save.isShiny(won.mon)) warnings.push(t("{name} is never shiny there, so this one isn't", { name }));
+  if (keep && Object.keys(set.ivs).length && won.score < 1e6 && won.mon.ivs.some((v, i) => v !== keep[i])) warnings.push(t("{name}'s IVs had to change to be legal", { name }));
   if (won.score >= 1e6) warnings.push(t("{n} couldn't be made legal", { n: name }));
   return { mon: won.mon, warnings };
 }

@@ -7,6 +7,7 @@ import { cardsFor } from "../src/lib/cards";
 import { eventGirl, ruinsFits } from "../src/lib/rng";
 import { seedIssue } from "../src/lib/seeds";
 import { legalize } from "../src/lib/legalize";
+import { placeEncounter } from "../src/lib/encounters";
 import { BUILDERS } from "./all-fixtures";
 
 async function bring(kind: string, text: string) {
@@ -172,5 +173,35 @@ describe("showdown sets that get made legal", () => {
     const [pika] = await bring("sv", "Pikachu\n- Thunderbolt\n- Spore");
     expect(pika.moves).toEqual(["Thunderbolt"]);
     expect(pika.warnings).toEqual(["Pikachu cannot learn Spore"]);
+  });
+
+  it("knows bulbasaur in z-a is a gift with three perfect ivs, and says so when the ivs change", async () => {
+    const [b] = await bring("za", "Bulbasaur\nLevel: 5\nIVs: 23 HP / 0 Atk / 1 Def / 8 SpA / 26 SpD / 17 Spe");
+    expect(b.m.ivs.filter((v) => v === 31).length).toBeGreaterThanOrEqual(3);
+    expect(b.m.ivs.slice(1, 3)).toEqual([0, 1]);
+    expect(b.warnings).toEqual(["Bulbasaur's IVs had to change to be legal"]);
+    expect(b.left).toEqual([]);
+    const [p] = await bring("za", "Pidgey\nLevel: 5\nIVs: 23 HP / 0 Atk / 1 Def / 8 SpA / 26 SpD / 17 Spe");
+    expect(p.m.ivs).toEqual([23, 0, 1, 17, 8, 26]);
+    expect(p.warnings).toEqual([]);
+  });
+
+  it("won't pass a z-a gift that isn't what the game gives out", async () => {
+    const s = await openSave(BUILDERS.za(), "za");
+    const learn = await loadLearnsets(s);
+    const fresh = s.blank();
+    expect([fresh.species, fresh.metLocation, check(s, fresh, learn)]).toEqual([16, 6, []]);
+    const wild = s.blank();
+    s.setSpecies(wild, 1);
+    Object.assign(wild, { metLocation: 6, metLevel: 5, ivs: [23, 0, 1, 17, 8, 26] });
+    expect(check(s, wild, learn).map((i) => i.text)).toContain("Bulbasaur can't be found at Vert District in Legends: Z-A");
+    const gift = s.blank();
+    s.setSpecies(gift, 1);
+    placeEncounter(s, gift, true);
+    expect([gift.metLocation, gift.ivs.filter((v) => v === 31).length >= 3, check(s, gift, learn)]).toEqual([30027, true, []]);
+    gift.ivs = [23, 0, 1, 17, 8, 26];
+    expect(check(s, gift, learn).map((i) => i.text)).toContain("PID and IVs don't fit the pattern the game creates Pokémon with");
+    legalize(s, gift, learn);
+    expect([gift.ivs.filter((v) => v === 31).length >= 3, check(s, gift, learn)]).toEqual([true, []]);
   });
 });

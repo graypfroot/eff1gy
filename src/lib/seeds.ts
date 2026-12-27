@@ -1,5 +1,5 @@
 import rawRaids from "../data/swsh-raids.json";
-import { densIn, family, oneOff, wildThere, type Same } from "./encounters";
+import { comesWith, densIn, family, giftMismatch, oneOff, wildThere, type Same } from "./encounters";
 import type { Mon, SaveFile } from "./model";
 
 // sword and shield make a wild or raid pokemon out of one seed: ec, pid, ivs and size all fall out of it in order.
@@ -301,6 +301,7 @@ function fixTera(save: SaveFile, m: Mon, w: Same, fixedSize: boolean) {
 }
 
 export function seedIssue(save: SaveFile, m: Mon) {
+  if (giftMismatch(save, m)) return true;
   if (isTera(save, m)) return !teraFits(m);
   if (isRoamer(save, m)) return !roamerFits(m);
   const kind = kindOf(save, m);
@@ -325,7 +326,9 @@ export function fixSeed(save: SaveFile, m: Mon, keep: number[] | null = m.ivs, l
   if (isRoamer(save, m)) return fixRoamer(save, m, keep);
   if (save.monExt === "pa9") {
     const w = oneOff(m);
-    if (w?.g) fixGift(save, m, w, m.x.scale === 128, keep && [...keep]);
+    if (!w?.g) return;
+    comesWith(save, m, w);
+    fixGift(save, m, w, m.x.scale === 128, keep && [...keep]);
     return;
   }
   if (isTera(save, m)) {

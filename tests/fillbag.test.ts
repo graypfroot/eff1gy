@@ -8,7 +8,7 @@ import { decryptSave } from "../src/lib/scblock/block";
 import { BUILDERS } from "./all-fixtures";
 import { buildSave, obj } from "./fixtures-scblock";
 import { blankSV, svBlocks } from "./fixtures-sv";
-import { blankZA } from "./fixtures-za";
+import { blankZA, ZA, zaBlocks } from "./fixtures-za";
 
 const open = (d: Uint8Array) => openSave(d, "a.sav");
 const pocket = (s: SaveFile, name: string) => s.pockets.find((p) => p.name === name)!;
@@ -195,6 +195,18 @@ describe("add all", () => {
     expect(fillable(violet, pocket(violet, "Picnic")).filter((id) => [2313, 2314].includes(id))).toEqual([2314]);
     const za = await Promise.all([blankZA(0), blankZA(1)].map(open));
     expect(za.map((s) => fillable(s, pocket(s, "Berries")).some((id) => id >= 2651))).toEqual([false, true]);
+  });
+
+  it("doesn't offer what the game's version doesn't have yet, unless it's already there", async () => {
+    const [old, updated] = await Promise.all([blankZA(0), blankZA(1)].map(open));
+    expect([old, updated].map((s) => pocket(s, "Medicine").items.includes(2684))).toEqual([false, true]);
+    expect([old, updated].map((s) => pocket(s, "Medicine").slots.length)).toEqual([18, 19]);
+    const blocks = zaBlocks(0);
+    blocks.find((b) => b.key === ZA.items)!.data.set([0, 0, 0, 0, 3, 0, 0, 0], 2684 * 0x10);
+    const held = await open(buildSave(blocks));
+    expect(pocket(held, "Medicine").slots.find((s) => s.item === 2684)?.qty).toBe(3);
+    const fill = fillPocket(held, pocket(held, "Medicine"), 999);
+    expect(fill.slots.find((s) => s.item === 2684)?.qty).toBe(3);
   });
 
   it("undoes", async () => {

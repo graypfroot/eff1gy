@@ -20,9 +20,10 @@ export interface IndexedPouch {
 export const RECORD = 0x10;
 export const NO_POUCH = 0xffffffff;
 
-export function readIndexedBag(bag: Uint8Array, pouches: IndexedPouch[]): Pocket[] {
+// lacks is for items this version of the game doesn't have. one that's already in the bag stays though
+export function readIndexedBag(bag: Uint8Array, pouches: IndexedPouch[], lacks: (item: number) => boolean = () => false): Pocket[] {
   return pouches.map(({ name, maxQty, items }) => {
-    const known = items.filter((id) => (id + 1) * RECORD <= bag.length);
+    const known = items.filter((id) => (id + 1) * RECORD <= bag.length && (!lacks(id) || u32le(bag, id * RECORD + 4) > 0));
     const held = known.map((item) => ({ item, qty: u32le(bag, item * RECORD + 4) })).filter((s) => s.qty > 0);
     const slots = [...held, ...known.slice(held.length).map(() => ({ item: 0, qty: 0 }))];
     return { name, maxQty, items: known, slots };

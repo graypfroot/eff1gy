@@ -413,6 +413,14 @@ export function App() {
     return bad;
   }, [save, learn, rev, settings.legality, settings.flagDots, lang]);
 
+  const remember = useCallback((path: string) => {
+    setRecent((list) => {
+      const out = [path, ...list.filter((p) => p !== path)].slice(0, 6);
+      localStorage.setItem("recent", JSON.stringify(out));
+      return out;
+    });
+  }, []);
+
   const load = useCallback(async (file: OpenedFile, emulator?: string, link?: LinkTarget) => {
     if (dirty.current && !window.confirm(t("Discard unsaved changes?"))) return;
     try {
@@ -427,13 +435,7 @@ export function App() {
       setView("Boxes");
       setFilter("");
       setUnsaved(false);
-      if (file.path) {
-        setRecent((list) => {
-          const out = [file.path, ...list.filter((p) => p !== file.path)].slice(0, 6);
-          localStorage.setItem("recent", JSON.stringify(out));
-          return out;
-        });
-      }
+      if (file.path) remember(file.path);
       if (desktop && file.path) {
         if (backupOn.current === null) setAskBackup(true);
         else if (backupOn.current) void desktop.backup(file.path, getSettings().keepBackups).catch(() => {});
@@ -442,7 +444,7 @@ export function App() {
     } catch (e) {
       toast(said(e), true);
     }
-  }, [toast]);
+  }, [toast, remember]);
 
   const [rescue, setRescue] = useState<{ name: string; result: Recovered } | null>(null);
   const holdEff1gy = useCallback(async () => {
@@ -498,6 +500,7 @@ export function App() {
         download(name, bytes);
       }
       const same = path === doc.path;
+      if (desktop && path && !same) remember(path);
       const saved = await openSave(bytes, name);
       if (!current()) {
         toast(desktop ? t("Saved") : t("Exported"));
@@ -520,7 +523,7 @@ export function App() {
     } catch (e) {
       toast(t("Could not save: {error}", { error: said(e) }), true);
     }
-  }, [toast]);
+  }, [toast, remember]);
   const write = useCallback((saveAs: boolean, fresh?: SaveFile) => writeDoc(fresh && doc ? { ...doc, save: fresh } : doc, saveAs), [doc, writeDoc]);
   saveNowRef.current = async (saveAs: boolean) => {
     const applied = view === "Blocks" ? await applyBlocks() : true;
@@ -728,7 +731,7 @@ export function App() {
     const dex = await paced(t("Fill Living Dex"), dexSteps(save, () => fresh()!, learn, opts, { shiny: s.fixShiny, ball: s.fixBall, trainer: s.fixTrainer }));
     if (!dex || docRef.current?.save !== save) return;
     setDialog(null);
-    const { mons, illegal, plain } = dex;
+    const { mons, illegal, failed, plain } = dex;
     const order = [box, ...save.boxes.map((_, i) => i).filter((i) => i !== box)].flatMap((b) => save.boxes[b].slots.map((_, index) => ({ box: b, index })));
     const { placed, first } = placeAll(save, mons, order);
     if (placed && first) {
@@ -737,7 +740,7 @@ export function App() {
       setSel(first);
     }
     const notes = [t("Added {n} Pokémon", { n: placed })];
-    if (illegal && !opts.keepIllegal) notes.push(t("{n} couldn't be made legal", { n: illegal }));
+    if (illegal && !opts.keepIllegal) notes.push(t("{n} couldn't be made legal", { n: failed.length <= 5 ? failed.join(", ") : illegal }));
     if (plain) notes.push(t("{n} can never be shiny, so they're left out", { n: plain }));
     if (placed < mons.length) notes.push(t("No room left in the boxes"));
     toast(notes.join(" · "), placed < mons.length);
@@ -924,6 +927,13 @@ export function App() {
     const has = !!save;
     const canMon = !!mon && !mon.bad;
     const pkm = !!save?.monExt;
+    // the selection goes with the pokemon, not the slot it was in
+    const sorted = (run: () => void) => {
+      run();
+      const at = mon && save!.find(mon);
+      if (at) setSel(at);
+      changed();
+    };
     return [
       {
         label: t("File"),
@@ -1015,8 +1025,8 @@ export function App() {
             },
           },
           null,
-          { label: t("Sort Box"), disabled: !has, run: () => { save!.sortBox(box); changed(); } },
-          { label: t("Sort All Boxes"), disabled: !has, run: () => { save!.boxes.forEach((_, i) => save!.sortBox(i)); changed(); } },
+          { label: t("Sort Box"), disabled: !has, run: () => sorted(() => save!.sortBox(box)) },
+          { label: t("Sort All Boxes"), disabled: !has, run: () => sorted(() => save!.boxes.forEach((_, i) => save!.sortBox(i))) },
           null,
           { label: t("Clear Box…"), disabled: !has, run: () => { if (window.confirm(t("Delete every Pokémon in this box?"))) { save!.clearBox(box); changed(); } } },
         ],

@@ -285,6 +285,7 @@ function tryGames(save: SaveFile, games: number[], m: Mon, keepPlace: boolean, s
     m.metLevel = Math.max(lo, Math.min(hi, m.metLevel, m.level));
     m.eggLocation = 0;
     if (strict) comesWith(save, m, same ?? (GEN_OF[game] >= 6 && !breeds(m.species) && m.species !== 132 ? { p: 3 } : {}));
+    else if (same && game === 52) comesWith(save, m, same);
     return true;
   }
   return false;
@@ -296,6 +297,16 @@ export function rareForm(m: Mon): boolean | null {
 }
 
 // what the game decided for this one, if it's one of those
+// z-a's gifts always come out with the same few things set, whatever else rolls
+export function giftMismatch(save: SaveFile, m: Mon) {
+  if (m.originGame !== 52 || m.isEgg || m.bad) return false;
+  const w = oneOff(m);
+  if (!w) return false;
+  if (w.iv) return w.iv.some((v, i) => v !== m.ivs[i]);
+  if (w.p && m.ivs.filter((v) => v === save.maxIv).length < w.p) return true;
+  return w.n !== undefined && m.nature !== w.n;
+}
+
 export function oneOff(m: Mon): Same | null {
   if (!m.metLocation || m.eggLocation % 0xffff) return null;
   for (const sp of family(m.species)) {
@@ -306,7 +317,7 @@ export function oneOff(m: Mon): Same | null {
 }
 
 // legendaries get three perfect ivs from gen 6 on, and some have a lot more than that set in stone
-function comesWith(save: SaveFile, m: Mon, w: Same) {
+export function comesWith(save: SaveFile, m: Mon, w: Same) {
   if (w.iv) m.ivs = [...w.iv];
   else if (w.p) {
     const best = [0, 1, 2, 3, 4, 5].sort((a, b) => m.ivs[b] - m.ivs[a]).slice(0, w.p);

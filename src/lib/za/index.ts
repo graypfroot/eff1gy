@@ -45,6 +45,8 @@ const CONFIG: SCConfig = {
   features: ["ribbons", "item", "friendship", "pid", "ec", "sid", "trainerGender", "met", "metDate", "eggMet",
     "relearn", "fateful", "nicknamed", "statNature", "otGender", "language", "origin", "ball", "markings"],
   metLocation: 6,
+  // bulbasaur is only ever a gift here, pidgey is out in vert district from the start
+  starter: 16,
   languages: [[1, "JPN"], [2, "ENG"], [3, "FRE"], [4, "ITA"], [5, "GER"], [7, "SPA"], [8, "KOR"], [9, "CHS"],
     [10, "CHT"], [11, "SPA (Latin America)"]],
 };
@@ -81,7 +83,7 @@ export class SaveZA extends SCSave {
     t.minutes = Math.floor((played % 3600) / 60);
     t.seconds = Math.floor(played % 60);
     this.loadedGame = { money: t.money, hours: t.hours, minutes: t.minutes, seconds: t.seconds };
-    this.pockets = readIndexedBag(this.blk(K.items).data.subarray(0, 3000 * 0x10), POUCHES);
+    this.pockets = readIndexedBag(this.blk(K.items).data.subarray(0, 3000 * 0x10), POUCHES, (id) => this.lacks(id));
     this.snapshot();
   }
 

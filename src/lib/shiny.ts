@@ -1,6 +1,6 @@
 import { t } from "./i18n";
 import type { Mon, SaveFile } from "./model";
-import { family } from "./encounters";
+import { family, oneOff } from "./encounters";
 
 const BW = [20, 21], B2W2 = [22, 23], XY = [24, 25], ORAS = [26, 27], ALOLA = [30, 31, 32, 33];
 const SWSH = [44, 45], BDSP = [48, 49], PLA = [47], SV = [50, 51], ZA = [52];
@@ -100,7 +100,7 @@ export function shinyIssue(save: SaveFile, m: Mon) {
     (!g.places || g.places.includes(m.metLocation)) &&
     (g.form === undefined || m.form === g.form) &&
     (!g.label || g.label.test(formName)));
-  if (!hit && !gift) return null;
+  if (!hit && !gift && !(m.originGame === 52 && oneOff(m)?.s === 0)) return null;
   return { text: t("{name} from this encounter in {game} can't be shiny", { name, game }), severe: true };
 }
 

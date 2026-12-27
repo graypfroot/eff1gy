@@ -17,6 +17,7 @@ export interface DexOptions {
 export interface Dex {
   mons: Mon[];
   illegal: number;
+  failed: string[];
   plain: number;
 }
 
@@ -28,6 +29,7 @@ export function* dexSteps(save: SaveFile, make: () => Mon, learn: Learnsets | nu
   const owned = new Set([...save.all()].filter(([m]) => !m.bad && !m.isEgg).map(([m]) => tag(m)));
   const mons: Mon[] = [];
   let illegal = 0;
+  const failed: string[] = [];
   let plain = 0;
   const shinyOk = (m: Mon) => !opts.shiny || save.gen < 2 || save.isShiny(m);
   const done = (r: { m: Mon; ok: boolean } | null) => !!r && r.ok && shinyOk(r.m);
@@ -75,10 +77,12 @@ export function* dexSteps(save: SaveFile, make: () => Mon, learn: Learnsets | nu
       else {
         if (opts.keepIllegal) mons.push(r.m);
         illegal++;
+        const formName = form ? save.formOptions(r.m).find(([v]) => v === form)?.[1] : "";
+        failed.push(`${save.data.species[species]?.n ?? species}${formName ? ` (${formName})` : ""}`);
       }
     }
   }
-  return { mons, illegal, plain };
+  return { mons, illegal, failed, plain };
 }
 
 // let's go repacks every box after each one goes in, so the next empty spot is looked up fresh every time,
