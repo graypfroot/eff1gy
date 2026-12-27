@@ -169,10 +169,13 @@ describe("desktop watcher", () => {
     for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 20));
   };
   const quick = { interval: 20, settle: 20, gap: 20, tries: 3 };
+  // the watcher takes its first look on its own time, so a change made before that never shows up
+  const started = () => new Promise((r) => setTimeout(r, 150));
 
   it("waits until the game is done writing before passing the save on", async () => {
     const { files, save, sent } = setup();
     await files.watch(save, quick);
+    await started();
     let half = true;
     fsp.readFile = async (from: unknown, ...rest: unknown[]) => {
       const data = (await real.readFile(from, ...rest)) as Buffer;
@@ -190,6 +193,7 @@ describe("desktop watcher", () => {
   it("says so when the changed save can't be read", async () => {
     const { files, save, sent } = setup();
     await files.watch(save, quick);
+    await started();
     fsp.readFile = async (from: unknown, ...rest: unknown[]) => {
       if (from === save) throw Object.assign(new Error("busy"), { code: "EBUSY" });
       return real.readFile(from, ...rest);
