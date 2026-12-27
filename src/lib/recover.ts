@@ -40,21 +40,28 @@ function variants(file: Uint8Array) {
   return out;
 }
 
+const OLDER = "Some of it is from an older save, so recent progress may be missing";
+
+// forced counts checksums a repair rewrote without having a good copy to go by
 function repairs(bytes: Uint8Array) {
-  const out: { bytes: Uint8Array; notes: RecoveryNote[] }[] = [{ bytes, notes: [] }];
+  const out: { bytes: Uint8Array; notes: RecoveryNote[]; forced: number }[] = [{ bytes, notes: [], forced: 0 }];
   const g3 = rebuild3(bytes);
   if (g3) {
     const notes: RecoveryNote[] = [];
     if (g3.mixed) notes.push({ kind: "fixed", text: t("Rebuilt the save from the best copy of each section") });
     if (g3.sums) notes.push({ kind: "fixed", text: t("Fixed {n} section checksums", { n: g3.sums }) });
-    out.push({ bytes: g3.file, notes });
+    if (g3.older) notes.push({ kind: "lost", text: t(OLDER) });
+    out.push({ bytes: g3.file, notes, forced: g3.sums });
   }
   const g4 = repair4(bytes);
-  if (g4) out.push({ bytes: g4.file, notes: g4.fixed.map((b) => ({ kind: "fixed" as const, text: t("Used the backup copy of the {block}", { block: t(b) }) })) });
+  if (g4) {
+    const notes: RecoveryNote[] = g4.fixed.map((b) => ({ kind: "fixed", text: t("Used the backup copy of the {block}", { block: t(b) }) }));
+    out.push({ bytes: g4.file, notes: [...notes, { kind: "lost", text: t(OLDER) }], forced: 0 });
+  }
   const g5 = reseal5(bytes);
-  if (g5) out.push({ bytes: g5, notes: [{ kind: "fixed", text: t("Fixed the save's checksum table") }] });
+  if (g5) out.push({ bytes: g5.file, notes: [{ kind: "fixed", text: t("Fixed the save's checksum table") }], forced: g5.sums });
   const g2 = restore2(bytes);
-  if (g2) out.push({ bytes: g2, notes: [{ kind: "fixed", text: t("Restored the main data from the backup copy") }] });
+  if (g2) out.push({ bytes: g2, notes: [{ kind: "fixed", text: t("Restored the main data from the backup copy") }], forced: 0 });
   return out;
 }
 
@@ -64,14 +71,17 @@ interface Candidate {
   save: SaveFile;
   notes: RecoveryNote[];
   before: number;
+  forced: number;
   failed: number;
   good: number;
   bad: number;
   padded: boolean;
 }
 
+// a copy that was already intact beats one that only passes because its checksum got rewritten
+const broke = (c: Candidate) => c.before + c.forced;
 const better = (a: Candidate, b: Candidate) =>
-  a.failed !== b.failed ? a.failed < b.failed : a.good !== b.good ? a.good > b.good : a.bad !== b.bad ? a.bad < b.bad : !a.padded && b.padded;
+  a.failed !== b.failed ? a.failed < b.failed : broke(a) !== broke(b) ? broke(a) < broke(b) : a.good !== b.good ? a.good > b.good : a.bad !== b.bad ? a.bad < b.bad : !a.padded && b.padded;
 
 // salvaging forces the checksum, so random junk can pass as a pokemon. only keep ones that look real
 function plausible(save: SaveFile, m: Mon) {
@@ -94,6 +104,7 @@ export async function recover(file: Uint8Array, name: string): Promise<Recovered
           save,
           notes: [...v.notes, ...r.notes],
           before: opened.checks.filter((x) => !x.ok).length,
+          forced: r.forced,
           failed: save.checks.filter((x) => !x.ok).length,
           good: mons.filter((m) => !m.bad).length,
           bad: mons.filter((m) => m.bad).length,

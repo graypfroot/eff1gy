@@ -2,6 +2,7 @@ export interface OpenedFile {
   path: string;
   name: string;
   data: Uint8Array;
+  version?: string;
 }
 
 export interface EmuSave {
@@ -45,8 +46,8 @@ export interface Desktop {
   pick(exts: string[]): Promise<OpenedFile | null>;
   read(path: string): Promise<OpenedFile>;
   initialFile(): Promise<OpenedFile | null>;
-  write(path: string, data: Uint8Array, keepBackups?: number): Promise<boolean>;
-  saveAs(name: string, data: Uint8Array, ext?: string, keepBackups?: number): Promise<{ path: string; name: string } | null>;
+  write(path: string, data: Uint8Array, keepBackups?: number, expect?: string): Promise<string>;
+  saveAs(name: string, data: Uint8Array, ext?: string, keepBackups?: number, opts?: { export?: boolean; current?: string }): Promise<{ path: string; name: string; version?: string } | null>;
   backup(path: string, keep?: number): Promise<boolean>;
   pathFor(file: File): string;
   info(): Promise<{ version: string; platform: string; packaged: boolean }>;
@@ -60,6 +61,7 @@ export interface Desktop {
   onUpdate(fn: (s: UpdateStatus) => void): () => void;
   onFileOpened(fn: (f: OpenedFile) => void): () => void;
   onFileChanged?(fn: (f: OpenedFile) => void): () => void;
+  onFileUnreadable?(fn: (f: { path: string; name: string; reason: string }) => void): () => void;
   watch?(path: string | null): Promise<boolean>;
   scanEmulators?(extra: string[]): Promise<EmuSave[]>;
   pickFolder?(): Promise<string | null>;
@@ -69,7 +71,7 @@ export interface Desktop {
   onLinkInstalling?(fn: (s: Installing) => void): () => void;
   linkList?(host: string, port: number, code?: string): Promise<LinkSave[]>;
   linkGet?(host: string, port: number, id: string, media: number, code?: string): Promise<Uint8Array>;
-  linkPut?(host: string, port: number, id: string, media: number, data: Uint8Array, code?: string): Promise<boolean>;
+  linkPut?(host: string, port: number, id: string, media: number, data: Uint8Array, code?: string, was?: string): Promise<boolean>;
   linkKeep?(name: string, data: Uint8Array): Promise<boolean>;
   linkGame?(host: string, port: number, code?: string): Promise<{ app: string; name: string }>;
   mgbaHello?(): Promise<{ code: string; title: string }>;
@@ -77,8 +79,8 @@ export interface Desktop {
   mgbaSwap?(at: string, before: Uint8Array, after: Uint8Array): Promise<boolean>;
   linkScan?(host: string, port: number, stride: number, end: number, min: number, code?: string): Promise<{ addr: string; count: number }[]>;
   linkRead?(host: string, port: number, at: string, size: number, code?: string): Promise<Uint8Array>;
-  linkWrite?(host: string, port: number, at: string, data: Uint8Array, code?: string): Promise<boolean>;
-  setDirty(value: boolean): void;
+  linkWrite?(host: string, port: number, at: string, data: Uint8Array, code?: string, was?: string): Promise<boolean>;
+  setDirty(value: boolean | Record<string, boolean>): void;
   setTheme(theme: string): void;
   setZoom?(zoom: number): void;
   setAutoUpdate?(on: boolean): void;

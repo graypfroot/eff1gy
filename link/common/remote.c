@@ -323,7 +323,7 @@ void remoteRun(Remote *r) {
 int remoteRequest(Remote *r, uint64_t *seq, char *cmd, size_t cmdMax, const uint8_t **body, uint32_t *bodyLen) {
 	uint32_t nl = 0;
 	while (nl < r->msgLen && r->msg[nl] != '\n') nl++;
-	char line[200];
+	char line[320];
 	uint32_t n = nl < sizeof(line) - 1 ? nl : sizeof(line) - 1;
 	memcpy(line, r->msg, n);
 	line[n] = 0;

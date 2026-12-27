@@ -161,11 +161,34 @@ static int writeFile(Found *f, const u8 *data, u32 size) {
 		u32 n = size - at > CHUNK ? CHUNK : size - at;
 		FILE *out = fopen(path, at ? "ab" : "wb");
 		bad = !out || fwrite(data + at, 1, n, out) != n;
-		if (out) fclose(out);
+		if (out && fclose(out)) bad = 1;
 		if (!bad) bad = R_FAILED(fsdevCommitDevice("save"));
 	}
 	fsdevUnmountDevice("save");
 	return bad ? -1 : 0;
+}
+
+// reads a file back a piece at a time, 1 if it holds exactly these bytes
+static int fileIs(const char *path, const u8 *want, u32 size) {
+	static u8 part[0x10000];
+	FILE *in = fopen(path, "rb");
+	int same = in != NULL;
+	for (u32 at = 0; same && at < size; at += sizeof(part)) {
+		u32 n = size - at < sizeof(part) ? size - at : sizeof(part);
+		same = fread(part, 1, n, in) == n && !memcmp(part, want + at, n);
+	}
+	if (same) same = fgetc(in) == EOF;
+	if (in) fclose(in);
+	return same;
+}
+
+static int saveIs(Found *f, const u8 *want, u32 size) {
+	char path[32];
+	if (R_FAILED(fsdevMountSaveData("save", f->app, f->uid))) return 0;
+	snprintf(path, sizeof(path), "save:/%s", f->file);
+	int same = fileIs(path, want, size);
+	fsdevUnmountDevice("save");
+	return same;
 }
 
 static int later(int n, int *waited) {
@@ -250,19 +273,30 @@ static Found *lookup(const char *id) {
 	return NULL;
 }
 
-static void backup(Found *f, const u8 *data, u32 size) {
-	char dir[64], path[160];
+// 0 once the copy on the sd card reads back the same. the profile is in the name and nothing older gets replaced,
+// even when the clock went back
+static int backup(Found *f, const u8 *data, u32 size) {
+	char dir[64], at[192], path[256];
+	struct stat st;
 	time_t now = time(NULL);
 	struct tm *t = gmtime(&now);
 	mkdir("sdmc:/eff1gy", 0777);
 	mkdir("sdmc:/eff1gy/backups", 0777);
 	snprintf(dir, sizeof(dir), "sdmc:/eff1gy/backups/%016lX", f->app);
 	mkdir(dir, 0777);
-	snprintf(path, sizeof(path), "%s/%04d%02d%02d-%02d%02d%02d-%s", dir, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec, f->file);
+	snprintf(at, sizeof(at), "%s/%04d%02d%02d-%02d%02d%02d-%016lX%016lX", dir, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec, f->uid.uid[0], f->uid.uid[1]);
+	snprintf(path, sizeof(path), "%s-%s", at, f->file);
+	for (int n = 2; !stat(path, &st); n++) {
+		if (n > 99) return -1;
+		snprintf(path, sizeof(path), "%s-%d-%s", at, n, f->file);
+	}
 	FILE *out = fopen(path, "wb");
-	if (!out) return;
-	fwrite(data, 1, size, out);
-	fclose(out);
+	if (!out) return -1;
+	int ok = fwrite(data, 1, size, out) == size;
+	if (fclose(out)) ok = 0;
+	if (ok && fileIs(path, data, size)) return 0;
+	remove(path);
+	return -1;
 }
 
 static char code[8];
@@ -345,7 +379,7 @@ static Reply nope(const char *err) {
 
 // one request, from the pc on the wifi or a phone over the internet. body is what a PUT or WRITE brings along
 static Reply run(const char *cmd, const u8 *body, u64 bodyLen) {
-	char id[64], sum[72] = {0};
+	char id[64], sum[72] = {0}, was[72] = {0};
 	int media = 0;
 	unsigned long size = 0;
 
@@ -393,11 +427,13 @@ static Reply run(const char *cmd, const u8 *body, u64 bodyLen) {
 		return fine(liveBuf, size);
 	}
 
-	if (sscanf(cmd, "WRITE %lx %lu %64s", &addr, &size, sum) == 3) {
+	// was is the sum of what the pc thinks is there right now. older pcs leave it off
+	if (sscanf(cmd, "WRITE %lx %lu %64s %64s", &addr, &size, sum, was) >= 3) {
 		if (!liveCheck || size == 0 || size > LIVE_MAX) return nope("that write is too big");
 		if (!body || bodyLen != size || !sameSum(body, size, sum)) return nope("the upload got changed on the way, nothing was written");
-		int rc = liveWrite(addr, body, size, liveCheck);
+		int rc = liveWrite(addr, body, size, was[0] ? was : NULL, liveCheck);
 		if (rc == -2) return nope("that slot didn't pass its checksum, nothing was written");
+		if (rc == -4) return nope("the game changed that slot, nothing was written");
 		if (rc) return nope("couldn't write to the game");
 		snprintf(status, sizeof(status), "Live editing");
 		return fine(NULL, 0);
@@ -412,23 +448,25 @@ static Reply run(const char *cmd, const u8 *body, u64 bodyLen) {
 		return fine(buf, got);
 	}
 
-	if (sscanf(cmd, "PUT %63s %d %lu %64s", id, &media, &size, sum) == 4) {
+	if (sscanf(cmd, "PUT %63s %d %lu %64s %64s", id, &media, &size, sum, was) >= 4) {
 		Found *f = lookup(id);
 		u32 now = 0;
 		if (!f || !old || size == 0 || size > MAX_SAVE) return nope("unknown save");
 		if (!body || bodyLen != size || !sameSum(body, size, sum)) return nope("the upload got changed on the way, nothing was written");
 		if (readFile(f, old, &now)) return nope("can't read the current save, close the game first");
-		backup(f, old, now);
-		show("Writing the save. Don't close Eff1gy Link.");
-		if (writeFile(f, body, size)) {
-			writeFile(f, old, now);
-			snprintf(status, sizeof(status), "Couldn't write %s, old save put back.", f->name);
-			return nope("couldn't write the save, the old one was put back");
+		if (now != size) return nope("that save is the wrong size for this game");
+		// was is the sum of the save the pc opened, so newer progress from the game doesn't get written over
+		if (was[0] && !sameSum(old, now, was)) return nope("the save changed since Eff1gy opened it, nothing was written");
+		if (backup(f, old, now)) {
+			snprintf(status, sizeof(status), "Couldn't back up %s. Nothing was written.", f->name);
+			return nope("couldn't back up the save to the SD card, nothing was written");
 		}
-		u32 check = 0;
-		if (readFile(f, old, &check) || check != size || memcmp(old, body, size)) {
-			snprintf(status, sizeof(status), "%s didn't check out. Backup is on the SD card.", f->name);
-			return nope("the save didn't check out after writing, the old one is in sd:/eff1gy/backups");
+		// it gets committed in parts so a big save fits the journal, so from here only the backup is sure
+		show("Writing the save. Don't close Eff1gy Link.");
+		if (writeFile(f, body, size) || !saveIs(f, body, size)) {
+			int back = saveIs(f, old, now) || (!writeFile(f, old, now) && saveIs(f, old, now));
+			snprintf(status, sizeof(status), back ? "Couldn't write %s, old save put back." : "%s didn't check out. Backup is on the SD card.", f->name);
+			return nope(back ? "couldn't write the save, the old one was put back" : "the save didn't check out after writing, the old one is in sd:/eff1gy/backups");
 		}
 		snprintf(status, sizeof(status), "Saved %s", f->name);
 		return fine(NULL, 0);
@@ -472,7 +510,7 @@ static void handle(int sock) {
 // the last one is a normal PUT of everything that came in, checksum and backup and all
 static Reply runPieces(const char *cmd, const u8 *body, u32 bodyLen) {
 	static char head[96];
-	char id[64], sum[72];
+	char id[64], sum[72], was[72] = {0};
 	int media = 0;
 	unsigned at = 0, len = 0;
 
@@ -496,11 +534,11 @@ static Reply runPieces(const char *cmd, const u8 *body, u32 bodyLen) {
 		return fine(NULL, 0);
 	}
 	if (sscanf(cmd, "FILL %u", &at) == 1) return piecesAdd(&pieces, at, body, bodyLen) ? nope("part of the save went missing, nothing was written") : fine(NULL, 0);
-	if (sscanf(cmd, "PUTS %63s %d %u %64s", id, &media, &len, sum) == 4) {
+	if (sscanf(cmd, "PUTS %63s %d %u %64s %64s", id, &media, &len, sum, was) >= 4) {
 		if (!piecesComplete(&pieces, len)) return nope("part of the save went missing, nothing was written");
 		piecesDrop(&pieces);
-		char put[200];
-		snprintf(put, sizeof(put), "PUT %s %d %u %s", id, media, len, sum);
+		char put[320];
+		snprintf(put, sizeof(put), "PUT %s %d %u %s %s", id, media, len, sum, was);
 		return run(put, buf, len);
 	}
 	return run(cmd, body, bodyLen);
@@ -671,7 +709,7 @@ static void remoteToggle(void) {
 
 static void serveRemote(int allow) {
 	u64 seq;
-	char cmd[200];
+	char cmd[320];
 	const u8 *body;
 	u32 len;
 	if (remoteRequest(&remote, &seq, cmd, sizeof(cmd), &body, &len)) return;

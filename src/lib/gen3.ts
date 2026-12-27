@@ -271,11 +271,38 @@ function pocketOf(id: number) {
   return "Items";
 }
 
-export function checksum3(sector: Uint8Array) {
+const SIG = 0x08012025;
+
+// the game only sums the bytes its data uses in each section, the rest is padding
+const SPANS: Record<Kind, number[]> = {
+  RS: [0x890, USED, USED, USED, 0xc40, ...Array<number>(8).fill(USED), 0x7d0],
+  E: [0xf2c, USED, USED, USED, 0xf08, ...Array<number>(8).fill(USED), 0x7d0],
+  FRLG: [0xf24, USED, USED, USED, 0xee8, ...Array<number>(8).fill(USED), 0x7d0],
+};
+
+export function checksum3(sector: Uint8Array, size = USED) {
   let s = 0;
-  for (let i = 0; i < USED; i += 4) s = (s + u32le(sector, i)) >>> 0;
+  for (let i = 0; i < size; i += 4) s = (s + u32le(sector, i)) >>> 0;
   return ((s >>> 16) + (s & 0xffff)) & 0xffff;
 }
+
+const kindOf = (small: Uint8Array): Kind => {
+  const code = u32le(small, 0xac);
+  return code === 1 ? "FRLG" : code === 0 || isZero(small.subarray(0x890, 0xf2c)) ? "RS" : "E";
+};
+
+// if the stored sum only fits another game's size, the guess was off, so use that one
+function span(sector: Uint8Array, kind: Kind) {
+  const id = u16le(sector, 0xff4);
+  const own = SPANS[kind][id];
+  const sum = u16le(sector, 0xff6);
+  if (checksum3(sector, own) === sum) return own;
+  return [SPANS.RS[id], SPANS.FRLG[id], SPANS.E[id]].find((n) => checksum3(sector, n) === sum) ?? own;
+}
+
+// some tools never sign anything, so a slot with no signatures at all only gets its checksums checked
+const valid = (sector: Uint8Array, kind: Kind, signed: boolean) =>
+  u16le(sector, 0xff4) < SECTORS && (!signed || u32le(sector, 0xff8) === SIG) && checksum3(sector, span(sector, kind)) === u16le(sector, 0xff6);
 
 function slotPresent(file: Uint8Array, slot: number) {
   if (file.length < (slot + 1) * MAIN) return false;
@@ -288,6 +315,26 @@ function slotPresent(file: Uint8Array, slot: number) {
   return seen === 0x3fff;
 }
 
+function slotKind(file: Uint8Array, slot: number) {
+  for (let i = 0; i < SECTORS; i++) {
+    const ofs = slot * MAIN + i * SECTOR;
+    if (u16le(file, ofs + 0xff4) === 0) return kindOf(file.subarray(ofs, ofs + USED));
+  }
+  return "E";
+}
+
+// like the game: a slot only counts if every section has its signature and a matching checksum
+function slotValid(file: Uint8Array, slot: number) {
+  if (!slotPresent(file, slot)) return false;
+  const kind = slotKind(file, slot);
+  const signed = newest(file, slot) !== null;
+  for (let i = 0; i < SECTORS; i++) {
+    const ofs = slot * MAIN + i * SECTOR;
+    if (!valid(file.subarray(ofs, ofs + SECTOR), kind, signed)) return false;
+  }
+  return true;
+}
+
 function counter(file: Uint8Array, slot: number) {
   for (let i = 0; i < SECTORS; i++) {
     const ofs = slot * MAIN + i * SECTOR;
@@ -296,16 +343,35 @@ function counter(file: Uint8Array, slot: number) {
   return 0;
 }
 
+// the counter most of a slot's sections agree on
+function usual(file: Uint8Array, slot: number) {
+  const seen = new Map<number, number>();
+  for (let i = 0; i < SECTORS; i++) {
+    const c = u32le(file, slot * MAIN + i * SECTOR + 0xffc);
+    seen.set(c, (seen.get(c) ?? 0) + 1);
+  }
+  return [...seen].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+}
+
+const later = (a: number, b: number) =>
+  a === 0xffffffff ? b === 0xfffffffe : b === 0xffffffff ? a !== 0xfffffffe : a > b;
+
+// newest counter on any signed section, even in a slot that's broken
+function newest(file: Uint8Array, slot: number) {
+  let top: number | null = null;
+  for (let i = 0; i < SECTORS && file.length >= (slot + 1) * MAIN; i++) {
+    const ofs = slot * MAIN + i * SECTOR;
+    const c = u32le(file, ofs + 0xffc);
+    if (u32le(file, ofs + 0xff8) === SIG && (top === null || later(c, top))) top = c;
+  }
+  return top;
+}
+
 function activeSlot(file: Uint8Array) {
-  const a = slotPresent(file, 0);
-  const b = slotPresent(file, 1);
-  if (!a) return b ? 1 : -1;
-  if (!b) return 0;
-  const ca = counter(file, 0);
-  const cb = counter(file, 1);
-  if (ca === 0xffffffff && cb !== 0xfffffffe) return 1;
-  if (cb === 0xffffffff && ca !== 0xfffffffe) return 0;
-  return cb > ca ? 1 : 0;
+  const good = [0, 1].filter((s) => slotValid(file, s));
+  const slots = good.length ? good : [0, 1].filter((s) => slotPresent(file, s));
+  if (slots.length < 2) return slots.length ? slots[0] : -1;
+  return later(counter(file, 1), counter(file, 0)) ? 1 : 0;
 }
 
 export const isGen3 = (file: Uint8Array) =>
@@ -332,6 +398,7 @@ export class SaveGen3 extends SaveFile {
   private small = new Uint8Array(USED);
   private large = new Uint8Array(USED * 4);
   private storage = new Uint8Array(USED * 9);
+  private spans: number[] = [];
   private L: Layout;
   private key = 0;
   private loaded!: { name: string; party: Mon[]; boxes: (Mon | null)[][]; boxNames: string[]; pockets: string[] };
@@ -344,14 +411,22 @@ export class SaveGen3 extends SaveFile {
 
     for (let i = 0; i < SECTORS; i++) {
       const ofs = this.slot * MAIN + i * SECTOR;
-      const sector = file.subarray(ofs, ofs + SECTOR);
-      const id = u16le(sector, 0xff4);
-      this.chunk(id).set(sector.subarray(0, USED));
-      this.checks[id] = { name: `Sector ${id}`, ok: checksum3(sector) === u16le(sector, 0xff6) };
+      this.chunk(u16le(file, ofs + 0xff4)).set(file.subarray(ofs, ofs + USED));
     }
 
-    const code = u32le(this.small, 0xac);
-    this.kind = code === 1 ? "FRLG" : code === 0 || isZero(this.small.subarray(0x890, 0xf2c)) ? "RS" : "E";
+    this.kind = kindOf(this.small);
+    const saved = usual(file, this.slot);
+    const signed = newest(file, this.slot) !== null;
+    for (let i = 0; i < SECTORS; i++) {
+      const ofs = this.slot * MAIN + i * SECTOR;
+      const sector = file.subarray(ofs, ofs + SECTOR);
+      const id = u16le(sector, 0xff4);
+      this.spans[id] = span(sector, this.kind);
+      this.checks[id] = { name: `Sector ${id}`, ok: valid(sector, this.kind, signed) && u32le(sector, 0xffc) === saved };
+    }
+    // the game skips a newer slot that's broken, so this is older than the last save
+    const other = newest(file, 1 - this.slot);
+    if (other !== null && later(other, saved)) this.checks.push({ name: "Newer save", ok: false });
     this.L = LAYOUT[this.kind];
     this.game = this.L.game;
     if (this.L.keyOfs >= 0) this.key = u32le(this.small, this.L.keyOfs);
@@ -424,7 +499,7 @@ export class SaveGen3 extends SaveFile {
     this.remember();
   }
 
-  // what the buffers hold now, so the next export only touches what changed since this one
+  // what the buffers hold, so export only touches what changed
   private remember() {
     this.loaded = {
       name: this.trainer.name,
@@ -441,7 +516,18 @@ export class SaveGen3 extends SaveFile {
     return this.small;
   }
 
+  // export only borrows the buffers, so a preview can't change what undo or the next save starts from
   export(): Uint8Array {
+    const bufs = [this.small, this.large, this.storage];
+    const kept = bufs.map((b) => b.slice());
+    try {
+      return this.build();
+    } finally {
+      bufs.forEach((b, i) => b.set(kept[i]));
+    }
+  }
+
+  private build(): Uint8Array {
     const s = this.small;
     const lg = this.large;
     const st = this.storage;
@@ -499,20 +585,16 @@ export class SaveGen3 extends SaveFile {
       });
     });
 
-    const out = this.seal();
-    this.remember();
-    return out;
+    return this.seal();
   }
 
-  private packBoxes() {
-    const st = this.storage;
+  private packBoxes(st = this.storage) {
     this.boxes.forEach((box, b) => {
       box.slots.forEach((m, i) => {
         if (m === this.loaded.boxes[b][i] && !m?.dirty) return;
         const ofs = 4 + (b * PER_BOX + i) * BOX_SIZE;
         st.fill(0, ofs, ofs + BOX_SIZE);
         if (m) st.set(pack3(m, false), ofs);
-        this.loaded.boxes[b][i] = m;
       });
     });
     return st.subarray(4, 4 + BOXES * PER_BOX * BOX_SIZE);
@@ -523,7 +605,7 @@ export class SaveGen3 extends SaveFile {
   }
 
   liveBoxes(): Uint8Array {
-    return this.packBoxes().slice();
+    return this.packBoxes(this.storage.slice()).slice();
   }
 
   liveLoad(bytes: Uint8Array) {
@@ -542,8 +624,9 @@ export class SaveGen3 extends SaveFile {
     for (let i = 0; i < SECTORS; i++) {
       const ofs = this.slot * MAIN + i * SECTOR;
       const sector = out.subarray(ofs, ofs + SECTOR);
-      sector.set(this.chunk(u16le(sector, 0xff4)));
-      w16le(sector, 0xff6, checksum3(sector));
+      const id = u16le(sector, 0xff4);
+      sector.set(this.chunk(id));
+      w16le(sector, 0xff6, checksum3(sector, this.spans[id]));
     }
     return out;
   }
@@ -566,6 +649,20 @@ export class SaveGen3 extends SaveFile {
 
   override hasEvents() {
     return true;
+  }
+
+  // the event editor writes straight into these
+  override sideState(prev?: unknown) {
+    const was = prev as Uint8Array[] | undefined;
+    const now = [this.small, this.large];
+    const kept = was && now.every((b, i) => b.every((v, j) => v === was[i][j]));
+    return kept ? was : now.map((b) => b.slice());
+  }
+
+  override setSideState(state: unknown) {
+    const [s, lg] = state as Uint8Array[];
+    this.small.set(s);
+    this.large.set(lg);
   }
 
   override async events(): Promise<GameEvents> {
@@ -723,24 +820,29 @@ export function salvage3(raw: Uint8Array, party: boolean): Mon | null {
   return m && !m.bad ? m : null;
 }
 
-export function rebuild3(file: Uint8Array): { file: Uint8Array; mixed: boolean; sums: number } | null {
+export function rebuild3(file: Uint8Array): { file: Uint8Array; mixed: boolean; sums: number; older: boolean } | null {
   if (file.length < MAIN) return null;
   const slots = file.length >= 2 * MAIN ? 2 : 1;
-  const best: ({ ofs: number; ok: boolean; sig: boolean; count: number } | null)[] = Array(SECTORS).fill(null);
+  const zero = [...Array(slots * SECTORS).keys()].map((n) => n * SECTOR).find((o) => u16le(file, o + 0xff4) === 0 && u32le(file, o + 0xff8) === SIG);
+  const kind = zero === undefined ? "E" : kindOf(file.subarray(zero, zero + USED));
+  type Copy = { ofs: number; ok: boolean; sig: boolean; count: number; odd: boolean; size: number };
+  const best: (Copy | null)[] = Array(SECTORS).fill(null);
   for (let s = 0; s < slots; s++) {
     for (let i = 0; i < SECTORS; i++) {
       const ofs = s * MAIN + i * SECTOR;
       const sec = file.subarray(ofs, ofs + SECTOR);
       const id = u16le(sec, 0xff4);
       if (id >= SECTORS) continue;
-      const c = { ofs, ok: checksum3(sec) === u16le(sec, 0xff6), sig: u32le(sec, 0xff8) === 0x08012025, count: u32le(sec, 0xffc) };
+      const size = span(sec, kind);
+      const count = u32le(sec, 0xffc);
+      const c = { ofs, ok: checksum3(sec, size) === u16le(sec, 0xff6), sig: u32le(sec, 0xff8) === SIG, count, odd: count !== usual(file, s), size };
       const b = best[id];
       const score = (x: typeof c) => (x.ok ? 2 : 0) + (x.sig ? 1 : 0);
       if (!b || score(c) > score(b) || (score(c) === score(b) && c.count > b.count && c.count !== 0xffffffff)) best[id] = c;
     }
   }
   if (best.some((b) => !b)) return null;
-  const chosen = best as { ofs: number; ok: boolean; sig: boolean; count: number }[];
+  const chosen = best as Copy[];
   const top = Math.max(...chosen.map((b) => (b.count === 0xffffffff ? 0 : b.count)));
   const out = file.slice();
   for (let s = 0; s < slots; s++) {
@@ -749,11 +851,17 @@ export function rebuild3(file: Uint8Array): { file: Uint8Array; mixed: boolean; 
       out.set(file.subarray(chosen[i].ofs, chosen[i].ofs + SECTOR), ofs);
       const sec = out.subarray(ofs, ofs + SECTOR);
       w16le(sec, 0xff4, i);
-      w32le(sec, 0xff8, 0x08012025);
+      w32le(sec, 0xff8, SIG);
       w32le(sec, 0xffc, s === 0 ? top + 1 : top);
-      w16le(sec, 0xff6, checksum3(sec));
+      w16le(sec, 0xff6, checksum3(sec, chosen[i].size));
     }
   }
   const from = new Set(chosen.map((b) => Math.floor(b.ofs / MAIN)));
-  return { file: out, mixed: from.size > 1, sums: chosen.filter((b) => !b.ok).length };
+  const latest = [0, 1].slice(0, slots).map((s) => newest(file, s)).reduce<number | null>((a, c) => (c !== null && (a === null || later(c, a)) ? c : a), null);
+  return {
+    file: out,
+    mixed: from.size > 1,
+    sums: chosen.filter((b) => !b.ok || !b.sig || b.odd).length,
+    older: latest !== null && chosen.some((b) => later(latest, b.count)),
+  };
 }

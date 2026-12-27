@@ -252,6 +252,38 @@ describe("Let's Go save", () => {
     expect(next.boxes[0].slots[0]!.species).toBe(25);
   });
 
+  it("never lets the partner go, but it can still move around", () => {
+    const partnerOf = (out: Uint8Array) => decode7b(slot(out, pointers(out)[6]), false);
+    const s = load(blankLGPE(false, [MEWTWO, PIKACHU, RAICHU].map(encryptPB7), [0], 1));
+    const pika = s.boxes[0].slots[0]!;
+    expect(pika.species).toBe(25);
+    expect(s.clearBox(0)).toBe(1);
+    expect(s.find(pika)).toEqual({ box: 0, index: 0 });
+    expect(s.boxes[0].slots[1]).toBeNull();
+    expect(partnerOf(s.export())?.species).toBe(25);
+
+    const at = s.find(pika)!;
+    expect(s.canClear(at)).toBe(false);
+    s.set(at, null);
+    s.set(at, custom(s, 6, 50));
+    expect(s.get(at)).toBe(pika);
+    expect(partnerOf(s.export())?.species).toBe(25);
+
+    s.move(at, { box: PARTY, index: 1 });
+    expect(s.party[1]).toBe(pika);
+    expect(s.canClear({ box: PARTY, index: 1 })).toBe(false);
+    s.move({ box: PARTY, index: 1 }, { box: 2, index: 4 });
+    expect(s.find(pika)).toEqual({ box: 0, index: 0 });
+    const back = s.export();
+    expect(pointers(back)[6]).toBe(1);
+    expect(partnerOf(back)?.species).toBe(25);
+
+    const again = { ...pika, x: { ...pika.x }, xs: { ...pika.xs }, nickname: "Again", dirty: true };
+    s.set(s.find(pika)!, again);
+    expect(s.find(again)).toEqual({ box: 0, index: 0 });
+    expect(partnerOf(s.export())?.nickname).toBe("Again");
+  });
+
   it("sorts and clears boxes without leaving gaps", () => {
     const s = load(blankLGPE());
     s.set({ box: PARTY, index: 0 }, custom(s, 25, 5));

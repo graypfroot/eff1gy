@@ -65,8 +65,8 @@ const dv16 = (m: Mon) => ((m.ivs[1] & 15) << 12) | ((m.ivs[2] & 15) << 8) | ((m.
 type Decode = (struct: Uint8Array, party: boolean, listSpecies: number) => Mon;
 type Pack = (m: Mon, party: boolean) => { struct: Uint8Array; listSpecies: number };
 
-function readList(d: Uint8Array, ofs: number, capacity: number, size: number, party: boolean, decode: Decode, r: Region): Mon[] {
-  const count = Math.min(capacity, d[ofs]);
+function readList(d: Uint8Array, ofs: number, capacity: number, size: number, party: boolean, decode: Decode, r: Region,
+  count = Math.min(capacity, d[ofs])): Mon[] {
   const structs = ofs + 1 + capacity + 1;
   const ots = structs + capacity * size;
   const nicks = ots + capacity * r.name;
@@ -195,6 +195,17 @@ abstract class SaveGB extends SaveFile {
       };
     });
   }
+
+  override sideState(prev?: unknown) {
+    const was = prev as Map<number, number> | undefined;
+    const kept = was?.size === this.pending.size && [...this.pending].every(([o, v]) => was.get(o) === v);
+    return kept ? was : new Map(this.pending);
+  }
+
+  override setSideState(state: unknown) {
+    this.pending = new Map(state as Map<number, number>);
+  }
+
   protected loadedPockets: string[] = [];
 
   constructor(file: Uint8Array) {
@@ -362,6 +373,14 @@ const pack1: Pack = (m, party) => {
 };
 
 const listOk = (d: Uint8Array, ofs: number, max: number) => d[ofs] <= max && d[ofs + 1 + d[ofs]] === 0xff;
+
+// a broken box list still holds pokemon, so keep whatever the count or the end marker points at
+function boxCount(d: Uint8Array, ofs: number, max: number) {
+  const end = d.subarray(ofs + 1, ofs + 2 + max).indexOf(0xff);
+  const n = Math.max(d[ofs] <= max ? d[ofs] : -1, end);
+  return n < 0 ? max : n;
+}
+
 const gbSize = (file: Uint8Array) => (file.length >= 0x8000 && file.length <= 0x8000 + 0x40) || padded(file, 0x8000);
 
 const offsets1 = (file: Uint8Array) =>
@@ -399,8 +418,9 @@ export class SaveGen1 extends SaveGB {
     this.initialized = (d[O.boxIndex] & 0x80) !== 0;
     for (let b = 0; b < O.boxes; b++) {
       const ofs = b === this.currentBox ? O.box : this.initialized ? bankOfs1(O, b) : -1;
-      const mons = ofs >= 0 && listOk(d, ofs, r.perBox) ? readList(d, ofs, r.perBox, BOX1, false, decode1, r) : [];
-      this.boxes.push({ name: `Box ${b + 1}`, slots: toSlots(mons, r.perBox) });
+      const n = ofs >= 0 ? boxCount(d, ofs, r.perBox) : 0;
+      if (n && !listOk(d, ofs, r.perBox)) this.checks.push({ name: `Box ${b + 1}`, ok: false });
+      this.boxes.push({ name: `Box ${b + 1}`, slots: toSlots(n ? readList(d, ofs, r.perBox, BOX1, false, decode1, r, n) : [], r.perBox) });
     }
     const items = [...D1.items.keys()].sort((a, b) => a - b);
     this.pockets = [
@@ -680,7 +700,9 @@ export class SaveGen2 extends SaveGB {
     this.currentBox = clamp(d[O.boxIndex] & 0xf, 0, O.boxes - 1);
     for (let b = 0; b < O.boxes; b++) {
       const ofs = bankOfs2(O, b);
-      const mons = listOk(d, ofs, r.perBox) ? readList(d, ofs, r.perBox, BOX2, false, decode2, r) : [];
+      const n = boxCount(d, ofs, r.perBox);
+      if (n && !listOk(d, ofs, r.perBox)) this.checks.push({ name: `Box ${b + 1}`, ok: false });
+      const mons = n ? readList(d, ofs, r.perBox, BOX2, false, decode2, r, n) : [];
       this.boxes.push({ name: decodeText(r.cs, d, O.boxNames + b * 9, 8), slots: toSlots(mons, r.perBox) } as Box);
     }
     this.loadedBoxNames = this.boxes.map((b) => b.name);

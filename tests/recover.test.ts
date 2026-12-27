@@ -5,6 +5,9 @@ import { BUILDERS } from "./all-fixtures";
 
 const SECTOR = 0x1000;
 const MAIN = 14 * SECTOR;
+const OLDER = "Some of it is from an older save, so recent progress may be missing";
+const u16 = (b: Uint8Array, o: number) => b[o] | (b[o + 1] << 8);
+const u32 = (b: Uint8Array, o: number) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
 const fingerprint = (s: SaveFile) => [...s.all()].map(([m, l]) => `${l.box}:${l.index}:${m.species}:${m.level}:${m.pid}`).sort().join("|");
 
 async function withMons(kind: string, extra = 6) {
@@ -125,8 +128,8 @@ describe("holding an eff1gy", () => {
     expect(r.notes.some((n) => /Nothing was wrong/.test(n.text))).toBe(false);
   });
 
-  it("keeps a gen 4 save's own data when only a checksum broke", async () => {
-    const { bytes, clean } = await withMons("pt");
+  it("takes the gen 4 backup over a broken block and says progress may be missing", async () => {
+    const { bytes } = await withMons("pt");
     const marked = (await openSave(bytes, "x.sav"));
     const m = marked.blank();
     marked.setSpecies(m, 25);
@@ -135,8 +138,9 @@ describe("holding an eff1gy", () => {
     const broken = bytes.slice();
     broken[diff] ^= 0x40;
     const r = await recover(broken, "x.sav");
-    expect(fingerprint(r.save!)).toBe(fingerprint(clean));
+    expect(fingerprint(r.save!)).toBe(fingerprint(await openSave(BUILDERS.pt(), "x.sav")));
     expect(r.save!.checks.every((c) => c.ok)).toBe(true);
+    expect(r.notes).toContainEqual({ kind: "lost", text: OLDER });
   });
 
   it("really reseals gen 2 when both copies of a byte broke", async () => {
@@ -174,6 +178,83 @@ describe("holding an eff1gy", () => {
     const r = await recover(junk, "main");
     expect(r.notes.some((n) => /Recovered \d+ Pokémon/.test(n.text))).toBe(false);
   });
+
+  for (const kind of ["g", "c"]) {
+    it(`keeps the good gen 2 backup when the main copy broke (${kind})`, async () => {
+      const s = await openSave(BUILDERS[kind](), "x.sav");
+      s.trainer.money = 4321;
+      const bytes = s.export();
+      const { O } = s as unknown as { O: { money: number; backup: [number, number, number][] } };
+      const [from, , dest] = O.backup.find(([f, t]) => O.money >= f && O.money < t)!;
+      const broken = bytes.slice();
+      broken[O.money] ^= 0x80;
+      const r = await recover(broken, "x.sav");
+      expect(r.save!.trainer.money).toBe(4321);
+      expect(r.bytes!.subarray(dest + O.money - from, dest + O.money - from + 3)).toEqual(bytes.subarray(O.money, O.money + 3));
+      expect(r.notes.some((n) => /backup copy/.test(n.text))).toBe(true);
+    });
+  }
+
+  for (const kind of ["dp", "pt", "hgss"]) {
+    it(`doesn't trust a gen 4 block over its good backup (${kind})`, async () => {
+      const a = await openSave(BUILDERS[kind](), "x.sav");
+      a.trainer.money = 1000;
+      const b = await openSave(a.export(), "x.sav");
+      b.trainer.money = 3000;
+      const bytes = b.export();
+      const { generalAt, L } = b as unknown as { generalAt: number; L: { trainer: number } };
+      const broken = bytes.slice();
+      broken[generalAt + L.trainer + 0x17] ^= 0x40;
+      const r = await recover(broken, "x.sav");
+      expect(r.save!.trainer.money).toBe(1000);
+      expect(r.notes).toContainEqual({ kind: "lost", text: OLDER });
+    });
+  }
+
+  it("keeps newer gen 3 progress when one section of it broke, and says so", async () => {
+    const s = await openSave(BUILDERS.e(), "x.sav");
+    s.trainer.money = 91234;
+    const bytes = s.export();
+    const slot = (s as unknown as { slot: number }).slot;
+    const broken = bytes.slice();
+    const sec = [...Array(14).keys()].map((i) => slot * MAIN + i * SECTOR).find((o) => u16(broken, o + 0xff4) === 9)!;
+    broken[sec + 0xff4] = 0x77;
+    expect((await openSave(broken, "x.sav")).trainer.money).toBe(3000);
+    const r = await recover(broken, "x.sav");
+    expect(r.save!.trainer.money).toBe(91234);
+    expect(r.notes).toContainEqual({ kind: "lost", text: OLDER });
+    expect(r.notes.some((n) => /Nothing was wrong/.test(n.text))).toBe(false);
+  });
+
+  it("fixes a gen 3 signature and save index instead of calling it healthy", async () => {
+    const { bytes } = await withMons("e");
+    const slot = (await openSave(bytes, "x.sav") as unknown as { slot: number }).slot;
+    const broken = bytes.slice();
+    broken[slot * MAIN + 3 * SECTOR + 0xff8] ^= 1;
+    broken[slot * MAIN + 7 * SECTOR + 0xffc] ^= 4;
+    const r = await recover(broken, "x.sav");
+    expect(r.notes.some((n) => /Nothing was wrong/.test(n.text))).toBe(false);
+    expect(r.save!.checks.every((c) => c.ok)).toBe(true);
+    for (let s = 0; s < 2; s++) {
+      const counts = new Set([...Array(14).keys()].map((i) => u32(r.bytes!, s * MAIN + i * SECTOR + 0xffc)));
+      expect(counts.size).toBe(1);
+      for (let i = 0; i < 14; i++) expect(u32(r.bytes!, s * MAIN + i * SECTOR + 0xff8)).toBe(0x08012025);
+    }
+  });
+
+  for (const kind of ["r", "g", "c"]) {
+    it(`says a game boy box list is broken (${kind})`, async () => {
+      const s = await openSave(BUILDERS[kind](), "x.sav");
+      for (let i = 0; i < 3; i++) s.set({ box: 1, index: i }, s.blank());
+      const bytes = s.export();
+      const at = 0x4000 + (kind === "r" ? 1122 : 1104);
+      const broken = bytes.slice();
+      broken[at + 4] = 0;
+      const r = await recover(broken, "x.sav");
+      expect(r.notes.some((n) => n.kind === "lost")).toBe(true);
+      expect(r.save!.boxes[1].slots.filter(Boolean)).toHaveLength(3);
+    });
+  }
 
   it("says so when there's no save in the file", async () => {
     const r = await recover(new Uint8Array(5000).map((_, i) => (i * 37) & 0xff), "junk.bin");

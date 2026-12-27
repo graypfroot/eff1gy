@@ -188,7 +188,17 @@ export abstract class SCSave extends SaveFile {
   protected sealBoxSlot(_slot: Uint8Array): void {}
   protected sealPartySlot(_slot: Uint8Array): void {}
 
+  // export only borrows the blocks, so a preview can't change what undo or the next save starts from
   export(): Uint8Array {
+    const kept = this.blocks.map((b) => b.data.slice());
+    try {
+      return this.build();
+    } finally {
+      this.blocks.forEach((b, i) => b.data.set(kept[i]));
+    }
+  }
+
+  private build(): Uint8Array {
     const { cfg, L, loaded } = this;
     const D = this.data;
     const t = this.trainer;
@@ -234,10 +244,7 @@ export abstract class SCSave extends SaveFile {
 
     this.writeGame();
     this.writeClothes();
-    const out = encryptSave(this.blocks);
-    // the blocks hold this now, so the next export only touches what changed since this one
-    this.snapshot();
-    return out;
+    return encryptSave(this.blocks);
   }
 
   protected closet(): Closet | null {
@@ -269,16 +276,14 @@ export abstract class SCSave extends SaveFile {
     }
   }
 
-  private packBoxes() {
+  private packBoxes(bd = this.blk(this.cfg.keys.box).data) {
     const { cfg, L, loaded } = this;
-    const bd = this.blk(cfg.keys.box).data;
     this.boxes.forEach((box, b) => {
       box.slots.forEach((m, i) => {
         if (m === loaded.boxes[b][i] && !m?.dirty) return;
         const slot = bd.subarray((b * PER_BOX + i) * cfg.boxSlot, (b * PER_BOX + i + 1) * cfg.boxSlot);
         slot.set(m ? packPk(m, L, this.data, { stats: cfg.boxStats }) : emptySlot(L, cfg.boxStats));
         this.sealBoxSlot(slot);
-        loaded.boxes[b][i] = m;
       });
     });
     return bd.subarray(0, this.boxes.length * PER_BOX * cfg.boxSlot);
@@ -289,7 +294,7 @@ export abstract class SCSave extends SaveFile {
   }
 
   liveBoxes(): Uint8Array {
-    return this.packBoxes().slice();
+    return this.packBoxes(this.blk(this.cfg.keys.box).data.slice()).slice();
   }
 
   // what the game has in memory right now wins over the file

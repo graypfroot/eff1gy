@@ -118,6 +118,8 @@ async function ask(r: Remote, cmd: string, body?: Uint8Array, wait = 10 * 60_000
 const addr = (a: string) => String(a).replace(/[^0-9a-fA-F]/g, "").slice(0, 16) || "0";
 const sum = async (data: Uint8Array) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", data as Uint8Array<ArrayBuffer>)));
 const json = <T>(b: Uint8Array) => JSON.parse(dec.decode(b)) as T;
+// the sum of what should be on the console now. older consoles just ignore it
+const was = (sum?: string) => (sum && /^[0-9a-f]{64}$/.test(sum) ? ` ${sum}` : "");
 
 // switch saves can be bigger than the relay passes along at once, so they go in pieces. the console only writes once it
 // has all of them and the checksum over the whole save fits, and the same goes for reading one here
@@ -139,27 +141,27 @@ async function getPieces(r: Remote, id: string, media: number) {
   return out;
 }
 
-async function putPieces(r: Remote, id: string, media: number, data: Uint8Array) {
+async function putPieces(r: Remote, id: string, media: number, data: Uint8Array, before?: string) {
   await ask(r, `STAGE ${data.length}`);
   for (let at = 0; at < data.length; at += PIECE) await ask(r, `FILL ${at}`, data.subarray(at, at + PIECE));
-  await ask(r, `PUTS ${id} ${media} ${data.length} ${await sum(data)}`);
+  await ask(r, `PUTS ${id} ${media} ${data.length} ${await sum(data)}${was(before)}`);
   return true;
 }
 
 export const remote = {
   list: async (r: Remote) => json<{ id: string; media: number; size: number; name: string; user?: string; file?: string }[]>(await ask(r, "LIST")),
   get: (r: Remote, id: string, media: number) => (r.kind === "Switch" ? getPieces(r, id, media) : ask(r, `GET ${id} ${media}`)),
-  put: async (r: Remote, id: string, media: number, data: Uint8Array) => {
-    if (r.kind === "Switch") return putPieces(r, id, media, data);
-    await ask(r, `PUT ${id} ${media} ${data.length} ${await sum(data)}`, data);
+  put: async (r: Remote, id: string, media: number, data: Uint8Array, before?: string) => {
+    if (r.kind === "Switch") return putPieces(r, id, media, data, before);
+    await ask(r, `PUT ${id} ${media} ${data.length} ${await sum(data)}${was(before)}`, data);
     return true;
   },
   game: async (r: Remote) => json<{ app: string; name: string }>(await ask(r, "GAME")),
   scan: async (r: Remote, stride: number, end: number, min: number) =>
     json<{ addr: string; count: number }[]>(await ask(r, `SCAN ${(stride >>> 0).toString(16)} ${(end >>> 0).toString(16)} ${min >>> 0}`)),
   read: (r: Remote, at: string, size: number) => ask(r, `READ ${addr(at)} ${size >>> 0}`),
-  write: async (r: Remote, at: string, data: Uint8Array) => {
-    await ask(r, `WRITE ${addr(at)} ${data.length} ${await sum(data)}`, data);
+  write: async (r: Remote, at: string, data: Uint8Array, before?: string) => {
+    await ask(r, `WRITE ${addr(at)} ${data.length} ${await sum(data)}${was(before)}`, data);
     return true;
   },
 };

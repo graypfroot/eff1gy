@@ -35,6 +35,32 @@ describe("plugin api", () => {
     expect(api["save.get"]({ box: PARTY, index: 5 })).toBe(save.party[5] ? expect.anything() : null);
   });
 
+  it("says where a let's go addition really went, and fails when it didn't fit", async () => {
+    const save = await openSave(BUILDERS.lgpe(), "savedata.bin");
+    let changes = 0;
+    const ctx: PluginContext = { save, learn: null, sel: null, box: 3, fresh: () => save.blank(), changed: () => changes++, toast: () => {} };
+    const api = makePluginApi(() => ctx);
+    const first = api["save.add"]({ species: "Pikachu" });
+    const second = api["save.add"]({ species: "Eevee" });
+    expect(first).toEqual({ box: 0, index: 0 });
+    expect(second).toEqual({ box: 0, index: 1 });
+    expect(save.get(second as { box: number; index: number })?.species).toBe(133);
+
+    save.party = [save.blank()];
+    let left = 1000 - [...save.all()].length;
+    for (const b of save.boxes) for (let i = 0; i < b.slots.length && left > 0; i++) if (!b.slots[i]) {
+      const m = save.blank();
+      m.dirty = true;
+      b.slots[i] = m;
+      left--;
+    }
+    expect(save.boxes.some((b) => b.slots.includes(null))).toBe(true);
+    const before = changes;
+    expect(() => api["save.add"]({ species: "Mew" })).toThrow(/no room/);
+    expect(api["showdown.import"]("Mew\n- Pound")).toBe(0);
+    expect(changes).toBe(before);
+  });
+
   it("imports showdown sets and checks legality", async () => {
     const { api, save } = await setup();
     expect(api["showdown.import"]("Pikachu @ Light Ball\n- Thunderbolt\n\nEevee\n- Tackle")).toBe(2);

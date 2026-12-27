@@ -178,10 +178,32 @@ export class SaveLGPE extends SwitchSave {
     for (const box of this.boxes) box.slots = box.slots.map(() => mons[k++] ?? null);
   }
 
+  // nobody knows what the game does without its partner, so the partner can move around but never leave
+  private moving = false;
+
   override set(loc: Loc, m: Mon | null) {
+    const was = this.get(loc);
+    if (was && was === this.partner && m !== was && !this.moving) {
+      if (!m || m.species !== was.species || m.form !== was.form) return;
+      this.partner = m;
+    }
     if (m && !this.find(m) && !this.get(loc) && this.party.length + this.stored().length >= SLOTS) return;
     super.set(loc, m);
     if (loc.box !== PARTY) this.repack();
+  }
+
+  override canClear(loc: Loc) {
+    const m = this.get(loc);
+    return super.canClear(loc) && (this.moving || !m || m !== this.partner);
+  }
+
+  override move(from: Loc, to: Loc, copy = false) {
+    this.moving = !copy;
+    try {
+      super.move(from, to, copy);
+    } finally {
+      this.moving = false;
+    }
   }
 
   override sortBox(box: number) {
@@ -192,8 +214,11 @@ export class SaveLGPE extends SwitchSave {
   }
 
   override clearBox(box: number) {
-    this.boxes[box].slots = this.boxes[box].slots.map(() => null);
+    const keep = (m: Mon | null) => !!m && m === this.partner;
+    const kept = this.boxes[box].slots.filter(keep).length;
+    this.boxes[box].slots = this.boxes[box].slots.map((m) => (keep(m) ? m : null));
     this.repack();
+    return kept;
   }
 
   private layout(): Mon[] {

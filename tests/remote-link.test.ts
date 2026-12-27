@@ -118,6 +118,7 @@ describe("remote link", () => {
         have = Number(a[0]) + body.length;
         return ok();
       }
+      if (cmd === "PUTS" && a[4] && a[4] !== sha(w.save)) return Buffer.from(`${seq} ERR the save changed since Eff1gy opened it, nothing was written\n`);
       if (cmd === "PUTS" && staged && have === Number(a[2]) && sha(staged) === a[3]) {
         w.save = staged;
         return ok();
@@ -138,6 +139,19 @@ describe("remote link", () => {
     await remote.put(r, "id", 4, new Uint8Array(got));
     expect(w.save.equals(got)).toBe(true);
     expect(Math.max(...w.sizes)).toBeLessThan(2 * 1024 * 1024);
+  });
+
+  it("won't write over a switch save that changed since it was opened", async () => {
+    const save = randomBytes(2_000_000);
+    const w = fakeSwitch(save);
+    const r = await connect(CODE, "https://relay.test");
+    const opened = createHash("sha256").update(await remote.get(r, "id", 4)).digest("hex");
+    w.save = randomBytes(2_000_000);
+    const newer = Buffer.from(w.save);
+    await expect(remote.put(r, "id", 4, new Uint8Array(save), opened)).rejects.toThrow(/changed since Eff1gy opened it/);
+    expect(w.save.equals(newer)).toBe(true);
+    await remote.put(r, "id", 4, new Uint8Array(save), createHash("sha256").update(newer).digest("hex"));
+    expect(w.save.equals(save)).toBe(true);
   });
 
   it("won't open or write a switch save that changed on the way", async () => {

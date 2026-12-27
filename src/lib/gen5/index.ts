@@ -232,7 +232,7 @@ export function open(file: Uint8Array): SaveFile {
   return new SaveGen5(file);
 }
 
-export function reseal5(file: Uint8Array): Uint8Array | null {
+export function reseal5(file: Uint8Array): { file: Uint8Array; sums: number } | null {
   const intact = (kind: Kind5) => {
     const B = LAYOUT[kind].blocks;
     const table = B[B.length - 1];
@@ -246,14 +246,18 @@ export function reseal5(file: Uint8Array): Uint8Array | null {
     const B = LAYOUT[kind].blocks;
     const table = B[B.length - 1];
     const out = file.slice();
+    let sums = 0;
     B.forEach((block, i) => {
       if (block === table) return;
       const crc = crc16ccitt(out.subarray(block.at, block.at + block.length));
+      if (crc !== u16le(out, block.at + block.length + 2)) sums++;
       w16le(out, block.at + block.length + 2, crc);
       w16le(out, table.at + i * 2, crc);
     });
-    w16le(out, table.at + table.length + 0x0e, crc16ccitt(out.subarray(table.at, table.at + table.length)));
-    if (kind5(out) === kind) return out;
+    const crc = crc16ccitt(out.subarray(table.at, table.at + table.length));
+    if (crc !== u16le(out, table.at + table.length + 0x0e)) sums++;
+    w16le(out, table.at + table.length + 0x0e, crc);
+    if (kind5(out) === kind) return { file: out, sums };
   }
   return null;
 }

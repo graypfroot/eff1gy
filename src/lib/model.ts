@@ -259,6 +259,11 @@ export abstract class SaveFile {
   async events(): Promise<GameEvents | null> {
     return null;
   }
+  // edits that skip the model, like event flags. undo keeps one per step, so return prev if nothing changed
+  sideState(prev?: unknown): unknown {
+    return prev ?? null;
+  }
+  setSideState(_state: unknown): void {}
   exportMon(_m: Mon): Uint8Array | null {
     return null;
   }
@@ -275,7 +280,7 @@ export abstract class SaveFile {
   }
 
   get(loc: Loc): Mon | null {
-    return loc.box === PARTY ? this.party[loc.index] ?? null : this.boxes[loc.box].slots[loc.index];
+    return (loc.box === PARTY ? this.party[loc.index] : this.boxes[loc.box]?.slots[loc.index]) ?? null;
   }
 
   set(loc: Loc, m: Mon | null) {
@@ -345,14 +350,14 @@ export abstract class SaveFile {
     mons.forEach((m, i) => this.set({ box, index: i }, m));
   }
 
-  clearBox(box: number) {
+  clearBox(box: number): number {
     for (;;) {
       const slots = this.boxes[box].slots;
       const index = slots.findIndex((m) => m !== null);
-      if (index < 0) return;
+      if (index < 0) return 0;
       const before = slots.filter(Boolean).length;
       this.set({ box, index }, null);
-      if (this.boxes[box].slots.filter(Boolean).length >= before) return;
+      if (this.boxes[box].slots.filter(Boolean).length >= before) return before;
     }
   }
 

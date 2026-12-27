@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { said, t } from "./lib/i18n";
 import { desktop, download, pickInBrowser, type OpenedFile, type UpdateStatus } from "./desktop";
-import { cloneMon, FORMATS, openSave, PARTY, type GameEvents, type Loc, type Mon, type SaveFile } from "./lib";
+import { cloneMon, FORMATS, openSave, PARTY, type GameEvents, type Loc, type Mon, type RawBlock, type SaveFile } from "./lib";
+import { mergeBlocks, snapshotBlocks } from "./lib/rawmerge";
+import { same } from "./lib/bytes";
 import { check, loadLearnsets, type Learnsets } from "./lib/check";
 import { History } from "./lib/history";
 import { addHex, canLive, changedRanges, lineUp, locate, type LineUp } from "./lib/liveram";
@@ -44,6 +46,8 @@ import { getSettings, setSettings, useSettings } from "./settings";
 import { loadLanguage, resolve, tNodes } from "./locale";
 import { placeEncounter } from "./lib/encounters";
 
+const CHANGED = "Another program changed this file since Eff1gy read it";
+
 export const DISCLAIMER =
   "Eff1gy does not approve of cheating in competitive games. Do not use genned pokemon in competitive play.";
 
@@ -65,17 +69,26 @@ interface Doc {
   emulator?: string;
   live?: boolean;
   link?: LinkTarget;
+  // which copy of the file this is, so a save can tell when something else wrote it since
+  version?: string;
 }
 
 type LiveNote = "restart" | "overwrote" | "conflict";
 
 const print = (m: Mon) => JSON.stringify([m.species, m.form, m.pid, m.level, m.ivs, m.evs, m.moves, m.nickname, m.item, m.ability, m.nature, m.ball, m.otName, m.pokerus]);
+const PLAYED = new Set(["hours", "minutes", "seconds"]);
+// what someone could have edited, keyed so the same thing lines up across versions of the save
+const fields = (s: SaveFile) => new Map<string, string>([
+  ...[...s.all()].map(([m, loc]): [string, string] => [`${loc.box}:${loc.index}`, print(m)]),
+  ...Object.entries(s.trainer).filter(([k]) => !PLAYED.has(k)).map(([k, v]): [string, string] => [`trainer:${k}`, JSON.stringify(v)]),
+  ...s.pockets.map((p): [string, string] => [`bag:${p.name}`, JSON.stringify(p.slots)]),
+]);
 
 async function clobbered(before: Uint8Array | null, mine: Uint8Array, now: Uint8Array, name: string) {
   if (!before) return false;
   try {
     const saves = await Promise.all([before, mine, now].map((b) => openSave(b, name)));
-    const [o, w, n] = saves.map((s) => new Map([...s.all()].map(([m, loc]) => [`${loc.box}:${loc.index}`, print(m)])));
+    const [o, w, n] = saves.map(fields);
     let kept = 0;
     let lost = 0;
     for (const k of new Set([...o.keys(), ...w.keys()])) {
@@ -89,6 +102,8 @@ async function clobbered(before: Uint8Array | null, mine: Uint8Array, now: Uint8
   }
 }
 
+const fits = (s: SaveFile, l: Loc) => (l.box === PARTY ? l.index < 6 : l.box >= 0 && l.box < s.boxes.length && l.index < s.boxes[l.box].slots.length);
+
 let toastId = 0;
 
 export function App() {
@@ -101,7 +116,7 @@ export function App() {
   const [sel, setSel] = useState<Loc | null>(null);
   const [box, setBox] = useState(0);
   const [view, setViewNow] = useState<View>("Boxes");
-  const [work, setWork] = useState<{ save: SaveFile; dirty: boolean } | null>(null);
+  const [work, setWork] = useState<{ save: SaveFile; dirty: boolean; base: Map<string, RawBlock> } | null>(null);
   const [events, setEvents] = useState<GameEvents | null>(null);
   const [pane, setPane] = useState<"boxes" | "mon">("boxes");
   const narrow = useNarrow();
@@ -145,17 +160,23 @@ export function App() {
   const verdicts = useRef(new Map<Mon, { rev: number; learn: Learnsets | null; bad: boolean }>());
   const [recent, setRecent] = useState<string[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem("recent") ?? "[]") as string[];
+      const list: unknown = JSON.parse(localStorage.getItem("recent") ?? "[]");
+      return Array.isArray(list) ? list.filter((p): p is string => typeof p === "string") : [];
     } catch {
       return [];
     }
   });
   const search = useRef<HTMLInputElement>(null);
   const dirty = useRef(false);
+  const damaged = useRef(false);
 
   const save = doc?.save ?? null;
 
   const mon = save && sel ? save.get(sel) : null;
+  // a selection in a box you can't see anymore would be what delete and paste act on
+  useEffect(() => {
+    setSel((s) => (s && s.box !== PARTY && s.box !== box ? null : s));
+  }, [box]);
   const lifted = cut && save?.find(cut) ? cut : null;
 
   const drop = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
@@ -183,7 +204,7 @@ export function App() {
   useEffect(() => {
     if (view !== "Blocks" || !save || work) return;
     let live = true;
-    void openSave(save.export(), save.fileName || "main").then((w) => live && setWork({ save: w, dirty: false }));
+    void openSave(save.export(), save.fileName || "main").then((w) => live && setWork({ save: w, dirty: false, base: snapshotBlocks(w) }));
     return () => {
       live = false;
     };
@@ -194,7 +215,14 @@ export function App() {
   const applyBlocks = useCallback(async (): Promise<SaveFile | boolean> => {
     if (!work?.dirty || !save) return true;
     try {
-      const next = await openSave(work.save.packRaw() ?? work.save.export(), save.fileName || "main");
+      // only the blocks edited here go on top of the save as it is now, so other edits made meanwhile stay
+      const now = await openSave(save.export(), save.fileName || "main");
+      const both = mergeBlocks(now, work.save, work.base);
+      if (both.length) {
+        toast(t("{blocks} changed somewhere else too, so nothing was applied", { blocks: both.join(", ") }), true);
+        return false;
+      }
+      const next = await openSave(now.packRaw() ?? now.export(), save.fileName || "main");
       docGen.current++;
       setDoc((d) => (d ? { ...d, save: next } : d));
       setBox((b) => Math.min(b, next.boxes.length - 1));
@@ -220,6 +248,7 @@ export function App() {
   const changed = useCallback(() => {
     history.current?.record();
     edits.current++;
+    setWork((w) => (w && !w.dirty ? null : w));
     setHover(null);
     setRev((r) => r + 1);
     setUnsaved(true);
@@ -337,11 +366,20 @@ export function App() {
     return () => clearTimeout(timer);
   }, [rev, ram, save, toast, findInMgba]);
 
+  // a pokemon, a block or a script. these can't land on top of a save
+  const exportFile = useCallback(async (name: string, bytes: Uint8Array, ext: string) => {
+    try {
+      await desktop?.saveAs(name, bytes, ext, undefined, { export: true, current: docRef.current?.path || undefined });
+    } catch (e) {
+      toast(said(e), true);
+    }
+  }, [toast]);
+
   const saveScript = useCallback(async () => {
     const bytes = new TextEncoder().encode(mgbaScript);
-    if (desktop) await desktop.saveAs("eff1gy.lua", bytes, "lua");
+    if (desktop) await exportFile("eff1gy.lua", bytes, "lua");
     else download("eff1gy.lua", bytes);
-  }, []);
+  }, [exportFile]);
 
   const issues = useMemo(() => {
     if (!save || !mon || !settings.legality) return [];
@@ -426,7 +464,7 @@ export function App() {
     try {
       const next = await openSave(file.data, file.name);
       docGen.current++;
-      setDoc({ save: next, path: file.path, emulator, live: !!emulator, link });
+      setDoc({ save: next, path: file.path, emulator, live: !!emulator, link, version: file.version });
       onDisk.current = file.data;
       written.current = null;
       setLiveNote(null);
@@ -438,8 +476,9 @@ export function App() {
       if (file.path) remember(file.path);
       if (desktop && file.path) {
         if (backupOn.current === null) setAskBackup(true);
-        else if (backupOn.current) void desktop.backup(file.path, getSettings().keepBackups).catch(() => {});
+        else if (backupOn.current) void desktop.backup(file.path, getSettings().keepBackups).catch((e) => toast(said(e), true));
       }
+      damaged.current = !next.checksOk;
       if (!next.checksOk) toast(t("This save has checksum errors"), true);
     } catch (e) {
       toast(said(e), true);
@@ -487,14 +526,23 @@ export function App() {
       }
       let path = doc.path;
       let name = doc.save.fileName || "save.sav";
+      let version = doc.version;
       if (desktop) {
         if (saveAs || !path) {
-          const where = await desktop.saveAs(path || name, bytes, undefined, keep);
+          const where = await desktop.saveAs(path || name, bytes, undefined, keep, { export: false });
           if (!where) return;
           path = where.path;
           name = where.name;
+          version = where.version;
         } else {
-          await desktop.write(path, bytes, keep);
+          const to = path;
+          const wrote = await desktop.write(to, bytes, keep, doc.version).catch(async (e: unknown) => {
+            if (!String(e).includes(CHANGED)) throw e;
+            if (!window.confirm(t("Another program changed this file since Eff1gy opened it. Overwrite it anyway?"))) return null;
+            return desktop!.write(to, bytes, keep, (await desktop!.read(to)).version);
+          });
+          if (wrote === null) return;
+          version = wrote;
         }
       } else {
         download(name, bytes);
@@ -508,8 +556,8 @@ export function App() {
       }
       lastSaved.current = seq;
       const newer = edits.current !== at;
-      if (newer) setDoc((d) => d && { ...d, path, emulator: same ? d.emulator : undefined, live: same && d.live });
-      else setDoc({ save: saved, path, emulator: same ? doc.emulator : undefined, live: same && doc.live });
+      if (newer) setDoc((d) => d && { ...d, path, version, emulator: same ? d.emulator : undefined, live: same && d.live });
+      else setDoc({ save: saved, path, version, emulator: same ? doc.emulator : undefined, live: same && doc.live });
       setUnsaved(newer);
       if (desktop && same && doc.live) {
         written.current = { bytes, before: onDisk.current };
@@ -526,6 +574,12 @@ export function App() {
   }, [toast, remember]);
   const write = useCallback((saveAs: boolean, fresh?: SaveFile) => writeDoc(fresh && doc ? { ...doc, save: fresh } : doc, saveAs), [doc, writeDoc]);
   saveNowRef.current = async (saveAs: boolean) => {
+    if (!saveAs && noteRef.current === "conflict") return toast(t("The game just saved this file"), true);
+    if (!saveAs && !dirty.current) return;
+    if (!saveAs && damaged.current) {
+      if (!window.confirm(t("This save opened with checksum errors. Overwrite it anyway?"))) return;
+      damaged.current = false;
+    }
     const applied = view === "Blocks" ? await applyBlocks() : true;
     if (applied) await write(saveAs, applied === true ? undefined : applied);
   };
@@ -536,8 +590,12 @@ export function App() {
     const next = await openSave(f.data, f.name);
     onDisk.current = f.data;
     docGen.current++;
-    setDoc({ save: next, path: d.path, emulator: d.emulator, live: true });
+    setDoc({ save: next, path: d.path, emulator: d.emulator, live: true, version: f.version });
     setBox((b) => Math.min(b, next.boxes.length - 1));
+    setSel((s) => (s && fits(next, s) ? s : null));
+    setHover(null);
+    setCtx(null);
+    setCut(null);
     setUnsaved(false);
   }, []);
 
@@ -581,39 +639,66 @@ export function App() {
     return desktop.onFileChanged((f) => {
       const d = docRef.current;
       if (!d || f.path !== d.path) return;
-      if (dirty.current) {
+      const clash = () => {
         incoming.current = f;
         setLiveNote("conflict");
-        return;
-      }
+      };
+      if (dirty.current) return clash();
       void (async () => {
         const w = written.current;
         const lost = !!w && (await clobbered(w.before, w.bytes, f.data, f.name));
+        // someone could have started editing while that was being worked out
+        if (docRef.current !== d) return;
+        if (dirty.current) return clash();
+        try {
+          await reload(f);
+        } catch (e) {
+          toast(t("Couldn't read the game's new save: {error}", { error: said(e) }), true);
+          return;
+        }
         if (!lost) written.current = null;
-        await reload(f).catch(() => {});
         setLiveNote(lost ? "overwrote" : null);
         if (!lost) toast(t("The game saved, so this is its latest save"));
       })();
     });
   }, [reload, toast]);
 
+  useEffect(() => {
+    if (!desktop?.onFileUnreadable) return;
+    return desktop.onFileUnreadable((f) => {
+      if (f.path === docRef.current?.path) toast(t("Couldn't read the game's new save: {error}", { error: f.reason }), true);
+    });
+  }, [toast]);
+
   const putBack = useCallback(async () => {
     const d = docRef.current;
     const w = written.current;
     if (!d || !w || !desktop) return;
     const game = onDisk.current;
-    await desktop.write(d.path, w.bytes, backupOn.current ? getSettings().keepBackups : 0);
-    await reload({ path: d.path, name: d.path.split(/[\\/]/).pop() ?? "", data: w.bytes });
+    const version = await desktop.write(d.path, w.bytes, backupOn.current ? getSettings().keepBackups : 0, d.version).catch((e: unknown) => {
+      toast(t("Could not save: {error}", { error: said(e) }), true);
+      return null;
+    });
+    if (version === null) return;
+    await reload({ path: d.path, name: d.path.split(/[\\/]/).pop() ?? "", data: w.bytes, version });
     written.current = { bytes: w.bytes, before: game };
     setLiveNote(getSettings().restartReminder ? "restart" : null);
-  }, [reload]);
+  }, [reload, toast]);
+
+  const keepMine = useCallback(() => {
+    const f = incoming.current;
+    incoming.current = null;
+    // you chose your edits over the game's save, so that's the copy a save can now replace
+    if (f?.version) setDoc((d) => d && { ...d, version: f.version });
+    setLiveNote(null);
+  }, []);
 
   const takeGames = useCallback(async () => {
     const f = incoming.current;
     incoming.current = null;
     setLiveNote(null);
-    if (f) await reload(f).catch(() => {});
-  }, [reload]);
+    if (f) await reload(f).catch((e) => toast(t("Couldn't read the game's new save: {error}", { error: said(e) }), true));
+  }, [reload, toast]);
 
   const closeDoc = useCallback(() => {
     if (dirty.current && !window.confirm(t("Discard unsaved changes?"))) return;
@@ -840,9 +925,9 @@ export function App() {
     const bytes = save.exportMon(mon);
     if (!bytes) return;
     const name = `${String(mon.species).padStart(3, "0")} - ${mon.nickname || save.data.species[mon.species]?.n}`.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_") + `.${save.monExt}`;
-    if (desktop) await desktop.saveAs(name, bytes, save.monExt);
+    if (desktop) await exportFile(name, bytes, save.monExt);
     else download(name, bytes);
-  }, [save, mon]);
+  }, [save, mon, exportFile]);
 
   const importMon = useCallback(async () => {
     if (!save) return;
@@ -855,7 +940,8 @@ export function App() {
     else place(loc, m);
   }, [save, target, place, toast]);
 
-  useEffect(() => desktop?.setDirty(unsaved), [unsaved]);
+  const anyDirty = unsaved || !!work?.dirty;
+  useEffect(() => desktop?.setDirty(anyDirty), [anyDirty]);
 
   useEffect(() => {
     if (desktop) void desktop.official?.().then((ok) => setUnofficial(!ok));
@@ -940,7 +1026,7 @@ export function App() {
         items: [
           { label: t("Open…"), shortcut: "Ctrl+O", run: () => void openDialog() },
           { label: "Holding an Eff1gy…", run: () => void holdEff1gy() },
-          { label: desktop ? t("Save") : t("Export"), shortcut: "Ctrl+S", disabled: !has, run: () => void saveNow(false) },
+          { label: desktop ? t("Save") : t("Export"), shortcut: "Ctrl+S", disabled: !has || (!unsaved && !work?.dirty), run: () => void saveNow(false) },
           ...(desktop ? [{ label: t("Save As…"), shortcut: "Ctrl+Shift+S", disabled: !has, run: () => void saveNow(true) }] : []),
           ...(desktop && recent.length
             ? [null, ...recent.map((p) => ({
@@ -1028,7 +1114,12 @@ export function App() {
           { label: t("Sort Box"), disabled: !has, run: () => sorted(() => save!.sortBox(box)) },
           { label: t("Sort All Boxes"), disabled: !has, run: () => sorted(() => save!.boxes.forEach((_, i) => save!.sortBox(i))) },
           null,
-          { label: t("Clear Box…"), disabled: !has, run: () => { if (window.confirm(t("Delete every Pokémon in this box?"))) { save!.clearBox(box); changed(); } } },
+          { label: t("Clear Box…"), disabled: !has, run: () => {
+            if (!window.confirm(t("Delete every Pokémon in this box?"))) return;
+            const kept = save!.clearBox(box) > 0 && save!.monExt === "pb7" && save!.boxes[box].slots.some(Boolean);
+            changed();
+            if (kept) toast(t("Your partner Pokémon stayed in the box"));
+          } },
         ],
       },
       {
@@ -1048,7 +1139,7 @@ export function App() {
         ],
       },
     ];
-  }, [save, doc, ram, ramBusy, goLive, stopLive, saveScript, mon, sel, clip, lifted, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, holdEff1gy, write, importMon, exportMon, closeDoc, create, copy, cutMon, paste, remove, changed, toast, makeLegal, reportIssue, copyText, unlockClothes, lang, pluginRev]);
+  }, [save, doc, ram, ramBusy, goLive, stopLive, saveScript, mon, sel, clip, lifted, box, recent, rev, autoBackup, chooseBackup, step, load, openDialog, holdEff1gy, write, importMon, exportMon, closeDoc, create, copy, cutMon, paste, remove, changed, toast, makeLegal, reportIssue, copyText, unlockClothes, lang, pluginRev, unsaved, work]);
 
   useShortcuts(menus);
   useEffect(() => {
@@ -1062,7 +1153,7 @@ export function App() {
   }, []);
 
   // hands the pokemon to eff1gy arca through its inbox, the same shape arca stores it in
-  const sendToArca = useCallback(async (m: Mon, loc: Loc) => {
+  const sendToArca = useCallback(async (m: Mon) => {
     if (!save || !desktop?.arcaSend) return;
     const bytes = save.exportMon(m);
     const portable = snapshot(save, m);
@@ -1076,7 +1167,11 @@ export function App() {
     } catch (e) {
       return toast(said(e), true);
     }
-    save.set(loc, null);
+    // only take out the one that was sent, wherever it is by now, and only if it's still the same
+    const at = docRef.current?.save === save ? save.find(m) : null;
+    const now = at && save.exportMon(m);
+    if (!at || !now || !same(now, bytes)) return toast(t("Sent to Arca, but it changed here meanwhile, so it's still in this save too"), true);
+    save.set(at, null);
     changed();
     toast(t("Sent to Arca. Save here to finish moving it."));
   }, [save, changed, toast]);
@@ -1092,7 +1187,7 @@ export function App() {
           { label: t("Copy as Showdown Set"), disabled: m.bad, run: () => copyText(toShowdown(save, m), t("Copied")) },
           { label: t("Paste"), shortcut: "Ctrl+V", disabled: !clip && !lifted, run: paste },
           ...(pkm ? [null, { label: t("Export…"), disabled: m.bad, run: () => void exportMon() }] : []),
-          ...(arca && pkm ? [{ label: t("Send to Arca"), disabled: m.bad || !save.canClear(ctx.loc), run: () => void sendToArca(m, ctx.loc) }] : []),
+          ...(arca && pkm ? [{ label: t("Send to Arca"), disabled: m.bad || !save.canClear(ctx.loc), run: () => void sendToArca(m) }] : []),
           null,
           { label: t("Make Legal"), disabled: m.bad, run: () => makeLegal([[m, ctx.loc]]) },
           null,
@@ -1160,7 +1255,7 @@ export function App() {
           {liveNote === "conflict" && (
             <>
               <button className="btn sm" onClick={() => void takeGames()}>{t("Load the game's save")}</button>
-              <button className="btn sm ghost" onClick={() => setLiveNote(null)}>{t("Keep my edits")}</button>
+              <button className="btn sm ghost" onClick={keepMine}>{t("Keep my edits")}</button>
             </>
           )}
           {liveNote !== "conflict" && <button className="btn ghost icon sm" onClick={() => setLiveNote(null)} aria-label={t("Dismiss")}><Icon name="x" size={14} /></button>}
@@ -1263,7 +1358,7 @@ export function App() {
               <BlocksPanel save={work.save} onEdit={() => setWork((w) => (w && !w.dirty ? { ...w, dirty: true } : w))}
                 onExport={(b) => {
                   const name = `${b.label.replace(/[^\w -]/g, "")}.bin`;
-                  if (desktop) void desktop.saveAs(name, b.data.slice(), "bin");
+                  if (desktop) void exportFile(name, b.data.slice(), "bin");
                   else download(name, b.data.slice());
                 }}
                 onImport={async (b) => {
@@ -1271,7 +1366,7 @@ export function App() {
                   if (!file) return;
                   if (file.data.length !== b.data.length) return toast(t("That file is {got} bytes but this block is {want}", { got: file.data.length, want: b.data.length }), true);
                   b.data.set(file.data);
-                  setWork((w) => (w ? { save: w.save, dirty: true } : w));
+                  setWork((w) => (w ? { ...w, dirty: true } : w));
                 }} />
             )}
           </section>

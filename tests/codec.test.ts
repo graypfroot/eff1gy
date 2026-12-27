@@ -198,6 +198,79 @@ describe.each(["RS", "E", "FRLG"] as Kind3[])("Gen 3 save (%s)", (kind) => {
     expect(b.party[0].raw![0x54]).toBe(20);
     expect(b.checksOk).toBe(true);
   });
+
+  const SPAN = { RS: [0x890, 0xc40], E: [0xf2c, 0xf08], FRLG: [0xf24, 0xee8] }[kind];
+  const sectorOf = (bytes: Uint8Array, slot: number, id: number) =>
+    [...Array(14).keys()].map((i) => slot * 0xe000 + i * 0x1000).find((o) => (bytes[o + 0xff4] | (bytes[o + 0xff5] << 8)) === id)!;
+  const sum = (bytes: Uint8Array, at: number, size: number) => {
+    let x = 0;
+    for (let i = 0; i < size; i += 4) x = (x + ((bytes[at + i] | (bytes[at + i + 1] << 8) | (bytes[at + i + 2] << 16) | (bytes[at + i + 3] << 24)) >>> 0)) >>> 0;
+    return ((x >>> 16) + (x & 0xffff)) & 0xffff;
+  };
+  const stored = (bytes: Uint8Array, at: number) => bytes[at + 0xff6] | (bytes[at + 0xff7] << 8);
+
+  it("only sums the part of each section the game uses", async () => {
+    const s = await openSave(file, "a.sav");
+    const { slot } = s as unknown as { slot: number };
+    const blocks = s.rawBlocks();
+    blocks[0].data[SPAN[0]] = 1;
+    blocks[1].data[3 * 0xf80 + SPAN[1]] = 2;
+    blocks[2].data[8 * 0xf80 + 2048] = 3;
+    const out = s.packRaw()!;
+    for (const [id, size, at] of [[0, SPAN[0], SPAN[0]], [4, SPAN[1], SPAN[1]], [13, 2000, 2048]]) {
+      const o = sectorOf(out, slot, id);
+      expect(stored(out, o)).toBe(sum(out, o, size));
+      expect(out[o + at]).not.toBe(0);
+    }
+    expect((await openSave(out, "a.sav")).checksOk).toBe(true);
+  });
+
+  it("opens the older slot when a section of the newer one lost its signature", async () => {
+    const s = await openSave(file, "a.sav");
+    const { slot } = s as unknown as { slot: number };
+    s.trainer.money = 5000;
+    const out = s.export();
+    out[sectorOf(out, slot, 2) + 0xff8] ^= 1;
+    const back = await openSave(out, "a.sav");
+    expect(back.trainer.money).toBe(3000);
+    expect(back.checks.filter((c) => !c.ok).map((c) => c.name)).toEqual(["Newer save"]);
+  });
+
+  it("flags a section whose save index doesn't match the rest", async () => {
+    const s = await openSave(file, "a.sav");
+    const { slot } = s as unknown as { slot: number };
+    s.trainer.money = 5000;
+    const out = s.export();
+    out[sectorOf(out, slot, 6) + 0xffc] ^= 4;
+    const back = await openSave(out, "a.sav");
+    expect(back.trainer.money).toBe(5000);
+    expect(back.checks.filter((c) => !c.ok).map((c) => c.name)).toEqual(["Sector 6"]);
+  });
+});
+
+describe("Gen 3 section sizes", () => {
+  it("doesn't sum an emerald section short when it looks like ruby", async () => {
+    const file = blankGen3("E");
+    for (let slot = 0; slot < 2; slot++) {
+      for (let i = 0; i < 14; i++) {
+        const o = slot * 0xe000 + i * 0x1000;
+        const id = file[o + 0xff4];
+        if (id === 0) file[o + 0x900] = 0;
+        if (id === 4) file[o + 0xd00] = 9;
+        if (id !== 0 && id !== 4) continue;
+        let x = 0;
+        for (let k = 0; k < (id === 0 ? 0xf2c : 0xf08); k += 4) x = (x + ((file[o + k] | (file[o + k + 1] << 8) | (file[o + k + 2] << 16) | (file[o + k + 3] << 24)) >>> 0)) >>> 0;
+        const c = ((x >>> 16) + (x & 0xffff)) & 0xffff;
+        file[o + 0xff6] = c & 0xff;
+        file[o + 0xff7] = c >> 8;
+      }
+    }
+    const s = await openSave(file, "a.sav") as SaveGen3;
+    expect(s.kind).toBe("RS");
+    expect(s.checksOk).toBe(true);
+    s.trainer.hours = 5;
+    expect((await openSave(s.export(), "a.sav")).checksOk).toBe(true);
+  });
 });
 
 describe("Gen 1 save", () => {
@@ -240,6 +313,24 @@ describe("Gen 1 save", () => {
     expect(state(next)).toEqual(before);
     next.move({ box: 7, index: 0 }, { box: 11, index: 0 });
     expect((await reopen(next)).next.get({ box: 11, index: 0 })!.species).toBe(94);
+  });
+
+  it("doesn't treat a box with a broken list as empty", async () => {
+    const s = await openSave(file, "r.sav");
+    for (let i = 0; i < 3; i++) s.set({ box: 1, index: i }, custom(s, 1 + i * 3, 10 + i));
+    const bytes = s.export();
+    const at = 0x4000 + 1122;
+    for (const [o, v] of [[at + 4, 0xfe], [at, 0x83]]) {
+      const broken = bytes.slice();
+      broken[o] = v;
+      const a = await openSave(broken, "r.sav");
+      expect(a.boxes[1].slots.filter(Boolean).map((m) => m!.species)).toEqual([1, 4, 7]);
+      expect(a.checks.filter((c) => !c.ok).map((c) => c.name)).toEqual(["Box 2"]);
+      a.set({ box: 1, index: 3 }, custom(a, 25, 5));
+      const b = (await reopen(a)).next;
+      expect(b.boxes[1].slots.filter(Boolean).map((m) => m!.species)).toEqual([1, 4, 7, 25]);
+      expect(b.checksOk).toBe(true);
+    }
   });
 });
 
@@ -286,6 +377,24 @@ describe.each([false, true])("Gen 2 save (crystal=%s)", (crystal) => {
     const pieces = crystal ? [[0x2009, 0x2b83, 0x1209]] : [[0x2009, 0x222f, 0x15c7], [0x222f, 0x23d9, 0x3d96], [0x23d9, 0x2856, 0x0c6b], [0x2856, 0x288a, 0x7e39], [0x288a, 0x2d69, 0x10e8]];
     for (const [from, to, dest] of pieces) expect(out.subarray(dest, dest + to - from)).toEqual(out.subarray(from, to));
     if (!crystal) expect(out.subarray(0x3d69, 0x3d96)).toEqual(file.subarray(0x3d69, 0x3d96));
+  });
+
+  it("doesn't treat a box with a broken list as empty", async () => {
+    const s = await openSave(file, "g.sav");
+    for (let i = 0; i < 3; i++) s.set({ box: 1, index: i }, custom(s, 1 + i * 3, 10 + i));
+    const bytes = s.export();
+    const at = 0x4000 + 1104;
+    for (const [o, v] of [[at + 4, 0xfe], [at, 0x83]]) {
+      const broken = bytes.slice();
+      broken[o] = v;
+      const a = await openSave(broken, "g.sav");
+      expect(a.boxes[1].slots.filter(Boolean).map((m) => m!.species)).toEqual([1, 4, 7]);
+      expect(a.checks.filter((c) => !c.ok).map((c) => c.name)).toEqual(["Box 2"]);
+      a.set({ box: 1, index: 3 }, custom(a, 25, 5));
+      const b = (await reopen(a)).next;
+      expect(b.boxes[1].slots.filter(Boolean).map((m) => m!.species)).toEqual([1, 4, 7, 25]);
+      expect(b.checksOk).toBe(true);
+    }
   });
 });
 

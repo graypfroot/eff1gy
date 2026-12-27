@@ -110,6 +110,39 @@ static int writeSave(u64 id, FS_MediaType media, const u8 *data, u32 size) {
 	return R_SUCCEEDED(res) && done == size ? 0 : -1;
 }
 
+static u8 part[0x4000];
+
+// opens the save again and compares it a piece at a time, 1 if it holds exactly these bytes
+static int saveIs(u64 id, FS_MediaType media, const u8 *want, u32 size) {
+	FS_Archive archive;
+	Handle file;
+	u64 total = 0;
+	int same = 0;
+	if (R_FAILED(openSave(id, media, &archive))) return 0;
+	if (R_SUCCEEDED(FSUSER_OpenFile(&file, archive, fsMakePath(PATH_ASCII, "/main"), FS_OPEN_READ, 0))) {
+		same = R_SUCCEEDED(FSFILE_GetSize(file, &total)) && total == size;
+		for (u32 at = 0; same && at < size; at += sizeof(part)) {
+			u32 n = size - at < sizeof(part) ? size - at : sizeof(part), got = 0;
+			same = R_SUCCEEDED(FSFILE_Read(file, &got, at, part, n)) && got == n && !memcmp(part, want + at, n);
+		}
+		FSFILE_Close(file);
+	}
+	FSUSER_CloseArchive(archive);
+	return same;
+}
+
+static int fileIs(const char *path, const u8 *want, u32 size) {
+	FILE *in = fopen(path, "rb");
+	int same = in != NULL;
+	for (u32 at = 0; same && at < size; at += sizeof(part)) {
+		u32 n = size - at < sizeof(part) ? size - at : sizeof(part);
+		same = fread(part, 1, n, in) == n && !memcmp(part, want + at, n);
+	}
+	if (same) same = fgetc(in) == EOF;
+	if (in) fclose(in);
+	return same;
+}
+
 static Result spi(const u8 *cmd, u32 cmdSize, void *in, u32 inSize, const void *out, u32 outSize) {
 	u8 opt = pxiDevMakeTransferOption(BAUDRATE_4MHZ, BUSMODE_1BIT);
 	u64 wait = pxiDevMakeWaitOperation(WAIT_NONE, DEASSERT_NONE, 0);
@@ -312,20 +345,31 @@ static Found *lookup(const char *hex, int media) {
 	return NULL;
 }
 
-static void backup(Found *f, const u8 *data, u32 size) {
-	char dir[64], path[128];
+// 0 once the copy on the sd card reads back the same. nothing older gets replaced, even when the clock went back
+static int backup(Found *f, const u8 *data, u32 size) {
+	char dir[64], at[160], path[192];
+	struct stat st;
 	time_t now = time(NULL);
 	struct tm *t = gmtime(&now);
+	const char *ext = (int)f->media == DS_CARD ? "sav" : "main";
 	mkdir("sdmc:/eff1gy", 0777);
 	mkdir("sdmc:/eff1gy/backups", 0777);
 	if ((int)f->media == DS_CARD) snprintf(dir, sizeof(dir), "sdmc:/eff1gy/backups/%s", cardCode);
 	else snprintf(dir, sizeof(dir), "sdmc:/eff1gy/backups/%016llX", (unsigned long long)f->id);
 	mkdir(dir, 0777);
-	snprintf(path, sizeof(path), "%s/%04d%02d%02d-%02d%02d%02d.%s", dir, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec, (int)f->media == DS_CARD ? "sav" : "main");
+	snprintf(at, sizeof(at), "%s/%04d%02d%02d-%02d%02d%02d", dir, t->tm_year + 1900, t->tm_mon + 1, t->tm_mday, t->tm_hour, t->tm_min, t->tm_sec);
+	snprintf(path, sizeof(path), "%s.%s", at, ext);
+	for (int n = 2; !stat(path, &st); n++) {
+		if (n > 99) return -1;
+		snprintf(path, sizeof(path), "%s-%d.%s", at, n, ext);
+	}
 	FILE *out = fopen(path, "wb");
-	if (!out) return;
-	fwrite(data, 1, size, out);
-	fclose(out);
+	if (!out) return -1;
+	int ok = fwrite(data, 1, size, out) == size;
+	if (fclose(out)) ok = 0;
+	if (ok && fileIs(path, data, size)) return 0;
+	remove(path);
+	return -1;
 }
 
 static char code[8];
@@ -422,7 +466,7 @@ static Reply nope(const char *err) {
 
 // one request, from the pc on the wifi or a phone over the internet. body is the new save for a PUT
 static Reply run(const char *cmd, const u8 *body, u32 bodyLen) {
-	char hex[24], sum[72] = {0};
+	char hex[24], sum[72] = {0}, was[72] = {0};
 	int media = 0;
 	unsigned long size = 0;
 
@@ -453,13 +497,15 @@ static Reply run(const char *cmd, const u8 *body, u32 bodyLen) {
 		return fine(buf, got);
 	}
 
-	if (sscanf(cmd, "PUT %20s %d %lu %64s", hex, &media, &size, sum) == 4) {
+	// was is the sum of the save the pc opened, so newer progress or another cartridge doesn't get written over
+	if (sscanf(cmd, "PUT %20s %d %lu %64s %64s", hex, &media, &size, sum, was) >= 4) {
 		Found *f = lookup(hex, media);
 		u32 now = 0;
 		if (!f || size == 0 || size > MAX_SAVE) return nope("unknown save");
 		if (!body || bodyLen != size || !sameSum(body, size, sum)) return nope("the upload got changed on the way, nothing was written");
 		if ((int)f->media == DS_CARD) {
 			if (size != DS_SAVE) return nope("that save is the wrong size for this game");
+			if (!cardGame() || strcmp(hex, cardCode)) return nope("unknown save");
 			if (!cardIsFlash()) {
 				// the chip's id goes in the message, so a chip that isn't known yet can be looked at and added
 				static char why[120];
@@ -467,7 +513,11 @@ static Reply run(const char *cmd, const u8 *body, u32 bodyLen) {
 				return nope(why);
 			}
 			if (cardRead(old)) return nope("can't read the cartridge");
-			backup(f, old, DS_SAVE);
+			if (was[0] && !sameSum(old, DS_SAVE, was)) return nope("the save changed since Eff1gy opened it, nothing was written");
+			if (backup(f, old, DS_SAVE)) {
+				snprintf(status, sizeof(status), "Couldn't back up %s. Nothing was written.", f->name);
+				return nope("couldn't back up the save to the SD card, nothing was written");
+			}
 			show("Writing to the cartridge. Don't take it out.");
 			int bad = cardWrite(body, old);
 			if (bad == -2) {
@@ -478,8 +528,9 @@ static Reply run(const char *cmd, const u8 *body, u32 bodyLen) {
 			if (!bad) bad = !check || cardRead(check) || memcmp(check, body, DS_SAVE);
 			free(check);
 			if (bad) {
+				// the old save only counts as back once the chip reads back the same
 				u8 *again = malloc(DS_SAVE);
-				int lost = !again || cardRead(again) || cardWrite(old, again);
+				int lost = !again || cardRead(again) || cardWrite(old, again) || cardRead(again) || memcmp(again, old, DS_SAVE);
 				free(again);
 				snprintf(status, sizeof(status), lost ? "Cartridge write failed. Backup is on the SD card." : "Cartridge write failed, old save put back.");
 				return nope(lost ? "the cartridge write failed, the old save is in sd:/eff1gy/backups" : "the cartridge write failed, the old save was put back");
@@ -489,8 +540,16 @@ static Reply run(const char *cmd, const u8 *body, u32 bodyLen) {
 		}
 		if (readSave(f->id, f->media, old, &now)) return nope("can't read the current save");
 		if (now != size) return nope("that save is the wrong size for this game");
-		backup(f, old, now);
-		if (writeSave(f->id, f->media, body, size)) return nope("couldn't write the save");
+		if (was[0] && !sameSum(old, now, was)) return nope("the save changed since Eff1gy opened it, nothing was written");
+		if (backup(f, old, now)) {
+			snprintf(status, sizeof(status), "Couldn't back up %s. Nothing was written.", f->name);
+			return nope("couldn't back up the save to the SD card, nothing was written");
+		}
+		if (writeSave(f->id, f->media, body, size) || !saveIs(f->id, f->media, body, size)) {
+			int back = saveIs(f->id, f->media, old, now) || (!writeSave(f->id, f->media, old, now) && saveIs(f->id, f->media, old, now));
+			snprintf(status, sizeof(status), back ? "Couldn't write %s, old save put back." : "%s didn't check out. Backup is on the SD card.", f->name);
+			return nope(back ? "couldn't write the save, the old one was put back" : "the save didn't check out after writing, the old one is in sd:/eff1gy/backups");
+		}
 		snprintf(status, sizeof(status), "Saved %s", f->name);
 		return fine(NULL, 0);
 	}
@@ -589,7 +648,7 @@ static void remoteToggle(void) {
 
 static void serveRemote(int allow) {
 	u64 seq;
-	char cmd[200];
+	char cmd[320];
 	const u8 *body;
 	u32 len;
 	if (remoteRequest(&remote, &seq, cmd, sizeof(cmd), &body, &len)) return;

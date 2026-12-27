@@ -35,7 +35,9 @@ export const addHex = (addr: string, offset: number) => (BigInt("0x" + addr) + B
 // the slots that hold something have to mostly match the save, empty ones all look the same so they don't count
 export function lineUp(mine: Uint8Array, found: Found[], stride: number, slots: number): LineUp {
   const want = Array.from({ length: slots }, (_, i) => i).filter((i) => filled(mine, i * stride));
-  const picks: { addr: string; ram: Uint8Array; score: number }[] = [];
+  const size = slots * stride;
+  const total = want.length || slots;
+  const good: { addr: string; at: bigint; ram: Uint8Array; score: number }[] = [];
   for (const f of found) {
     const n = Math.floor(f.bytes.length / stride);
     for (let k = 0; k + slots <= n; k++) {
@@ -46,16 +48,22 @@ export function lineUp(mine: Uint8Array, found: Found[], stride: number, slots: 
       } else {
         for (let i = 0; i < slots; i++) if (!filled(f.bytes, base + i * stride)) score++;
       }
-      picks.push({ addr: addHex(f.addr, base), ram: f.bytes.slice(base, base + slots * stride), score });
+      if (score * 2 >= total) good.push({ addr: addHex(f.addr, base), at: BigInt("0x" + f.addr) + BigInt(base), ram: f.bytes.subarray(base, base + size), score });
     }
   }
-  const total = want.length || slots;
-  const good = picks.filter((p) => p.score * 2 >= total).sort((a, b) => b.score - a.score);
+  good.sort((a, b) => b.score - a.score);
   if (!good.length) return { error: "The boxes in the game don't match this save. Save in the game, open that save in Eff1gy, then go live again." };
+  if (!want.length && good.length > 1) return { error: "Put at least one Pokémon in a box and save in the game first." };
   const best = good[0];
-  const copies = good.filter((p) => same(p.ram, 0, best.ram, 0, best.ram.length));
+  const copies = good.filter((p) => same(p.ram, 0, best.ram, 0, size));
   if (good.some((p) => p.score === best.score && !copies.includes(p))) return { error: "The game has more than one set of boxes in memory and they don't agree, so nothing was touched." };
-  return { targets: [...new Set(copies.map((p) => p.addr))], ram: best.ram, matched: best.score, filled: want.length };
+  // two spots that overlap can't both be the boxes, and writing to both would hit the wrong slots
+  const span = BigInt(size);
+  const targets = [...new Map(copies.map((p) => [p.at, p])).values()];
+  if (good.some((p) => targets.some((t) => p.at !== t.at && p.at < t.at + span && t.at < p.at + span))) {
+    return { error: "Couldn't tell exactly where the boxes are in the game, so nothing was touched." };
+  }
+  return { targets: targets.map((p) => p.addr), ram: best.ram.slice(), matched: best.score, filled: want.length };
 }
 
 export function changedRanges(before: Uint8Array, after: Uint8Array, stride: number, max = LIVE_MAX) {

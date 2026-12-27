@@ -12,6 +12,7 @@ interface Snapshot {
   pockets: BagSlot[][];
   currentBox: number;
   allClothes: boolean;
+  side: unknown;
 }
 
 const LISTS = ["moves", "pp", "ppUps", "relearn", "ivs", "evs", "metDate", "eggDate"] as const;
@@ -58,6 +59,7 @@ function take(save: SaveFile, prev?: Snapshot): Snapshot {
     pockets: save.pockets.map((p) => p.slots.map((s) => ({ ...s }))),
     currentBox: save.currentBox,
     allClothes: save.allClothes,
+    side: save.sideState(prev?.side),
   };
 }
 
@@ -72,6 +74,7 @@ function restore(save: SaveFile, snap: Snapshot) {
   snap.pockets.forEach((slots, i) => save.pockets[i].slots.splice(0, save.pockets[i].slots.length, ...slots.map((s) => ({ ...s }))));
   save.currentBox = snap.currentBox;
   save.allClothes = snap.allClothes;
+  save.setSideState(snap.side);
 }
 
 const LIMIT = 100;

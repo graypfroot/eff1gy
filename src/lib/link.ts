@@ -1,4 +1,5 @@
 import { desktop, type LinkConsole, type LinkSave } from "../desktop";
+import { sha256 } from "./hash";
 import { putSure } from "./put-sure";
 import { connect, remote, status, type Remote } from "./remote-link";
 
@@ -38,17 +39,65 @@ export async function remoteOnline(c: { host: string }) {
 }
 
 type Target = LinkConsole & { code?: string };
+type SaveTarget = Target & { id: string; media: number };
+
+const sumOf = (d: Uint8Array) => Array.from(sha256(d), (x) => x.toString(16).padStart(2, "0")).join("");
+
+// the sum of each save as it was opened, so the console can turn down a write over progress made since
+const opened = new Map<string, string>();
+const saveKey = (t: SaveTarget) => `${t.host} ${t.port} ${t.id} ${t.media}`;
+
+// what the game held where link last read or wrote, so a live write can say what it expects to replace
+const seen = new Map<string, { at: bigint; bytes: Uint8Array }[]>();
+const gameKey = (c: Target) => `${c.host} ${c.port}`;
+const where = (at: string) => BigInt(`0x${String(at).replace(/[^0-9a-fA-F]/g, "").slice(0, 16) || "0"}`);
+
+function remember(c: Target, at: string, bytes: Uint8Array) {
+  const from = where(at), to = from + BigInt(bytes.length);
+  const kept = (seen.get(gameKey(c)) ?? []).filter((s) => s.at + BigInt(s.bytes.length) <= from || s.at >= to);
+  seen.set(gameKey(c), [...kept, { at: from, bytes: bytes.slice() }]);
+}
+
+function spot(c: Target, at: string, size: number) {
+  const from = where(at);
+  for (const s of seen.get(gameKey(c)) ?? []) {
+    const off = from - s.at;
+    if (off >= 0n && off + BigInt(size) <= BigInt(s.bytes.length)) return { bytes: s.bytes, off: Number(off) };
+  }
+  return null;
+}
+
+const fetchSave = (t: SaveTarget): Promise<Uint8Array> => (isRemote(t) ? remote.get(sessionOf(t), t.id, t.media) : desktop!.linkGet!(t.host, t.port, t.id, t.media, t.code));
 
 export const links = {
   canUse: (c: Target) => isRemote(c) || !!desktop?.linkGet,
   canLive: (c: Target) => isRemote(c) || !!desktop?.linkScan,
   list: (c: Target): Promise<LinkSave[]> => (isRemote(c) ? remote.list(sessionOf(c)) : desktop!.linkList!(c.host, c.port, c.code)),
-  get: (t: Target & { id: string; media: number }): Promise<Uint8Array> => (isRemote(t) ? remote.get(sessionOf(t), t.id, t.media) : desktop!.linkGet!(t.host, t.port, t.id, t.media, t.code)),
-  put: (t: Target & { id: string; media: number }, data: Uint8Array): Promise<boolean> =>
-    putSure(() => (isRemote(t) ? remote.put(sessionOf(t), t.id, t.media, data) : desktop!.linkPut!(t.host, t.port, t.id, t.media, data, t.code)), () => links.get(t), data),
+  get: async (t: SaveTarget): Promise<Uint8Array> => {
+    const data = await fetchSave(t);
+    opened.set(saveKey(t), sumOf(data));
+    return data;
+  },
+  put: async (t: SaveTarget, data: Uint8Array): Promise<boolean> => {
+    const was = opened.get(saveKey(t));
+    const send = () => (isRemote(t) ? remote.put(sessionOf(t), t.id, t.media, data, was) : desktop!.linkPut!(t.host, t.port, t.id, t.media, data, t.code, was));
+    await putSure(send, () => fetchSave(t), data, undefined, was ? (now) => sumOf(now) === was : undefined);
+    opened.set(saveKey(t), sumOf(data));
+    return true;
+  },
   game: (c: Target) => (isRemote(c) ? remote.game(sessionOf(c)) : desktop!.linkGame!(c.host, c.port, c.code)),
   scan: (c: Target, stride: number, end: number, min: number) =>
     isRemote(c) ? remote.scan(sessionOf(c), stride, end, min) : desktop!.linkScan!(c.host, c.port, stride, end, min, c.code),
-  read: (c: Target, at: string, size: number) => (isRemote(c) ? remote.read(sessionOf(c), at, size) : desktop!.linkRead!(c.host, c.port, at, size, c.code)),
-  write: (c: Target, at: string, data: Uint8Array) => (isRemote(c) ? remote.write(sessionOf(c), at, data) : desktop!.linkWrite!(c.host, c.port, at, data, c.code)),
+  read: async (c: Target, at: string, size: number): Promise<Uint8Array> => {
+    const bytes = await (isRemote(c) ? remote.read(sessionOf(c), at, size) : desktop!.linkRead!(c.host, c.port, at, size, c.code));
+    remember(c, at, bytes);
+    return bytes;
+  },
+  write: async (c: Target, at: string, data: Uint8Array): Promise<boolean> => {
+    const hit = spot(c, at, data.length);
+    const was = hit ? sumOf(hit.bytes.subarray(hit.off, hit.off + data.length)) : undefined;
+    await (isRemote(c) ? remote.write(sessionOf(c), at, data, was) : desktop!.linkWrite!(c.host, c.port, at, data, c.code, was));
+    hit?.bytes.set(data, hit.off);
+    return true;
+  },
 };

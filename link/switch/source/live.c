@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "auth.h"
 #include "live.h"
 
 // dmnt:cht is atmosphere's cheat service, it can read and write the game while it sits suspended behind the album
@@ -180,13 +181,25 @@ int liveRead(u64 addr, u64 size, u8 *out) {
 	return R_SUCCEEDED(chtRead(addr, out, size)) ? 0 : -1;
 }
 
-int liveWrite(u64 addr, const u8 *data, u64 size, u8 *check) {
+static int sameSum(const u8 *data, u64 size, const char *want) {
+	u8 sum[32];
+	char hex[65];
+	sha256(data, size, sum);
+	toHex(sum, 32, hex);
+	return strlen(want) == 64 && sameHex(hex, want, 64);
+}
+
+// was is the sum of what should be there now. it gets checked with the game paused, so nothing moves in between
+int liveWrite(u64 addr, const u8 *data, u64 size, const char *was, u8 *check) {
 	if (!inside(addr, size) || size % runStride) return -1;
 	for (u64 o = 0; o < size; o += runStride) if (!valid(data + o, runEnd)) return -2;
 	serviceDispatch(&cht, 65004);
-	Result rc = chtWrite(addr, data, size);
+	int rc = 0;
+	if (was && R_FAILED(chtRead(addr, check, size))) rc = -1;
+	else if (was && !sameSum(check, size, was)) rc = -4;
+	else if (R_FAILED(chtWrite(addr, data, size))) rc = -1;
 	serviceDispatch(&cht, 65005);
-	if (R_FAILED(rc)) return -1;
+	if (rc) return rc;
 	if (R_FAILED(chtRead(addr, check, size)) || memcmp(check, data, size)) return -3;
 	return 0;
 }

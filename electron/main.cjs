@@ -6,13 +6,10 @@ const { findSaves } = require("./emulators.cjs");
 const link = require("./link.cjs");
 const { answerInstalls } = require("./install.cjs");
 const { createGrants } = require("./grants.cjs");
-const { watchFile, unwatchFile } = require("node:fs");
-const { createHash } = require("node:crypto");
+const { createFiles, keepOf, KEEP_BACKUPS, MAX_FILE } = require("./files.cjs");
 
 const DEV = process.argv.includes("--dev");
 const DEV_URL = "http://localhost:5188";
-const MAX_FILE = 64 * 1024 * 1024;
-const KEEP_BACKUPS = 30;
 const MAC = process.platform === "darwin";
 const RELEASES = "https://github.com/graypfroot/eff1gy/releases/latest/download/Eff1gy-mac.dmg";
 
@@ -25,6 +22,8 @@ let words = {};
 const say = (s) => words[s] || s;
 
 const backupDir = () => path.join(app.getPath("userData"), "backups");
+const files = createFiles({ backupDir, send });
+const { readSave, backup, keepCopy, writeSave, watch } = files;
 
 function fileFromArgs(argv) {
   return argv.slice(app.isPackaged ? 1 : 2).find((a) => !a.startsWith("-") && path.isAbsolute(a)) ?? null;
@@ -60,126 +59,9 @@ async function openFromUrl(url) {
 
 const arcaInbox = () => path.join(app.getPath("appData"), "Eff1gy Arca", "inbox");
 
-async function openPicked(file) {
+async function openPicked(file, save = true) {
   allowed().file(file);
-  return readSave(file);
-}
-
-async function readSave(file) {
-  const stat = await fs.stat(file);
-  if (stat.size > MAX_FILE) throw new Error("File is too large to be a save");
-  return { path: file, name: path.basename(file), data: new Uint8Array(await fs.readFile(file)) };
-}
-
-const keepOf = (keep) => (Number.isInteger(keep) && keep > 0 ? Math.min(keep, 500) : KEEP_BACKUPS);
-
-const copying = new Map();
-
-function keepCopy(prefix, data, keep, skipIfSame = false) {
-  const run = (copying.get(prefix) ?? Promise.resolve()).catch(() => {}).then(() => copyNow(prefix, data, keep, skipIfSame));
-  copying.set(prefix, run);
-  run.catch(() => {}).finally(() => copying.get(prefix) === run && copying.delete(prefix));
-  return run;
-}
-
-// numbered so a clock going backwards cant make the newest copy look like the oldest
-async function copyNow(prefix, data, keep, skipIfSame) {
-  const dir = backupDir();
-  await fs.mkdir(dir, { recursive: true });
-  const mine = [];
-  for (const f of await fs.readdir(dir)) {
-    if (!f.startsWith(prefix) || !f.endsWith(".bak")) continue;
-    const rest = f.slice(prefix.length);
-    const n = /^(\d{6,})\.\d{4}-\d\d-\d\dT[\d-]+\.bak$/.exec(rest);
-    if (n) mine.push({ f, n: Number(n[1]) });
-    else if (/^\d{4}-\d\d-\d\dT[\d-]+\.bak$/.test(rest)) mine.push({ f, n: -1 });
-  }
-  mine.sort((a, b) => a.n - b.n || (a.f < b.f ? -1 : 1));
-  if (skipIfSame && mine.length && (await fs.readFile(path.join(dir, mine[mine.length - 1].f))).equals(data)) return false;
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 23);
-  let n = mine.length ? Math.max(0, mine[mine.length - 1].n + 1) : 0;
-  for (;;) {
-    const f = `${prefix}${String(n).padStart(6, "0")}.${stamp}.bak`;
-    try {
-      await fs.writeFile(path.join(dir, f), data, { flag: "wx" });
-      mine.push({ f, n });
-      break;
-    } catch (e) {
-      if (e.code !== "EEXIST") throw e;
-      n++;
-    }
-  }
-  for (const old of mine.slice(0, Math.max(0, mine.length - keep))) await fs.rm(path.join(dir, old.f), { force: true });
-  return true;
-}
-
-// every 3ds and switch save is called main, so the folder it lives in goes into the name
-const backupPrefix = (file) => {
-  const where = path.resolve(file);
-  const id = createHash("sha1").update(process.platform === "win32" ? where.toLowerCase() : where).digest("hex").slice(0, 8);
-  return `${path.basename(file)}.${id}.`;
-};
-
-async function backup(file, keep = KEEP_BACKUPS) {
-  try {
-    return await keepCopy(backupPrefix(file), await fs.readFile(file), keepOf(keep), true);
-  } catch (e) {
-    if (e.code !== "ENOENT") throw e;
-    return false;
-  }
-}
-
-let watching = null;
-
-function stopWatching() {
-  if (!watching) return;
-  unwatchFile(watching.file, watching.listener);
-  clearTimeout(watching.timer);
-  watching = null;
-}
-
-async function watch(file) {
-  stopWatching();
-  if (!file) return false;
-  const w = { file, last: await fs.readFile(file).catch(() => null), timer: null };
-  const check = async () => {
-    if (watching !== w) return;
-    const data = await fs.readFile(file).catch(() => null);
-    if (watching !== w || !data?.length || (w.last && data.equals(w.last))) return;
-    w.last = data;
-    send("file:changed", { path: file, name: path.basename(file), data: new Uint8Array(data) });
-  };
-  w.listener = (now, before) => {
-    if (now.mtimeMs === before.mtimeMs && now.size === before.size) return;
-    clearTimeout(w.timer);
-    w.timer = setTimeout(check, 800);
-  };
-  watching = w;
-  watchFile(file, { interval: 1000 }, w.listener);
-  return true;
-}
-
-const writing = new Map();
-
-function writeSave(file, data, keepBackup) {
-  const key = path.resolve(file);
-  const run = (writing.get(key) ?? Promise.resolve()).catch(() => {}).then(() => writeNow(file, data, keepBackup));
-  writing.set(key, run);
-  run.catch(() => {}).finally(() => writing.get(key) === run && writing.delete(key));
-  return run;
-}
-
-async function writeNow(file, data, keepBackup) {
-  if (watching?.file === file) watching.last = Buffer.from(data);
-  if (keepBackup) await backup(file, keepOf(keepBackup));
-  const tmp = `${file}.${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.eff1gy-tmp`;
-  try {
-    await fs.writeFile(tmp, data);
-    await fs.rename(tmp, file);
-  } catch (e) {
-    await fs.rm(tmp, { force: true }).catch(() => {});
-    throw e;
-  }
+  return readSave(file, { save });
 }
 
 function send(channel, payload) {
@@ -213,7 +95,14 @@ function createWindow() {
   });
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.on("close", (e) => {
-    if (!dirty || closing) return;
+    if (closing) return;
+    // a save still being written gets to finish first
+    if (files.busy()) {
+      e.preventDefault();
+      void files.idle().then(() => win?.close());
+      return;
+    }
+    if (!dirty) return;
     const choice = dialog.showMessageBoxSync(win, {
       type: "warning",
       message: say("Discard unsaved changes?"),
@@ -301,24 +190,25 @@ ipcMain.handle("file:initial", async () => {
   return file ? openPicked(file).catch(() => null) : null;
 });
 ipcMain.handle("file:backup", (_e, file, keep) => backup(mustBePicked(file), keepOf(keep)));
-ipcMain.handle("file:write", async (_e, file, data, keepBackup) => {
-  await writeSave(mustBePicked(file), Buffer.from(data), keepBackup ? keepOf(keepBackup) : 0);
-  return true;
-});
-ipcMain.handle("file:saveAs", async (_e, name, data, ext, keepBackup) => {
+ipcMain.handle("file:write", (_e, file, data, keepBackup, expect) =>
+  writeSave(mustBePicked(file), Buffer.from(data), keepBackup, { as: "save", expect: typeof expect === "string" ? expect : undefined }));
+ipcMain.handle("file:saveAs", async (_e, name, data, ext, keepBackup, opts) => {
   const filters = ext ? [{ name: `.${ext}`, extensions: [ext] }, { name: say("All files"), extensions: ["*"] }] : [];
   const r = await dialog.showSaveDialog(win, { defaultPath: String(name), filters });
   if (r.canceled || !r.filePath) return null;
   allowed().file(r.filePath);
-  await writeSave(r.filePath, Buffer.from(data), keepBackup ? keepOf(keepBackup) : 0);
-  return { path: r.filePath, name: path.basename(r.filePath) };
+  // pokemon, blocks and scripts are the ones that pass an extension
+  const exporting = typeof opts?.export === "boolean" ? opts.export : !!ext;
+  const current = typeof opts?.current === "string" ? opts.current : undefined;
+  const version = await writeSave(r.filePath, Buffer.from(data), keepBackup, { as: exporting ? "export" : "saveAs", current });
+  return { path: r.filePath, name: path.basename(r.filePath), version };
 });
 ipcMain.handle("file:pick", async (_e, exts) => {
   const r = await dialog.showOpenDialog(win, {
     properties: ["openFile"],
     filters: [{ name: say("Pokémon files"), extensions: exts?.length ? exts : ["*"] }, { name: say("All files"), extensions: ["*"] }],
   });
-  return r.canceled || !r.filePaths[0] ? null : openPicked(r.filePaths[0]);
+  return r.canceled || !r.filePaths[0] ? null : openPicked(r.filePaths[0], false);
 });
 ipcMain.handle("file:watch", (_e, file) => watch(file ? mustBePicked(file) : null));
 ipcMain.handle("emu:scan", async (_e, extra) => {
@@ -381,12 +271,12 @@ answerInstalls(ipcMain, net);
 ipcMain.handle("link:list", (_e, host, port, code) => link.list(String(host), Number(port), String(code ?? "")));
 ipcMain.handle("link:get", async (_e, host, port, id, media, code) =>
   new Uint8Array(await link.get(String(host), Number(port), String(id), Number(media), String(code ?? ""))));
-ipcMain.handle("link:put", (_e, host, port, id, media, data, code) =>
-  link.put(String(host), Number(port), String(id), Number(media), Buffer.from(data), String(code ?? "")));
+ipcMain.handle("link:put", (_e, host, port, id, media, data, code, was) =>
+  link.put(String(host), Number(port), String(id), Number(media), Buffer.from(data), String(code ?? ""), String(was ?? "")));
 ipcMain.handle("link:game", (_e, host, port, code) => link.game(String(host), Number(port), String(code ?? "")));
 ipcMain.handle("link:scan", (_e, host, port, stride, end, min, code) => link.scan(String(host), Number(port), stride, end, min, String(code ?? "")));
 ipcMain.handle("link:read", async (_e, host, port, at, size, code) => new Uint8Array(await link.read(String(host), Number(port), at, size, String(code ?? ""))));
-ipcMain.handle("link:write", (_e, host, port, at, data, code) => link.write(String(host), Number(port), at, Buffer.from(data), String(code ?? "")));
+ipcMain.handle("link:write", (_e, host, port, at, data, code, was) => link.write(String(host), Number(port), at, Buffer.from(data), String(code ?? ""), String(was ?? "")));
 ipcMain.handle("mgba:hello", () => link.mgbaHello());
 ipcMain.handle("mgba:read", async (_e, at, size) => new Uint8Array(await link.mgbaRead(at, size)));
 ipcMain.handle("mgba:swap", (_e, at, before, after) => link.mgbaSwap(at, Buffer.from(before), Buffer.from(after)));
@@ -418,7 +308,7 @@ ipcMain.handle("update:check", async () => {
   return status;
 });
 ipcMain.handle("update:state", () => status);
-ipcMain.handle("update:install", () => {
+ipcMain.handle("update:install", async () => {
   if (!updater) return false;
   if (MAC) {
     shell.openExternal(RELEASES);
@@ -429,11 +319,13 @@ ipcMain.handle("update:install", () => {
     updater.downloadUpdate().catch((e) => setStatus({ state: "error", message: String(e?.message ?? e).split("\n")[0] }));
     return true;
   }
+  await files.idle();
   closing = true;
   updater.quitAndInstall(true, true);
   return true;
 });
-ipcMain.on("dirty", (_e, value) => (dirty = !!value));
+// true/false, or flags like { edits, draft } where any of them counts
+ipcMain.on("dirty", (_e, value) => (dirty = value && typeof value === "object" ? Object.values(value).some(Boolean) : !!value));
 ipcMain.on("update:auto", (_e, on) => setAuto(!!on));
 ipcMain.on("theme", (_e, theme) => {
   if (!["system", "light", "dark"].includes(theme)) return;

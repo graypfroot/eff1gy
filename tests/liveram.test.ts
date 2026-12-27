@@ -142,6 +142,50 @@ describe("live box editing", () => {
     tie2.set(box.subarray(2 * stride, 3 * stride), 0);
     expect(lineUp(box, scan(memory(tie, tie2), stride, end, 30), stride, slots)).toHaveProperty("error");
   });
+
+  it("won't pick between spots one slot apart, empty or full of clones", async () => {
+    const s = await open("sv");
+    if (!canLive(s)) throw new Error("not live");
+    const { stride, slots } = s.liveLayout();
+    const empty = s.liveBoxes();
+    const longer = (box: Uint8Array) => {
+      const run = new Uint8Array(box.length + stride);
+      run.set(box);
+      run.set(box.subarray(0, stride), box.length);
+      return run;
+    };
+    expect(lineUp(empty, [{ addr: "80001000", bytes: longer(empty) }], stride, slots)).toHaveProperty("error");
+    expect(lineUp(empty, [{ addr: "80001000", bytes: empty }], stride, slots)).toHaveProperty("targets");
+
+    const m = s.blank();
+    s.setSpecies(m, 25);
+    m.dirty = true;
+    for (let i = 0; i < slots; i++) s.boxes[Math.floor(i / 30)].slots[i % 30] = m;
+    const clones = s.liveBoxes();
+    expect(lineUp(clones, [{ addr: "80001000", bytes: longer(clones) }], stride, slots)).toHaveProperty("error");
+  });
+
+  it("scores every spot without copying the boxes for each one", async () => {
+    const s = await open("sv");
+    if (!canLive(s)) throw new Error("not live");
+    fill(s, 40);
+    const { stride, slots } = s.liveLayout();
+    const mine = s.liveBoxes();
+    const bytes = Uint8Array.from({ length: mine.length + 60 * stride }, (_, i) => (i * 131 + 7) & 0xff);
+    bytes.set(mine, 25 * stride);
+    let copies = 0;
+    const slice = bytes.slice.bind(bytes);
+    (bytes as { slice: typeof slice }).slice = (...a) => {
+      copies++;
+      return slice(...a);
+    };
+    const hit = lineUp(mine, [{ addr: "80001000", bytes }], stride, slots);
+    if ("error" in hit) throw new Error(hit.error);
+    expect(copies).toBe(0);
+    expect(hit.targets).toEqual([(0x80001000 + 25 * stride).toString(16).toUpperCase()]);
+    expect(hit.ram).toEqual(mine);
+    expect(hit.ram.buffer).not.toBe(bytes.buffer);
+  });
 });
 
 describe("live gba box editing", () => {

@@ -109,7 +109,7 @@ static void screens(const char *dir, int moving) {
 int liveGame(u64 *title) { *title = 0x0100A3D008C5C000ULL; return 0; }
 int liveScan(u32 a, u32 b, u32 c, char *out, int max) { (void)a, (void)b, (void)c; snprintf(out, max, "[]"); return 0; }
 int liveRead(u64 a, u64 n, u8 *out) { (void)a; memset(out, 9, n); return 0; }
-int liveWrite(u64 a, const u8 *d, u64 n, u8 *c) { (void)a, (void)d, (void)n, (void)c; return 0; }
+int liveWrite(u64 a, const u8 *d, u64 n, const char *w, u8 *c) { (void)a, (void)d, (void)n, (void)w, (void)c; return 0; }
 void liveExit(void) {}
 
 #define ID "0100A3D008C5C000-00000000000011110000000000002222"
@@ -315,7 +315,7 @@ int main(int argc, char **argv) {
 	sumOf(was, N, hex);
 	want("the old save got backed up", !strcmp(backupSum, hex), backupSum);
 
-	// the console can't write: the old save has to come back
+	// the console can't write and can't put the old one back either: it has to say where the backup is
 	stubReadOnly = 1;
 	sumOf(was, N, hex);
 	ask("STAGE 4435308", NULL, 0, NULL, NULL);
@@ -325,7 +325,7 @@ int main(int argc, char **argv) {
 	}
 	snprintf(cmd, sizeof(cmd), "PUTS " ID " 4 %u %s", N, hex);
 	a = ask(cmd, NULL, 0, NULL, NULL);
-	want("a failed write says so", strstr(a, "old one was put back") != NULL, a);
+	want("a failed write says so", strstr(a, "old one is in sd:/eff1gy/backups") != NULL, a);
 	stubReadOnly = 0;
 
 	// a game open behind the album leaves no room for saves
