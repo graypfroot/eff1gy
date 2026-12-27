@@ -7,6 +7,7 @@ import { cp7b, decode7b, decrypt7b, pack7b, size7b, stats7b } from "../src/lib/l
 import { blankGen3 } from "./fixtures";
 import { blankBDSP } from "./fixtures-bdsp";
 import { blankLGPE, encryptPB7, LGPE, plainPB7, sealLGPE, w16 } from "./fixtures-lgpe";
+import { History } from "../src/lib/history";
 
 const u16 = (d: Uint8Array, o: number) => d[o] | (d[o + 1] << 8);
 const slot = (d: Uint8Array, i: number) => d.slice(LGPE.storage + i * LGPE.slot, LGPE.storage + (i + 1) * LGPE.slot);
@@ -282,6 +283,26 @@ describe("Let's Go save", () => {
     s.set(s.find(pika)!, again);
     expect(s.find(again)).toEqual({ box: 0, index: 0 });
     expect(partnerOf(s.export())?.nickname).toBe("Again");
+  });
+
+  it("keeps the partner through undo, and won't turn it into something else", () => {
+    const partnerOf = (out: Uint8Array) => decode7b(slot(out, pointers(out)[6]), false);
+    const s = load(blankLGPE(false, [MEWTWO, PIKACHU, RAICHU].map(encryptPB7), [0], 1));
+    const h = new History(s);
+    const pika = s.boxes[0].slots[0]!;
+    const again = { ...pika, x: { ...pika.x }, xs: { ...pika.xs }, nickname: "Again", dirty: true };
+    s.set(s.find(pika)!, again);
+    h.record(10_000);
+    expect(h.undo()).toBe(true);
+    expect(s.find(pika)).toEqual({ box: 0, index: 0 });
+    expect(s.clearBox(0)).toBe(1);
+    expect(s.find(pika)).toEqual({ box: 0, index: 0 });
+    expect(pointers(s.export())[6]).not.toBe(1001);
+    expect(partnerOf(s.export())?.species).toBe(25);
+
+    expect(s.keepsKind(pika)).toBe(true);
+    s.setSpecies(pika, 26);
+    expect(pika.species).toBe(25);
   });
 
   it("sorts and clears boxes without leaving gaps", () => {

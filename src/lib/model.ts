@@ -263,6 +263,9 @@ export abstract class SaveFile {
     return prev ?? null;
   }
   setSideState(_state: unknown): void {}
+  keepsKind(_m: Mon): boolean {
+    return false;
+  }
   exportMon(_m: Mon): Uint8Array | null {
     return null;
   }

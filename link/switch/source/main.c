@@ -152,10 +152,9 @@ static int readFile(Found *f, u8 *into, u32 *size) {
 	return ok ? 0 : -1;
 }
 
-static int writeFile(Found *f, const u8 *data, u32 size) {
-	char path[32];
-	if (R_FAILED(fsdevMountSaveData("save", f->app, f->uid))) return -1;
-	snprintf(path, sizeof(path), "save:/%s", f->file);
+static int fileIs(const char *path, const u8 *want, u32 size);
+
+static int writeChunks(const char *path, const u8 *data, u32 size) {
 	int bad = 0;
 	for (u32 at = 0; at < size && !bad; at += CHUNK) {
 		u32 n = size - at > CHUNK ? CHUNK : size - at;
@@ -164,7 +163,36 @@ static int writeFile(Found *f, const u8 *data, u32 size) {
 		if (out && fclose(out)) bad = 1;
 		if (!bad) bad = R_FAILED(fsdevCommitDevice("save"));
 	}
+	return bad;
+}
+
+static int roomFor(u32 size) {
+	FsFileSystem *fs = fsdevGetDeviceFileSystem("save");
+	s64 left = 0;
+	return fs && R_SUCCEEDED(fsFsGetFreeSpace(fs, "/", &left)) && left >= (s64)size + CHUNK;
+}
+
+static void dropStage(Found *f, const char *stage) {
+	if (R_FAILED(fsdevMountSaveData("save", f->app, f->uid))) return;
+	if (!remove(stage)) fsdevCommitDevice("save");
 	fsdevUnmountDevice("save");
+}
+
+static int writeFile(Found *f, const u8 *data, u32 size) {
+	char path[32], stage[40];
+	if (R_FAILED(fsdevMountSaveData("save", f->app, f->uid))) return -1;
+	snprintf(path, sizeof(path), "save:/%s", f->file);
+	snprintf(stage, sizeof(stage), "save:/%s.eff1gy", f->file);
+	remove(stage);
+	if (!roomFor(size)) {
+		int bad = writeChunks(path, data, size);
+		fsdevUnmountDevice("save");
+		return bad ? -1 : 0;
+	}
+	int bad = writeChunks(stage, data, size) || !fileIs(stage, data, size);
+	if (!bad) bad = remove(path) || rename(stage, path) || R_FAILED(fsdevCommitDevice("save"));
+	fsdevUnmountDevice("save");
+	if (bad) dropStage(f, stage);
 	return bad ? -1 : 0;
 }
 

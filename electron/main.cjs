@@ -6,7 +6,7 @@ const { findSaves } = require("./emulators.cjs");
 const link = require("./link.cjs");
 const { answerInstalls } = require("./install.cjs");
 const { createGrants } = require("./grants.cjs");
-const { createFiles, keepOf, KEEP_BACKUPS, MAX_FILE } = require("./files.cjs");
+const { createFiles, keepOf, keyOf, KEEP_BACKUPS, MAX_FILE } = require("./files.cjs");
 
 const DEV = process.argv.includes("--dev");
 const DEV_URL = "http://localhost:5188";
@@ -198,6 +198,7 @@ ipcMain.handle("file:saveAs", async (_e, name, data, ext, keepBackup, opts) => {
   allowed().file(r.filePath);
   const exporting = typeof opts?.export === "boolean" ? opts.export : !!ext;
   const current = typeof opts?.current === "string" ? opts.current : undefined;
+  if (!exporting && current && keyOf(r.filePath) === keyOf(current)) return { path: r.filePath, name: path.basename(r.filePath), same: true };
   const version = await writeSave(r.filePath, Buffer.from(data), keepBackup, { as: exporting ? "export" : "saveAs", current });
   return { path: r.filePath, name: path.basename(r.filePath), version };
 });

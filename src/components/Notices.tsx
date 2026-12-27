@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useModal } from "../focus";
 import { t } from "../lib/i18n";
 import { Icon } from "./Icon";
+import { stash } from "../stash";
 
 export interface Notice {
   title: string;
@@ -26,7 +27,7 @@ export function OnceNotices({ notices }: { notices: Notice[] }) {
   if (at >= notices.length) return null;
   const close = () => {
     if (left) return;
-    if (at + 1 >= notices.length) localStorage.setItem(KEY, "1");
+    if (at + 1 >= notices.length) stash(KEY, "1");
     setAt(at + 1);
   };
   return <NoticeBox key={at} n={notices[at]} left={left} close={close} />;

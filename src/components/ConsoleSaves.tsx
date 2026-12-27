@@ -4,6 +4,7 @@ import { desktop, type Installing, type InstallTrouble, type LinkConsole, type L
 import { addRemote, dropRemote, keptRemote, links } from "../lib/link";
 import { cleanCode } from "../lib/remote-link";
 import { Icon } from "./Icon";
+import { stash } from "../stash";
 
 export interface LinkTarget extends LinkConsole {
   id: string;
@@ -228,7 +229,7 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
       setTrouble(wrong);
       for (const host of extra) {
         if (!out.some((o) => o.console.host === host) && !needCode.some((c) => c.host === host)) continue;
-        localStorage.setItem(KEY, JSON.stringify([host, ...remembered.filter((h) => h !== host)].slice(0, 4)));
+        stash(KEY, JSON.stringify([host, ...remembered.filter((h) => h !== host)].slice(0, 4)));
       }
       setFound(out);
     } finally {
@@ -280,7 +281,7 @@ export function ConsoleSaves({ onOpen }: { onOpen: (target: LinkTarget) => void 
       {locked.map((c) => (
         <form key={c.host} className="link-ip" onSubmit={(e) => {
           e.preventDefault();
-          localStorage.setItem(CODES, JSON.stringify({ ...codes(), [c.host]: (typed[c.host] ?? "").trim() }));
+          stash(CODES, JSON.stringify({ ...codes(), [c.host]: (typed[c.host] ?? "").trim() }));
           void search([c.host]);
         }}>
           <input className="field" inputMode="numeric" maxLength={6} value={typed[c.host] ?? ""} spellCheck={false}

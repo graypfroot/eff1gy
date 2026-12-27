@@ -9,6 +9,7 @@ const KEEP_BACKUPS = 30;
 const CHANGED = "Another program changed this file since Eff1gy read it";
 const NO_BACKUP = "Couldn't make a backup, so the file wasn't touched";
 const OVER_A_SAVE = "Can't export over a save, pick another file";
+const NOT_WRITTEN = "The new file didn't read back right, so the old one was kept";
 
 const keepOf = (keep) => (Number.isInteger(keep) && keep > 0 ? Math.min(keep, 500) : KEEP_BACKUPS);
 const versionOf = (data) => createHash("sha256").update(data).digest("hex");
@@ -161,18 +162,63 @@ function createFiles({ backupDir, send = () => {} }) {
       }
     }
     const tmp = `${file}.${rand()}.eff1gy-tmp`;
+    const aside = `${file}.${rand()}.eff1gy-old`;
+    let moved = false;
+    let placed = false;
     try {
       await fs.writeFile(tmp, data);
-      const now = await readOrNull(file);
-      if (before ? !now || !now.equals(before) : !!now) throw new Error(CHANGED);
+      if (!(await fs.readFile(tmp)).equals(data)) throw new Error(NOT_WRITTEN);
+      if (before) {
+        await fs.rename(file, aside);
+        moved = true;
+        if (!(await fs.readFile(aside)).equals(before)) throw new Error(CHANGED);
+      }
       if (watching?.file === file) watching.last = Buffer.from(data);
-      await fs.rename(tmp, file);
+      await settle(tmp, file);
+      placed = true;
     } catch (e) {
       await fs.rm(tmp, { force: true }).catch(() => {});
+      if (moved && !placed) await putBack(file, aside);
       throw e;
     }
+    if (moved) await letGo(file, aside, before);
     if (as !== "export") markSave(file);
     return saw(file, data);
+  }
+
+  async function settle(tmp, file) {
+    try {
+      await fs.link(tmp, file);
+    } catch (e) {
+      if (e.code === "EEXIST") throw new Error(CHANGED);
+      if (await taken(file)) throw new Error(CHANGED);
+      await fs.rename(tmp, file);
+      return;
+    }
+    await fs.rm(tmp, { force: true }).catch(() => {});
+  }
+
+  async function putBack(file, aside) {
+    if (!(await taken(file))) {
+      await fs.rename(aside, file).catch(() => {});
+      return;
+    }
+    await letGo(file, aside, null);
+  }
+
+  async function letGo(file, aside, before) {
+    const was = await readOrNull(aside);
+    if (was && !(before && was.equals(before))) await keepCopy(backupPrefix(file), was, KEEP_BACKUPS, { skipIfSame: true }).catch(() => {});
+    if (!was || (before && was.equals(before)) || (await hasCopy(file, was))) await fs.rm(aside, { force: true }).catch(() => {});
+  }
+
+  async function hasCopy(file, data) {
+    const dir = backupDir();
+    const prefix = backupPrefix(file);
+    for (const f of await fs.readdir(dir).catch(() => [])) {
+      if (f.startsWith(prefix) && f.endsWith(".bak") && (await fs.readFile(path.join(dir, f)).catch(() => null))?.equals(data)) return true;
+    }
+    return false;
   }
 
   const busy = () => writing.size > 0 || copying.size > 0;
@@ -215,4 +261,4 @@ function createFiles({ backupDir, send = () => {} }) {
   return { readSave, keepCopy, backup, writeSave, watch, stopWatching, busy, idle };
 }
 
-module.exports = { createFiles, readStable, keepOf, backupPrefix, versionOf, MAX_FILE, KEEP_BACKUPS, CHANGED, NO_BACKUP, OVER_A_SAVE };
+module.exports = { createFiles, readStable, keepOf, keyOf, backupPrefix, versionOf, MAX_FILE, KEEP_BACKUPS, CHANGED, NO_BACKUP, OVER_A_SAVE, NOT_WRITTEN };

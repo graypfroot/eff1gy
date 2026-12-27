@@ -670,5 +670,7 @@
   "Another program changed this file since Eff1gy read it": "Otro programa cambió este archivo después de que Eff1gy lo leyera",
   "Couldn't make a backup, so the file wasn't touched": "No se pudo hacer una copia de seguridad, así que no se tocó el archivo",
   "Can't export over a save, pick another file": "No se puede exportar encima de una partida, elige otro archivo",
-  "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "No se pudo saber exactamente dónde están las cajas en el juego, así que no se tocó nada."
+  "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "No se pudo saber exactamente dónde están las cajas en el juego, así que no se tocó nada.",
+  "The new file didn't read back right, so the old one was kept": "El archivo nuevo no se leyó bien al comprobarlo, así que se conservó el anterior",
+  "Live editing stopped partway, so the game might only have some of the change: {error}": "La edición en vivo se detuvo a medias, así que puede que el juego solo tenga parte del cambio: {error}"
 }

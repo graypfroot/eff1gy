@@ -150,12 +150,12 @@ export function Editor({ save, mon, canDelete, canCreate, canPaste, issues, chec
         {tab === "Main" && (
           <div className="form">
             <Line label={t("Species")}>
-              <Combo value={m.species} options={lists.species} icon={(v) => <img src={`./sprites/${v}.png`} alt="" loading="lazy" />}
+              <Combo value={m.species} options={lists.species} icon={(v) => <img src={`./sprites/${v}.png`} alt="" loading="lazy" />} disabled={save.keepsKind(m)}
                 onChange={(v) => edit(() => save.setSpecies(m, v))} />
             </Line>
             {forms.length > 1 && (
               <Line label={t("Form")}>
-                <Combo value={m.form} options={forms} onChange={(v) => edit(() => (m.form = v))} />
+                <Combo value={m.form} options={forms} disabled={save.keepsKind(m)} onChange={(v) => edit(() => (m.form = v))} />
               </Line>
             )}
             <Line label={t("Nickname")}>

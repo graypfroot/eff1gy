@@ -46,6 +46,7 @@ export const RUNTIME_KEYS = [
   "File is too large to be a save", "Eff1gy can only open files you picked", "Eff1gy Link isn't open on the console", "That plugin is too big",
   "Plugins have to be .js files",
   "Another program changed this file since Eff1gy read it", "Couldn't make a backup, so the file wasn't touched", "Can't export over a save, pick another file",
+  "The new file didn't read back right, so the old one was kept",
   "Discard unsaved changes?", "Discard", "Cancel", "Save files", "All files", "Pokémon files", "Edit",
   "PC storage", "Misc", "Save data", "General block", "Storage block", "Current box", "Clock offset", "Berries last grew",
 ];

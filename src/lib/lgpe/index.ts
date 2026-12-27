@@ -191,6 +191,25 @@ export class SaveLGPE extends SwitchSave {
     if (loc.box !== PARTY) this.repack();
   }
 
+  override keepsKind(m: Mon) {
+    return m === this.partner;
+  }
+
+  override setSpecies(m: Mon, species: number) {
+    if (m === this.partner && species !== m.species) return;
+    super.setSpecies(m, species);
+  }
+
+  override sideState(prev?: unknown) {
+    const was = prev as { partner: Mon | null } | undefined;
+    return was?.partner === this.partner ? was : { partner: this.partner };
+  }
+
+  override setSideState(state: unknown) {
+    const s = state as { partner: Mon | null } | null;
+    if (s) this.partner = s.partner;
+  }
+
   override canClear(loc: Loc) {
     const m = this.get(loc);
     return super.canClear(loc) && (this.moving || !m || m !== this.partner);

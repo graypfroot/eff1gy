@@ -17,11 +17,12 @@ interface Files {
 }
 
 const req = createRequire(import.meta.url);
-const { createFiles, CHANGED, NO_BACKUP, OVER_A_SAVE } = req("../electron/files.cjs") as {
+const { createFiles, CHANGED, NO_BACKUP, OVER_A_SAVE, NOT_WRITTEN } = req("../electron/files.cjs") as {
   createFiles(o: { backupDir: () => string; send?: (channel: string, payload: unknown) => void }): Files;
   CHANGED: string;
   NO_BACKUP: string;
   OVER_A_SAVE: string;
+  NOT_WRITTEN: string;
 };
 const fsp = req("node:fs/promises") as Record<string, (...a: unknown[]) => Promise<unknown>>;
 
@@ -71,6 +72,42 @@ describe("desktop saving", () => {
     expect(readFileSync(save)).toEqual(game);
     expect(keptBytes()).toEqual([Buffer.alloc(64, 1)]);
     expect(readdirSync(dir).sort()).toEqual(["backups", "game.sav"]);
+  });
+
+  it("keeps the game's save when it lands right before the new file goes in", async () => {
+    const { dir, files, save, keptBytes } = setup();
+    await files.readSave(save);
+    fsp.link = async (from: unknown, to: unknown) => {
+      writeFileSync(save, game);
+      return real.link(from, to);
+    };
+    await expect(files.writeSave(save, edit, 30)).rejects.toThrow(CHANGED);
+    expect(readFileSync(save)).toEqual(game);
+    expect(keptBytes()).toEqual([Buffer.alloc(64, 1)]);
+    expect(readdirSync(dir).sort()).toEqual(["backups", "game.sav"]);
+  });
+
+  it("keeps what an emulator still writing to the old file put there", async () => {
+    const { dir, files, save, keptBytes } = setup();
+    await files.readSave(save);
+    fsp.rename = async (from: unknown, to: unknown) => {
+      await real.rename(from, to);
+      if (String(to).endsWith(".eff1gy-old")) writeFileSync(String(to), game);
+    };
+    await expect(files.writeSave(save, edit, 0)).rejects.toThrow(CHANGED);
+    expect(readFileSync(save)).toEqual(game);
+    expect(keptBytes()).toEqual([]);
+    expect(readdirSync(dir).sort()).toEqual(["game.sav"]);
+  });
+
+  it("keeps the old save when the new file doesn't read back right", async () => {
+    const { dir, files, save } = setup();
+    await files.readSave(save);
+    fsp.writeFile = async (to: unknown, data: unknown, ...rest: unknown[]) =>
+      real.writeFile(to, String(to).endsWith(".eff1gy-tmp") ? (data as Buffer).subarray(0, 3) : data, ...rest);
+    await expect(files.writeSave(save, edit, 0)).rejects.toThrow(NOT_WRITTEN);
+    expect(readFileSync(save)).toEqual(Buffer.alloc(64, 1));
+    expect(readdirSync(dir).sort()).toEqual(["game.sav"]);
   });
 
   it("won't overwrite a save the game changed after it was opened", async () => {
@@ -149,7 +186,7 @@ describe("desktop saving", () => {
   });
 
   it("says what went wrong in words that get translated", () => {
-    expect(RUNTIME_KEYS).toEqual(expect.arrayContaining([CHANGED, NO_BACKUP, OVER_A_SAVE]));
+    expect(RUNTIME_KEYS).toEqual(expect.arrayContaining([CHANGED, NO_BACKUP, OVER_A_SAVE, NOT_WRITTEN]));
   });
 
   it("closing can wait for a save that's still being written", async () => {

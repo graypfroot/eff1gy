@@ -4,6 +4,7 @@ import { desktop, type EmuSave } from "../desktop";
 import { FORMATS, openSave } from "../lib";
 import { Icon } from "./Icon";
 import { Sprite } from "./Sprite";
+import { stash } from "../stash";
 
 interface Found extends EmuSave {
   game: string;
@@ -63,7 +64,7 @@ export function EmuSaves({ onOpen }: { onOpen: (path: string, emulator: string) 
   if (!desktop?.scanEmulators) return null;
 
   const keep = (next: string[]) => {
-    localStorage.setItem(KEY, JSON.stringify(next));
+    stash(KEY, JSON.stringify(next));
     setFolders(next);
   };
   const addFolder = async () => {

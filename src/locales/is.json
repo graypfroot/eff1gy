@@ -670,5 +670,7 @@
   "Another program changed this file since Eff1gy read it": "Annað forrit breytti þessari skrá eftir að Eff1gy las hana",
   "Couldn't make a backup, so the file wasn't touched": "Ekki tókst að taka afrit, svo skránni var ekki breytt",
   "Can't export over a save, pick another file": "Ekki er hægt að flytja út yfir vistun, veldu aðra skrá",
-  "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "Ekki tókst að sjá nákvæmlega hvar kassarnir eru í leiknum, svo engu var breytt."
+  "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "Ekki tókst að sjá nákvæmlega hvar kassarnir eru í leiknum, svo engu var breytt.",
+  "The new file didn't read back right, so the old one was kept": "Ekki tókst að lesa nýju skrána rétt til baka, svo sú gamla var látin halda sér",
+  "Live editing stopped partway, so the game might only have some of the change: {error}": "Lifandi breytingar stöðvuðust í miðjum klíðum, svo leikurinn gæti aðeins haft hluta breytingarinnar: {error}"
 }

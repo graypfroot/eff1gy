@@ -670,5 +670,7 @@
   "Another program changed this file since Eff1gy read it": "Et andet program har ændret filen, siden Eff1gy læste den",
   "Couldn't make a backup, so the file wasn't touched": "Kunne ikke lave en sikkerhedskopi, så filen blev ikke rørt",
   "Can't export over a save, pick another file": "Kan ikke eksportere oven i et gemt spil, vælg en anden fil",
-  "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "Kunne ikke se præcis, hvor boksene ligger i spillet, så intet blev rørt."
+  "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "Kunne ikke se præcis, hvor boksene ligger i spillet, så intet blev rørt.",
+  "The new file didn't read back right, so the old one was kept": "Den nye fil kunne ikke læses rigtigt tilbage, så den gamle blev beholdt",
+  "Live editing stopped partway, so the game might only have some of the change: {error}": "Live-redigering stoppede halvvejs, så spillet har måske kun en del af ændringen: {error}"
 }

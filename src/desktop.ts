@@ -47,7 +47,7 @@ export interface Desktop {
   read(path: string): Promise<OpenedFile>;
   initialFile(): Promise<OpenedFile | null>;
   write(path: string, data: Uint8Array, keepBackups?: number, expect?: string): Promise<string>;
-  saveAs(name: string, data: Uint8Array, ext?: string, keepBackups?: number, opts?: { export?: boolean; current?: string }): Promise<{ path: string; name: string; version?: string } | null>;
+  saveAs(name: string, data: Uint8Array, ext?: string, keepBackups?: number, opts?: { export?: boolean; current?: string }): Promise<{ path: string; name: string; version?: string; same?: boolean } | null>;
   backup(path: string, keep?: number): Promise<boolean>;
   pathFor(file: File): string;
   info(): Promise<{ version: string; platform: string; packaged: boolean }>;

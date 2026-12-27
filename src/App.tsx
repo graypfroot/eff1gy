@@ -45,6 +45,7 @@ import { SettingsDialog } from "./components/Settings";
 import { getSettings, setSettings, useSettings } from "./settings";
 import { loadLanguage, resolve, tNodes } from "./locale";
 import { placeEncounter } from "./lib/encounters";
+import { stash } from "./stash";
 
 const CHANGED = "Another program changed this file since Eff1gy read it";
 
@@ -80,6 +81,7 @@ const fields = (s: SaveFile) => new Map<string, string>([
   ...[...s.all()].map(([m, loc]): [string, string] => [`${loc.box}:${loc.index}`, print(m)]),
   ...Object.entries(s.trainer).filter(([k]) => !PLAYED.has(k)).map(([k, v]): [string, string] => [`trainer:${k}`, JSON.stringify(v)]),
   ...s.pockets.map((p): [string, string] => [`bag:${p.name}`, JSON.stringify(p.slots)]),
+  ...s.boxes.map((b, i): [string, string] => [`boxname:${i}`, b.name]),
 ]);
 
 async function clobbered(before: Uint8Array | null, mine: Uint8Array, now: Uint8Array, name: string) {
@@ -94,7 +96,7 @@ async function clobbered(before: Uint8Array | null, mine: Uint8Array, now: Uint8
       if (n.get(k) === w.get(k)) kept++;
       else if (n.get(k) === o.get(k)) lost++;
     }
-    return !kept && lost > 0;
+    return lost > 0;
   } catch {
     return false;
   }
@@ -337,26 +339,44 @@ export function App() {
         if (!cur || cur !== ram) return;
         const { stride, slots } = s.liveLayout();
         const next = s.liveBoxes();
-        for (const r of changedRanges(cur.last, next, stride)) {
-          const before = cur.last.slice(r.offset, r.offset + r.bytes.length);
-          const l = cur.link;
-          if (l) {
-            for (const at of cur.targets) await links.write(l, addHex(at, r.offset), r.bytes);
-          } else {
-            const put = () => Promise.all(cur.targets.map((at) => desktop!.mgbaSwap!(addHex(at, r.offset), before, r.bytes)));
-            // emerald and frlg move their save data around on map changes, so find it again and retry once
-            await put().catch(async () => {
-              const hit = await findInMgba(cur.last, stride, slots);
-              if ("error" in hit) throw new Error(t(hit.error));
-              cur.targets = hit.targets;
-              await put();
-            });
+        const done: { at: string; before: Uint8Array; after: Uint8Array }[] = [];
+        const ranges = changedRanges(cur.last, next, stride);
+        try {
+          for (const r of ranges) {
+            const before = cur.last.slice(r.offset, r.offset + r.bytes.length);
+            const l = cur.link;
+            if (l) {
+              for (const at of cur.targets) {
+                await links.write(l, addHex(at, r.offset), r.bytes, before);
+                done.push({ at: addHex(at, r.offset), before, after: r.bytes });
+              }
+            } else {
+              const put = async () => {
+                for (const at of cur.targets) {
+                  await desktop!.mgbaSwap!(addHex(at, r.offset), before, r.bytes);
+                  done.push({ at: addHex(at, r.offset), before, after: r.bytes });
+                }
+              };
+              // emerald and frlg move their save data around on map changes, so find it again and retry once
+              await put().catch(async () => {
+                const hit = await findInMgba(cur.last, stride, slots);
+                if ("error" in hit) throw new Error(t(hit.error));
+                cur.targets = hit.targets;
+                await put();
+              });
+            }
           }
-          cur.last.set(r.bytes, r.offset);
+        } catch (e) {
+          let back = true;
+          for (const d of done.reverse()) {
+            await (cur.link ? links.write(cur.link, d.at, d.before, d.after) : desktop!.mgbaSwap!(d.at, d.after, d.before)).catch(() => (back = false));
+          }
+          throw Object.assign(e instanceof Error ? e : new Error(String(e)), { partway: !back });
         }
+        for (const r of ranges) cur.last.set(r.bytes, r.offset);
       }).catch((e) => {
         setRam(null);
-        toast(t("Live editing stopped: {error}", { error: said(e) }), true);
+        toast(e?.partway ? t("Live editing stopped partway, so the game might only have some of the change: {error}", { error: said(e) }) : t("Live editing stopped: {error}", { error: said(e) }), true);
       });
     }, 250);
     return () => clearTimeout(timer);
@@ -447,12 +467,11 @@ export function App() {
   }, [save, learn, rev, settings.legality, settings.flagDots, lang]);
 
   const remember = useCallback((path: string) => {
-    setRecent((list) => {
-      const out = [path, ...list.filter((p) => p !== path)].slice(0, 6);
-      localStorage.setItem("recent", JSON.stringify(out));
-      return out;
-    });
+    setRecent((list) => [path, ...list.filter((p) => p !== path)].slice(0, 6));
   }, []);
+  useEffect(() => {
+    stash("recent", JSON.stringify(recent));
+  }, [recent]);
 
   const load = useCallback(async (file: OpenedFile, emulator?: string, link?: LinkTarget) => {
     if (dirty.current && !window.confirm(t("Discard unsaved changes?"))) return;
@@ -507,10 +526,11 @@ export function App() {
       // an older save finishing late shouldnt undo what a newer one already set up
       const current = () => docGen.current === gen && seq > lastSaved.current;
       const bytes = doc.save.export();
+      const saved = await openSave(bytes, doc.save.fileName || "main");
       if (doc.link && links.canUse(doc.link) && !saveAs) {
         const l = doc.link;
         await links.put(l, bytes);
-        const sent = await openSave(bytes, doc.save.fileName || "main");
+        const sent = saved;
         if (current()) {
           lastSaved.current = seq;
           if (edits.current === at) setDoc({ save: sent, path: "", link: l });
@@ -522,29 +542,41 @@ export function App() {
       let path = doc.path;
       let name = doc.save.fileName || "save.sav";
       let version = doc.version;
+      const inPlace = async (to: string) => {
+        if (noteRef.current === "conflict") {
+          toast(t("The game just saved this file"), true);
+          return null;
+        }
+        if (damaged.current && !window.confirm(t("This save opened with checksum errors. Overwrite it anyway?"))) return null;
+        return desktop!.write(to, bytes, keep, doc.version).catch(async (e: unknown) => {
+          if (!String(e).includes(CHANGED)) throw e;
+          if (!window.confirm(t("Another program changed this file since Eff1gy opened it. Overwrite it anyway?"))) return null;
+          return desktop!.write(to, bytes, keep, (await desktop!.read(to)).version);
+        });
+      };
       if (desktop) {
         if (saveAs || !path) {
-          const where = await desktop.saveAs(path || name, bytes, undefined, keep, { export: false });
+          const where = await desktop.saveAs(path || name, bytes, undefined, keep, { export: false, current: doc.path || undefined });
           if (!where) return;
           path = where.path;
           name = where.name;
           version = where.version;
+          if (where.same) {
+            const wrote = await inPlace(where.path);
+            if (wrote === null) return;
+            version = wrote;
+          }
         } else {
-          const to = path;
-          const wrote = await desktop.write(to, bytes, keep, doc.version).catch(async (e: unknown) => {
-            if (!String(e).includes(CHANGED)) throw e;
-            if (!window.confirm(t("Another program changed this file since Eff1gy opened it. Overwrite it anyway?"))) return null;
-            return desktop!.write(to, bytes, keep, (await desktop!.read(to)).version);
-          });
+          const wrote = await inPlace(path);
           if (wrote === null) return;
           version = wrote;
         }
       } else {
         download(name, bytes);
       }
+      damaged.current = !saved.checksOk;
       const same = path === doc.path;
       if (desktop && path && !same) remember(path);
-      const saved = await openSave(bytes, name);
       if (!current()) {
         toast(desktop ? t("Saved") : t("Exported"));
         return;
@@ -554,8 +586,8 @@ export function App() {
       if (newer) setDoc((d) => d && { ...d, path, version, emulator: same ? d.emulator : undefined, live: same && d.live });
       else setDoc({ save: saved, path, version, emulator: same ? doc.emulator : undefined, live: same && doc.live });
       setUnsaved(newer);
+      if (desktop && same) written.current = { bytes, before: onDisk.current };
       if (desktop && same && doc.live) {
-        written.current = { bytes, before: onDisk.current };
         setLiveNote(getSettings().restartReminder ? "restart" : null);
         if (!getSettings().restartReminder) toast(t("Saved"));
       } else {
@@ -571,10 +603,6 @@ export function App() {
   saveNowRef.current = async (saveAs: boolean) => {
     if (!saveAs && noteRef.current === "conflict") return toast(t("The game just saved this file"), true);
     if (!saveAs && !dirty.current) return;
-    if (!saveAs && damaged.current) {
-      if (!window.confirm(t("This save opened with checksum errors. Overwrite it anyway?"))) return;
-      damaged.current = false;
-    }
     const applied = view === "Blocks" ? await applyBlocks() : true;
     if (applied) await write(saveAs, applied === true ? undefined : applied);
   };
@@ -584,6 +612,7 @@ export function App() {
     if (!d) return;
     const next = await openSave(f.data, f.name);
     onDisk.current = f.data;
+    damaged.current = !next.checksOk;
     docGen.current++;
     setDoc({ save: next, path: d.path, emulator: d.emulator, live: true, version: f.version });
     setBox((b) => Math.min(b, next.boxes.length - 1));

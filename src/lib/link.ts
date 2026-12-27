@@ -91,9 +91,9 @@ export const links = {
     remember(c, at, bytes);
     return bytes;
   },
-  write: async (c: Target, at: string, data: Uint8Array): Promise<boolean> => {
+  write: async (c: Target, at: string, data: Uint8Array, before?: Uint8Array): Promise<boolean> => {
     const hit = spot(c, at, data.length);
-    const was = hit ? sumOf(hit.bytes.subarray(hit.off, hit.off + data.length)) : undefined;
+    const was = before ? sumOf(before) : hit ? sumOf(hit.bytes.subarray(hit.off, hit.off + data.length)) : undefined;
     await (isRemote(c) ? remote.write(sessionOf(c), at, data, was) : desktop!.linkWrite!(c.host, c.port, at, data, c.code, was));
     hit?.bytes.set(data, hit.off);
     return true;

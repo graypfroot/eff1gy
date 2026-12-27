@@ -670,5 +670,7 @@
   "Another program changed this file since Eff1gy read it": "Toinen ohjelma muutti tätä tiedostoa sen jälkeen, kun Eff1gy luki sen",
   "Couldn't make a backup, so the file wasn't touched": "Varmuuskopiota ei voitu tehdä, joten tiedostoon ei koskettu",
   "Can't export over a save, pick another file": "Tallennuksen päälle ei voi viedä, valitse toinen tiedosto",
-  "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "Laatikoiden tarkkaa paikkaa pelissä ei saatu selville, joten mihinkään ei koskettu."
+  "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "Laatikoiden tarkkaa paikkaa pelissä ei saatu selville, joten mihinkään ei koskettu.",
+  "The new file didn't read back right, so the old one was kept": "Uutta tiedostoa ei voitu lukea takaisin oikein, joten vanha säilytettiin",
+  "Live editing stopped partway, so the game might only have some of the change: {error}": "Live-muokkaus pysähtyi kesken, joten pelissä voi olla vain osa muutoksesta: {error}"
 }

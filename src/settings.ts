@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { UiLanguage } from "./lib/i18n";
+import { stash } from "./stash";
 
 export type Theme = "dark" | "light" | "system";
 export type BoxSize = "compact" | "normal" | "large";
@@ -83,7 +84,7 @@ export const getSettings = () => current;
 
 export function setSettings(patch: Partial<Settings>) {
   current = { ...current, ...patch };
-  localStorage.setItem(KEY, JSON.stringify(current));
+  stash(KEY, JSON.stringify(current));
   tell();
 }
 

@@ -1,4 +1,5 @@
 import { desktop, pickInBrowser } from "./desktop";
+import { stash } from "./stash";
 
 export const SDK = `"use strict";
 const eff1gy = (() => {
@@ -82,13 +83,13 @@ export async function addPlugin(): Promise<PluginFile | null> {
   if (!f || !/\.js$/i.test(f.name)) return null;
   const file = { id: f.name.replace(/[^\w .()-]/g, "_"), code: new TextDecoder().decode(f.data) };
   const all = (await listPlugins()).filter((p) => p.id !== file.id);
-  localStorage.setItem(STORE, JSON.stringify([...all, file]));
+  stash(STORE, JSON.stringify([...all, file]));
   return file;
 }
 
 export async function removePlugin(id: string) {
   if (desktop?.pluginsRemove) return desktop.pluginsRemove(id);
-  localStorage.setItem(STORE, JSON.stringify((await listPlugins()).filter((p) => p.id !== id)));
+  stash(STORE, JSON.stringify((await listPlugins()).filter((p) => p.id !== id)));
   return true;
 }
 
@@ -104,7 +105,7 @@ export const setPluginOn = (id: string, on: boolean) => {
   const off = pluginsOff();
   if (on) off.delete(id);
   else off.add(id);
-  localStorage.setItem(OFF, JSON.stringify([...off]));
+  stash(OFF, JSON.stringify([...off]));
 };
 
 export class PluginHost {
