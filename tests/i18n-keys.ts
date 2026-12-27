@@ -41,7 +41,7 @@ export const RUNTIME_KEYS = [
   "can't read the current save", "couldn't write the save", "unknown request", "can't read that save, close the game first",
   "can't read the current save, close the game first", "couldn't write the save, the old one was put back",
   "couldn't back up the save to the SD card, nothing was written", "the save changed since Eff1gy opened it, nothing was written",
-  "the game changed that slot, nothing was written", "the save didn't check out after writing, the old one is in sd:/eff1gy/backups",
+  "the game changed that slot, nothing was written", "there isn't room in the save to write it safely, nothing was written", "the save didn't check out after writing, the old one is in sd:/eff1gy/backups",
   "The console stopped answering", "The console sent something unexpected", "The console sent something too big to be a save", "The connection dropped",
   "File is too large to be a save", "Eff1gy can only open files you picked", "Eff1gy Link isn't open on the console", "That plugin is too big",
   "Plugins have to be .js files",

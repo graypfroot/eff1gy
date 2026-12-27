@@ -672,5 +672,6 @@
   "Can't export over a save, pick another file": "Tallennuksen päälle ei voi viedä, valitse toinen tiedosto",
   "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "Laatikoiden tarkkaa paikkaa pelissä ei saatu selville, joten mihinkään ei koskettu.",
   "The new file didn't read back right, so the old one was kept": "Uutta tiedostoa ei voitu lukea takaisin oikein, joten vanha säilytettiin",
-  "Live editing stopped partway, so the game might only have some of the change: {error}": "Live-muokkaus pysähtyi kesken, joten pelissä voi olla vain osa muutoksesta: {error}"
+  "Live editing stopped partway, so the game might only have some of the change: {error}": "Live-muokkaus pysähtyi kesken, joten pelissä voi olla vain osa muutoksesta: {error}",
+  "there isn't room in the save to write it safely, nothing was written": "tallennuksessa ei ole tilaa kirjoittaa sitä turvallisesti, mitään ei kirjoitettu"
 }

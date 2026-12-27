@@ -48,6 +48,7 @@ import { placeEncounter } from "./lib/encounters";
 import { stash } from "./stash";
 
 const CHANGED = "Another program changed this file since Eff1gy read it";
+const REFUSED = /nothing was written|mGBA said: (moved|that address isn't in the game's ram|unaligned write|no game loaded in mGBA)/;
 
 export const DISCLAIMER =
   "Eff1gy does not approve of cheating in competitive games. Do not use genned pokemon in competitive play.";
@@ -150,7 +151,7 @@ export function App() {
     void desktop?.arcaThere?.().then(setArca).catch(() => {});
   }, []);
   const onDisk = useRef<Uint8Array | null>(null);
-  const written = useRef<{ bytes: Uint8Array; before: Uint8Array | null } | null>(null);
+  const written = useRef<{ path: string; bytes: Uint8Array; before: Uint8Array | null } | null>(null);
   const incoming = useRef<OpenedFile | null>(null);
   const docRef = useRef<Doc | null>(null);
   docRef.current = doc;
@@ -371,7 +372,7 @@ export function App() {
           for (const d of done.reverse()) {
             await (cur.link ? links.write(cur.link, d.at, d.before, d.after) : desktop!.mgbaSwap!(d.at, d.after, d.before)).catch(() => (back = false));
           }
-          throw Object.assign(e instanceof Error ? e : new Error(String(e)), { partway: !back });
+          throw Object.assign(e instanceof Error ? e : new Error(String(e)), { partway: !back || !REFUSED.test(String((e as Error)?.message ?? e)) });
         }
         for (const r of ranges) cur.last.set(r.bytes, r.offset);
       }).catch((e) => {
@@ -529,9 +530,11 @@ export function App() {
       const saved = await openSave(bytes, doc.save.fileName || "main");
       if (doc.link && links.canUse(doc.link) && !saveAs) {
         const l = doc.link;
+        if (damaged.current && !window.confirm(t("This save opened with checksum errors. Overwrite it anyway?"))) return;
         await links.put(l, bytes);
         const sent = saved;
         if (current()) {
+          damaged.current = !saved.checksOk;
           lastSaved.current = seq;
           if (edits.current === at) setDoc({ save: sent, path: "", link: l });
           setUnsaved(edits.current !== at);
@@ -574,19 +577,19 @@ export function App() {
       } else {
         download(name, bytes);
       }
-      damaged.current = !saved.checksOk;
       const same = path === doc.path;
       if (desktop && path && !same) remember(path);
       if (!current()) {
         toast(desktop ? t("Saved") : t("Exported"));
         return;
       }
+      damaged.current = !saved.checksOk;
       lastSaved.current = seq;
       const newer = edits.current !== at;
       if (newer) setDoc((d) => d && { ...d, path, version, emulator: same ? d.emulator : undefined, live: same && d.live });
       else setDoc({ save: saved, path, version, emulator: same ? doc.emulator : undefined, live: same && doc.live });
       setUnsaved(newer);
-      if (desktop && same) written.current = { bytes, before: onDisk.current };
+      if (desktop) written.current = { path, bytes, before: same ? onDisk.current : null };
       if (desktop && same && doc.live) {
         setLiveNote(getSettings().restartReminder ? "restart" : null);
         if (!getSettings().restartReminder) toast(t("Saved"));
@@ -669,7 +672,7 @@ export function App() {
       };
       if (dirty.current) return clash();
       void (async () => {
-        const w = written.current;
+        const w = written.current?.path === f.path ? written.current : null;
         const lost = !!w && (await clobbered(w.before, w.bytes, f.data, f.name));
         if (docRef.current !== d) return;
         if (dirty.current) return clash();
@@ -696,7 +699,8 @@ export function App() {
   const putBack = useCallback(async () => {
     const d = docRef.current;
     const w = written.current;
-    if (!d || !w || !desktop) return;
+    if (!d || !w || w.path !== d.path || !desktop) return;
+    if (dirty.current && !window.confirm(t("Discard unsaved changes?"))) return;
     const game = onDisk.current;
     const version = await desktop.write(d.path, w.bytes, backupOn.current ? getSettings().keepBackups : 0, d.version).catch((e: unknown) => {
       toast(t("Could not save: {error}", { error: said(e) }), true);
@@ -704,7 +708,7 @@ export function App() {
     });
     if (version === null) return;
     await reload({ path: d.path, name: d.path.split(/[\\/]/).pop() ?? "", data: w.bytes, version });
-    written.current = { bytes: w.bytes, before: game };
+    written.current = { path: d.path, bytes: w.bytes, before: game };
     setLiveNote(getSettings().restartReminder ? "restart" : null);
   }, [reload, toast]);
 
@@ -972,6 +976,7 @@ export function App() {
 
   useEffect(() => {
     if (!desktop) {
+      setVersion(__APP_VERSION__);
       const warn = (e: BeforeUnloadEvent) => dirty.current && e.preventDefault();
       window.addEventListener("beforeunload", warn);
       return () => window.removeEventListener("beforeunload", warn);

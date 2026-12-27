@@ -672,5 +672,6 @@
   "Can't export over a save, pick another file": "セーブデータに上書きしてエクスポートすることはできません。別のファイルを選んでください",
   "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "ゲーム内のボックスの正確な位置が分からなかったため、何も変更しませんでした。",
   "The new file didn't read back right, so the old one was kept": "新しいファイルを正しく読み戻せなかったため、古いファイルを残しました",
-  "Live editing stopped partway, so the game might only have some of the change: {error}": "ライブ編集が途中で止まったため、ゲームには変更の一部しか反映されていない可能性があります：{error}"
+  "Live editing stopped partway, so the game might only have some of the change: {error}": "ライブ編集が途中で止まったため、ゲームには変更の一部しか反映されていない可能性があります：{error}",
+  "there isn't room in the save to write it safely, nothing was written": "安全に書き込むための空きがセーブデータにないため、何も書き込みませんでした"
 }

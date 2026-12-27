@@ -672,5 +672,6 @@
   "Can't export over a save, pick another file": "Ekki er hægt að flytja út yfir vistun, veldu aðra skrá",
   "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "Ekki tókst að sjá nákvæmlega hvar kassarnir eru í leiknum, svo engu var breytt.",
   "The new file didn't read back right, so the old one was kept": "Ekki tókst að lesa nýju skrána rétt til baka, svo sú gamla var látin halda sér",
-  "Live editing stopped partway, so the game might only have some of the change: {error}": "Lifandi breytingar stöðvuðust í miðjum klíðum, svo leikurinn gæti aðeins haft hluta breytingarinnar: {error}"
+  "Live editing stopped partway, so the game might only have some of the change: {error}": "Lifandi breytingar stöðvuðust í miðjum klíðum, svo leikurinn gæti aðeins haft hluta breytingarinnar: {error}",
+  "there isn't room in the save to write it safely, nothing was written": "það er ekki pláss í vistuninni til að skrifa hana örugglega, ekkert var skrifað"
 }

@@ -8,11 +8,24 @@ on:
 permissions:
   contents: write
 
-env:
-  MINOR_START: 42
-
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      v: ${{ steps.v.outputs.v }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: v
+        run: |
+          v=$(node -p "require('./package.json').version")
+          while gh release view "v$v" >/dev/null 2>&1; do v="${v%.*}.$(( ${v##*.} + 1 ))"; done
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: version
     strategy:
       matrix:
         include:
@@ -25,7 +38,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - run: echo "VERSION=0.3.$(( ${{ github.run_number }} - MINOR_START ))" >> "$GITHUB_ENV"
+      - run: echo "VERSION=${{ needs.version.outputs.v }}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
@@ -111,7 +124,7 @@ jobs:
             link/switch/eff1gy.lua
 
   release:
-    needs: [build, link, link-switch]
+    needs: [version, build, link, link-switch]
     runs-on: ubuntu-latest
     concurrency:
       group: publish
@@ -124,7 +137,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - run: echo "VERSION=0.3.$(( ${{ github.run_number }} - MINOR_START ))" >> "$GITHUB_ENV"
+      - run: echo "VERSION=${{ needs.version.outputs.v }}" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v5
         with:
           name: Windows
@@ -153,7 +166,7 @@ jobs:
           gh release create "v$VERSION" out/* carry/* --title "v$VERSION" --notes "" --latest=$([ "$newest" = "v$VERSION" ] && echo true || echo false)
 
   web-build:
-    needs: [build, link-switch]
+    needs: [version, build, link-switch]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -162,6 +175,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm version "${{ needs.version.outputs.v }}" --no-git-tag-version --allow-same-version
       - run: npm run build
       - uses: actions/download-artifact@v5
         with:

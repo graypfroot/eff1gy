@@ -8,6 +8,7 @@ import { blankGen3 } from "./fixtures";
 import { blankBDSP } from "./fixtures-bdsp";
 import { blankLGPE, encryptPB7, LGPE, plainPB7, sealLGPE, w16 } from "./fixtures-lgpe";
 import { History } from "../src/lib/history";
+import { makePluginApi } from "../src/pluginApi";
 
 const u16 = (d: Uint8Array, o: number) => d[o] | (d[o + 1] << 8);
 const slot = (d: Uint8Array, i: number) => d.slice(LGPE.storage + i * LGPE.slot, LGPE.storage + (i + 1) * LGPE.slot);
@@ -303,6 +304,17 @@ describe("Let's Go save", () => {
     expect(s.keepsKind(pika)).toBe(true);
     s.setSpecies(pika, 26);
     expect(pika.species).toBe(25);
+    s.setSpecies(pika, 25);
+    expect(pika.form).toBe(8);
+  });
+
+  it("won't let a plugin turn the partner back into a normal one", () => {
+    const s = load(blankLGPE(false, [MEWTWO, PIKACHU, RAICHU].map(encryptPB7), [0], 1));
+    const pika = s.boxes[0].slots[0]!;
+    const api = makePluginApi(() => ({ save: s, learn: null, sel: null, box: 0, fresh: () => s.blank(), changed: () => {}, toast: () => {} }));
+    api["save.set"](s.find(pika)!, { species: "Pikachu", level: 30 });
+    api["save.set"](s.find(pika)!, { form: 0 });
+    expect([pika.species, pika.form, pika.level]).toEqual([25, 8, 30]);
   });
 
   it("sorts and clears boxes without leaving gaps", () => {

@@ -17,12 +17,13 @@ interface Files {
 }
 
 const req = createRequire(import.meta.url);
-const { createFiles, CHANGED, NO_BACKUP, OVER_A_SAVE, NOT_WRITTEN } = req("../electron/files.cjs") as {
+const { createFiles, CHANGED, NO_BACKUP, OVER_A_SAVE, NOT_WRITTEN, STRANDED } = req("../electron/files.cjs") as {
   createFiles(o: { backupDir: () => string; send?: (channel: string, payload: unknown) => void }): Files;
   CHANGED: string;
   NO_BACKUP: string;
   OVER_A_SAVE: string;
   NOT_WRITTEN: string;
+  STRANDED: string;
 };
 const fsp = req("node:fs/promises") as Record<string, (...a: unknown[]) => Promise<unknown>>;
 
@@ -108,6 +109,32 @@ describe("desktop saving", () => {
     await expect(files.writeSave(save, edit, 0)).rejects.toThrow(NOT_WRITTEN);
     expect(readFileSync(save)).toEqual(Buffer.alloc(64, 1));
     expect(readdirSync(dir).sort()).toEqual(["game.sav"]);
+  });
+
+  it("puts a save back where it belongs if saving died halfway", async () => {
+    const { dir, files, save } = setup();
+    writeFileSync(`${save}.123-abc.eff1gy-old`, game);
+    rmSync(save);
+    const opened = await files.readSave(save);
+    expect(Buffer.from(opened.data)).toEqual(game);
+    expect(readdirSync(dir).sort()).toEqual(["game.sav"]);
+  });
+
+  it("says where the old save is when it can't be put back", async () => {
+    const { dir, files, save } = setup();
+    await files.readSave(save);
+    fsp.link = async () => { throw Object.assign(new Error("nope"), { code: "EIO" }); };
+    fsp.rename = async (from: unknown, to: unknown) => {
+      if (String(from).endsWith(".eff1gy-old")) throw Object.assign(new Error("locked"), { code: "EPERM" });
+      if (String(from).endsWith(".eff1gy-tmp")) throw Object.assign(new Error("nope"), { code: "EIO" });
+      return real.rename(from, to);
+    };
+    await expect(files.writeSave(save, edit, 0)).rejects.toThrow(STRANDED);
+    const left = readdirSync(dir).filter((f) => f.endsWith(".eff1gy-old"));
+    expect(left.length).toBe(1);
+    expect(readFileSync(join(dir, left[0]))).toEqual(Buffer.alloc(64, 1));
+    Object.assign(fsp, real);
+    expect(Buffer.from((await files.readSave(save)).data)).toEqual(Buffer.alloc(64, 1));
   });
 
   it("won't overwrite a save the game changed after it was opened", async () => {

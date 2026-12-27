@@ -672,5 +672,6 @@
   "Can't export over a save, pick another file": "No se puede exportar encima de una partida, elige otro archivo",
   "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "No se pudo saber exactamente dónde están las cajas en el juego, así que no se tocó nada.",
   "The new file didn't read back right, so the old one was kept": "El archivo nuevo no se leyó bien al comprobarlo, así que se conservó el anterior",
-  "Live editing stopped partway, so the game might only have some of the change: {error}": "La edición en vivo se detuvo a medias, así que puede que el juego solo tenga parte del cambio: {error}"
+  "Live editing stopped partway, so the game might only have some of the change: {error}": "La edición en vivo se detuvo a medias, así que puede que el juego solo tenga parte del cambio: {error}",
+  "there isn't room in the save to write it safely, nothing was written": "no hay espacio en la partida para escribirla con seguridad, no se escribió nada"
 }

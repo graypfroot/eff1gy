@@ -196,7 +196,7 @@ export class SaveLGPE extends SwitchSave {
   }
 
   override setSpecies(m: Mon, species: number) {
-    if (m === this.partner && species !== m.species) return;
+    if (m === this.partner) return;
     super.setSpecies(m, species);
   }
 

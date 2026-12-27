@@ -672,5 +672,6 @@
   "Can't export over a save, pick another file": "Kan inte exportera över en sparfil, välj en annan fil",
   "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "Kunde inte avgöra exakt var boxarna ligger i spelet, så inget rördes.",
   "The new file didn't read back right, so the old one was kept": "Den nya filen gick inte att läsa tillbaka rätt, så den gamla behölls",
-  "Live editing stopped partway, so the game might only have some of the change: {error}": "Liveredigeringen stannade halvvägs, så spelet kanske bara har en del av ändringen: {error}"
+  "Live editing stopped partway, so the game might only have some of the change: {error}": "Liveredigeringen stannade halvvägs, så spelet kanske bara har en del av ändringen: {error}",
+  "there isn't room in the save to write it safely, nothing was written": "det finns inte plats i sparfilen för att skriva den säkert, inget skrevs"
 }

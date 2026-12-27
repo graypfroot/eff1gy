@@ -178,6 +178,13 @@ static void dropStage(Found *f, const char *stage) {
 	fsdevUnmountDevice("save");
 }
 
+static int hasRoom(Found *f, u32 size) {
+	if (R_FAILED(fsdevMountSaveData("save", f->app, f->uid))) return 0;
+	int ok = roomFor(size);
+	fsdevUnmountDevice("save");
+	return ok;
+}
+
 static int writeFile(Found *f, const u8 *data, u32 size) {
 	char path[32], stage[40];
 	if (R_FAILED(fsdevMountSaveData("save", f->app, f->uid))) return -1;
@@ -185,9 +192,8 @@ static int writeFile(Found *f, const u8 *data, u32 size) {
 	snprintf(stage, sizeof(stage), "save:/%s.eff1gy", f->file);
 	remove(stage);
 	if (!roomFor(size)) {
-		int bad = writeChunks(path, data, size);
 		fsdevUnmountDevice("save");
-		return bad ? -1 : 0;
+		return -1;
 	}
 	int bad = writeChunks(stage, data, size) || !fileIs(stage, data, size);
 	if (!bad) bad = remove(path) || rename(stage, path) || R_FAILED(fsdevCommitDevice("save"));
@@ -480,6 +486,7 @@ static Reply run(const char *cmd, const u8 *body, u64 bodyLen) {
 		if (readFile(f, old, &now)) return nope("can't read the current save, close the game first");
 		if (now != size) return nope("that save is the wrong size for this game");
 		if (was[0] && !sameSum(old, now, was)) return nope("the save changed since Eff1gy opened it, nothing was written");
+		if (!hasRoom(f, size)) return nope("there isn't room in the save to write it safely, nothing was written");
 		if (backup(f, old, now)) {
 			snprintf(status, sizeof(status), "Couldn't back up %s. Nothing was written.", f->name);
 			return nope("couldn't back up the save to the SD card, nothing was written");

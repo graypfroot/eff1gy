@@ -43,7 +43,7 @@ function apply(save: SaveFile, m: Mon, patch: unknown) {
     if (!sp || !Number.isInteger(sp) || !d.species[sp]) throw new Error("that species isn't in this game");
     save.setSpecies(m, sp);
   }
-  if (typeof p.form === "number" && save.formOptions(m).some(([v]) => v === p.form)) m.form = p.form;
+  if (typeof p.form === "number" && !save.keepsKind(m) && save.formOptions(m).some(([v]) => v === p.form)) m.form = p.form;
   const lv = int(p.level, 1, 100);
   if (lv) save.setLevel(m, lv);
   if (Array.isArray(p.moves)) {

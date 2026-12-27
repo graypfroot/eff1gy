@@ -672,5 +672,6 @@
   "Can't export over a save, pick another file": "Kan ikke eksportere oven i et gemt spil, vælg en anden fil",
   "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "Kunne ikke se præcis, hvor boksene ligger i spillet, så intet blev rørt.",
   "The new file didn't read back right, so the old one was kept": "Den nye fil kunne ikke læses rigtigt tilbage, så den gamle blev beholdt",
-  "Live editing stopped partway, so the game might only have some of the change: {error}": "Live-redigering stoppede halvvejs, så spillet har måske kun en del af ændringen: {error}"
+  "Live editing stopped partway, so the game might only have some of the change: {error}": "Live-redigering stoppede halvvejs, så spillet har måske kun en del af ændringen: {error}",
+  "there isn't room in the save to write it safely, nothing was written": "der er ikke plads i det gemte spil til at skrive det sikkert, intet blev skrevet"
 }

@@ -672,5 +672,6 @@
   "Can't export over a save, pick another file": "不能导出覆盖存档，请选择其他文件",
   "Couldn't tell exactly where the boxes are in the game, so nothing was touched.": "无法确定盒子在游戏里的确切位置，所以没有做任何改动。",
   "The new file didn't read back right, so the old one was kept": "新文件无法正确读回，因此保留了旧文件",
-  "Live editing stopped partway, so the game might only have some of the change: {error}": "实时编辑中途停止了，游戏里可能只有部分更改：{error}"
+  "Live editing stopped partway, so the game might only have some of the change: {error}": "实时编辑中途停止了，游戏里可能只有部分更改：{error}",
+  "there isn't room in the save to write it safely, nothing was written": "存档中没有足够空间安全写入，未写入任何内容"
 }

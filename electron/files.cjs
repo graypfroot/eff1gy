@@ -10,6 +10,7 @@ const CHANGED = "Another program changed this file since Eff1gy read it";
 const NO_BACKUP = "Couldn't make a backup, so the file wasn't touched";
 const OVER_A_SAVE = "Can't export over a save, pick another file";
 const NOT_WRITTEN = "The new file didn't read back right, so the old one was kept";
+const STRANDED = "Saving stopped halfway. The old save is here:";
 
 const keepOf = (keep) => (Number.isInteger(keep) && keep > 0 ? Math.min(keep, 500) : KEEP_BACKUPS);
 const versionOf = (data) => createHash("sha256").update(data).digest("hex");
@@ -81,6 +82,7 @@ function createFiles({ backupDir, send = () => {} }) {
   };
 
   async function readSave(file, { save = true } = {}) {
+    await unstrand(file);
     const stat = await fs.stat(file);
     if (stat.size > MAX_FILE) throw new Error("File is too large to be a save");
     const data = await fs.readFile(file);
@@ -200,10 +202,29 @@ function createFiles({ backupDir, send = () => {} }) {
 
   async function putBack(file, aside) {
     if (!(await taken(file))) {
-      await fs.rename(aside, file).catch(() => {});
+      try {
+        await fs.rename(aside, file);
+      } catch {
+        throw new Error(`${STRANDED} ${aside}`);
+      }
       return;
     }
     await letGo(file, aside, null);
+  }
+
+  async function unstrand(file) {
+    if (await taken(file)) return;
+    const dir = path.dirname(file);
+    const start = `${path.basename(file)}.`;
+    const left = [];
+    for (const f of await fs.readdir(dir).catch(() => [])) {
+      if (!f.startsWith(start) || !f.endsWith(".eff1gy-old")) continue;
+      const st = await fs.stat(path.join(dir, f)).catch(() => null);
+      if (st?.isFile()) left.push({ f, at: st.mtimeMs });
+    }
+    if (!left.length) return;
+    left.sort((a, b) => b.at - a.at);
+    await fs.rename(path.join(dir, left[0].f), file);
   }
 
   async function letGo(file, aside, before) {
@@ -261,4 +282,4 @@ function createFiles({ backupDir, send = () => {} }) {
   return { readSave, keepCopy, backup, writeSave, watch, stopWatching, busy, idle };
 }
 
-module.exports = { createFiles, readStable, keepOf, keyOf, backupPrefix, versionOf, MAX_FILE, KEEP_BACKUPS, CHANGED, NO_BACKUP, OVER_A_SAVE, NOT_WRITTEN };
+module.exports = { createFiles, readStable, keepOf, keyOf, backupPrefix, versionOf, MAX_FILE, KEEP_BACKUPS, CHANGED, NO_BACKUP, OVER_A_SAVE, NOT_WRITTEN, STRANDED };
